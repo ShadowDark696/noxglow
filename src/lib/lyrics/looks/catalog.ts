@@ -1,0 +1,78 @@
+import type { LyricLook } from "./types";
+import { enterPresets, exitPresets } from "./presets";
+
+function look(
+  id: string,
+  name: string,
+  enter: keyof typeof enterPresets,
+  exit: keyof typeof exitPresets,
+  durationMs = 520,
+  renderer: LyricLook["renderer"] = "dom",
+): LyricLook {
+  return {
+    id,
+    name,
+    renderer,
+    durationMs,
+    enter: (element) =>
+      element.animate(enterPresets[enter] ?? [], {
+        duration: durationMs,
+        easing: "cubic-bezier(.16,1,.3,1)",
+        fill: "both",
+      }),
+    exit: (element) =>
+      element.animate(exitPresets[exit] ?? [], {
+        duration: Math.round(durationMs * 0.6),
+        easing: "ease-in",
+        fill: "both",
+      }),
+  };
+}
+
+export const baseLooks: LyricLook[] = [
+  look("fade", "Fade", "fade", "fade", 420),
+  look("rise", "Rise", "rise", "rise"),
+  look("blur", "Blur", "blurIn", "blur", 600),
+  look("zoom", "Zoom", "zoomIn", "shrink"),
+  look("slide", "Slide", "slideLeft", "slideOut"),
+  look("flip", "Flip", "flip", "drop", 640),
+  look("bounce", "Bounce", "pop", "shrink", 560),
+  look("karaoke", "Karaoke", "fade", "fade", 300),
+];
+
+export const extraLooks: LyricLook[] = [
+  look("rain", "Rain", "drop", "drop"),
+  look("wall-scrawl", "Wall Scrawl", "rotateIn", "fade"),
+  look("teal-sweep", "Teal Sweep", "swipe", "fade", 640),
+  look("crt", "CRT", "flicker", "fade", 700, "webgl"),
+  look("fisheye-tube", "Fisheye Tube", "zoomOut", "shrink", 700),
+  look("horror-stretch", "Horror Stretch", "stretch", "fade", 800),
+  look("stacked-poster", "Stacked Poster", "rise", "rise"),
+  look("clipped-labels", "Clipped Labels", "wipeDown", "fade", 480),
+  look("neon-scatter", "Neon Scatter", "scatter", "blur", 700),
+  look("bolt-pop", "Bolt Pop", "pop", "shrink", 420),
+  look("marker-drift", "Marker Drift", "slideRight", "slideOut", 700),
+  look("prism-rows", "Prism Rows", "swipe", "rise", 560),
+  look("swipe-neon", "Swipe Neon", "swipe", "slideOut", 480),
+  look("wet-glass", "Wet Glass", "blurIn", "blur", 900, "webgl"),
+  look("rubber-sway", "Rubber Sway", "sway", "shrink", 800),
+  look("color-burst", "Color Burst", "pop", "grow", 520),
+  look("torn-paper", "Torn Paper", "glitch", "fade", 520),
+  look("neon-drizzle", "Neon Drizzle", "drop", "blur", 720),
+  look("red-stage", "Red Stage", "zoomOut", "fade", 600),
+  look("vhs", "VHS", "glitch", "fade", 600, "webgl"),
+  look("word-float", "Word Float", "rise", "fade", 760),
+  look("flicker-serif", "Flicker Serif", "flicker", "fade", 640),
+  look("red-sparkle", "Red Sparkle", "zoomIn", "blur", 520),
+  look("wide-stack", "Wide Stack", "slideLeft", "slideOut", 560),
+  look("negative-stack", "Negative Stack", "slideRight", "fade", 560),
+  look("word-pile", "Word Pile", "rubber", "drop", 800),
+  look("lyric-scroll", "Lyric Scroll", "rise", "rise", 640),
+  look("tall-white", "Tall White", "stretch", "shrink", 640),
+];
+
+export const allLooks: LyricLook[] = [...baseLooks, ...extraLooks];
+
+export function findLook(id: string): LyricLook {
+  return allLooks.find((entry) => entry.id === id) ?? baseLooks[0]!;
+}

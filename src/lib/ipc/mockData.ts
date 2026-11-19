@@ -1,4 +1,4 @@
-import type { Album, Lyrics, NowPlaying, Palette, Settings, Track } from "@shared/contract";
+import type { Album, Lyrics, NowPlaying, Palette, PlayerDesign, Settings, Track } from "@shared/contract";
 
 const trackSeeds: [string, string, string][] = [
   ["Afterglow Drive", "Lumen Arc", "Neon Tides"],
@@ -44,6 +44,24 @@ export const mockLyrics: Lyrics = {
   ].map((text, index) => ({ text, startMs: index * 5000, endMs: index * 5000 + 4800 })),
 };
 
+function requestedDesign(): PlayerDesign {
+  const requested = new URLSearchParams(location.search).get("design");
+  const designs: PlayerDesign[] = [
+    "albums",
+    "albums-dark",
+    "arc",
+    "pearl",
+    "dial",
+    "studio",
+    "spotlight",
+    "vision",
+    "tile",
+    "showcase",
+    "pocket",
+  ];
+  return designs.find((design) => design === requested) ?? "albums";
+}
+
 export const mockSettings: Settings = {
   edge: {
     enabled: true,
@@ -55,9 +73,14 @@ export const mockSettings: Settings = {
     customColors: [],
   },
   clock: { enabled: true, format24h: true, font: "Bebas Neue" },
-  player: { enabled: true, design: "albums", position: { x: 0.5, y: 0.85 } },
+  player: { enabled: true, design: requestedDesign(), position: { x: 0.5, y: 0.7 } },
   wallpaper: { enabled: false, useMusicVideo: true, fallback: "aurora" },
-  lyrics: { enabled: true, look: "fade", size: 1, translate: null },
+  lyrics: {
+    enabled: true,
+    look: new URLSearchParams(location.search).get("look") ?? "karaoke",
+    size: 1,
+    translate: null,
+  },
   glass: { enabled: true, distortion: 1, chromatic: true, blur: 2 },
   performance: { batterySaver: false, hideOnFullscreen: true, fpsCap: 60 },
   source: "auto",

@@ -1,11 +1,30 @@
-import type { BeatFrame, CommandMap, EventMap, NowPlaying, Settings } from "@shared/contract";
+import type {
+  BeatFrame,
+  CommandMap,
+  EventMap,
+  NowPlaying,
+  Playlist,
+  RepeatMode,
+  Settings,
+} from "@shared/contract";
 import { initialNowPlaying, mockAlbums, mockLyrics, mockPalette, mockSettings, mockTracks } from "./mockData";
 
 type Handler = (payload: never) => void;
 
+interface MockInput {
+  positionMs?: number;
+  volume?: number;
+  value?: boolean | RepeatMode;
+  patch?: Partial<Settings>;
+  playlist?: Playlist;
+  id?: string;
+  [key: string]: unknown;
+}
+
 const handlers = new Map<keyof EventMap, Set<Handler>>();
 let nowPlaying: NowPlaying = initialNowPlaying();
 let settings: Settings = structuredClone(mockSettings);
+let playlists: Playlist[] = [];
 let isRunning = false;
 let startedAt = 0;
 
@@ -91,20 +110,30 @@ export async function mockInvoke<K extends keyof CommandMap>(
   command: K,
   args: CommandMap[K]["args"] | undefined,
 ): Promise<CommandMap[K]["result"]> {
-  const input = (args ?? {}) as Record<string, never>;
+  const input: MockInput = args ?? {};
   const byCommand: Record<string, () => unknown> = {
     play_pause: () => publishNowPlaying({ isPlaying: !nowPlaying.isPlaying }),
     next: () => shiftTrack(1),
     previous: () => shiftTrack(-1),
-    seek: () => publishNowPlaying({ positionMs: input.positionMs }),
-    set_volume: () => publishNowPlaying({ volume: input.volume }),
-    set_shuffle: () => publishNowPlaying({ shuffle: input.value }),
-    set_repeat: () => publishNowPlaying({ repeat: input.value }),
+    seek: () => publishNowPlaying({ positionMs: input.positionMs ?? 0 }),
+    set_volume: () => publishNowPlaying({ volume: input.volume ?? 1 }),
+    set_shuffle: () => publishNowPlaying({ shuffle: input.value === true }),
+    set_repeat: () => publishNowPlaying({ repeat: typeof input.value === "string" ? input.value : "off" }),
     search: () => ({ top: mockTracks, artists: [], albums: mockAlbums }),
     get_settings: () => settings,
     set_settings: () => mergeSettings(input.patch ?? {}),
     lyrics_search: () => [mockLyrics],
-    playlists_list: () => [],
+    playlists_list: () => playlists,
+    playlist_save: () => {
+      const playlist = input.playlist;
+      if (playlist) playlists = [...playlists.filter((entry) => entry.id !== playlist.id), playlist];
+      return playlists;
+    },
+    playlist_delete: () => {
+      playlists = playlists.filter((entry) => entry.id !== input.id);
+      return playlists;
+    },
+    playlist_import: () => playlists,
     monitors: () => [{ id: "primary", name: "Primary", primary: true }],
   };
   return byCommand[command]?.() as CommandMap[K]["result"];

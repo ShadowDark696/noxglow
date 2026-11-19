@@ -1,0 +1,162 @@
+import type { BeatFrame, EdgeSettings, Palette } from "@shared/contract";
+import { Mesh, Program, Renderer, Triangle } from "ogl";
+import { hexToRgb01 } from "@/lib/color";
+
+const vertex = /* glsl */ `#version 300 es
+in vec2 position;
+in vec2 uv;
+out vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = vec4(position, 0.0, 1.0);
+}
+`;
+
+const fragment = /* glsl */ `#version 300 es
+precision highp float;
+in vec2 vUv;
+out vec4 outColor;
+uniform vec2 uResolution;
+uniform float uTime;
+uniform float uIntensity;
+uniform float uThickness;
+uniform float uGlow;
+uniform float uSpark;
+uniform vec3 uColorA;
+uniform vec3 uColorB;
+uniform vec3 uColorC;
+
+float hash(vec2 p) {
+  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+void main() {
+  vec2 px = vUv * uResolution;
+  vec2 toEdge = min(px, uResolution - px);
+  float dist = min(toEdge.x, toEdge.y);
+  float perimeter = (px.x / uResolution.x + px.y / uResolution.y) * 0.5;
+  float wave = 0.5 + 0.5 * sin(perimeter * 6.2831 * 1.5 + uTime * 0.6);
+  vec3 tint = mix(mix(uColorA, uColorB, wave), uColorC, 0.5 + 0.5 * sin(perimeter * 9.0 - uTime * 0.4));
+  float band = exp(-dist / max(1.0, uThickness));
+  float halo = exp(-dist / max(1.0, uThickness * 4.0)) * 0.35 * uGlow;
+  float along = toEdge.x < toEdge.y ? px.y : px.x;
+  float cell = floor(along / 14.0) + (toEdge.x < toEdge.y ? 1000.0 : 0.0);
+  float sparkle = step(0.985, hash(vec2(cell, floor(uTime * 8.0)))) * exp(-dist / (uThickness * 2.0)) * uSpark;
+  float alpha = clamp((band + halo + sparkle) * uIntensity, 0.0, 1.0);
+  outColor = vec4(tint * alpha, alpha);
+}
+`;
+
+export class EdgeLight {
+  readonly canvas: HTMLCanvasElement;
+  private renderer: Renderer;
+  private program: Program;
+  private mesh: Mesh;
+  private frame = 0;
+  private intensity = 0;
+  private spark = 0;
+  private target = 0;
+  private lastTime = 0;
+  private settings: EdgeSettings | null = null;
+  private beatSource: () => BeatFrame;
+  private isPlaying = false;
+
+  constructor(beatSource: () => BeatFrame) {
+    this.beatSource = beatSource;
+    this.renderer = new Renderer({ alpha: true, premultipliedAlpha: true, antialias: false, dpr: 1 });
+    this.canvas = this.renderer.gl.canvas as HTMLCanvasElement;
+    this.renderer.gl.clearColor(0, 0, 0, 0);
+    this.program = new Program(this.renderer.gl, {
+      vertex,
+      fragment,
+      transparent: true,
+      depthTest: false,
+      uniforms: {
+        uResolution: { value: [1, 1] },
+        uTime: { value: 0 },
+        uIntensity: { value: 0 },
+        uThickness: { value: 24 },
+        uGlow: { value: 0.7 },
+        uSpark: { value: 0 },
+        uColorA: { value: [0.48, 0.36, 1] },
+        uColorB: { value: [1, 0.48, 0.85] },
+        uColorC: { value: [0.23, 0.18, 0.56] },
+      },
+    });
+    this.mesh = new Mesh(this.renderer.gl, {
+      geometry: new Triangle(this.renderer.gl),
+      program: this.program,
+    });
+  }
+
+  resize(width: number, height: number): void {
+    this.renderer.setSize(width, height);
+    this.program.uniforms.uResolution!.value = [width, height];
+    this.wake();
+  }
+
+  setPalette(palette: Palette): void {
+    const uniforms = this.program.uniforms;
+    const colors = this.settings?.colorMode === "custom" ? this.settings.customColors : [];
+    const [first, second, third] = [
+      colors[0] ?? palette.primary,
+      colors[1] ?? palette.accent,
+      colors[2] ?? palette.secondary,
+    ];
+    uniforms.uColorA!.value = hexToRgb01(first);
+    uniforms.uColorB!.value = hexToRgb01(second);
+    uniforms.uColorC!.value = hexToRgb01(third);
+  }
+
+  setSettings(settings: EdgeSettings): void {
+    this.settings = settings;
+    this.program.uniforms.uThickness!.value = settings.thickness;
+    this.program.uniforms.uGlow!.value = settings.glow;
+    this.wake();
+  }
+
+  setPlaying(isPlaying: boolean): void {
+    this.isPlaying = isPlaying;
+    this.wake();
+  }
+
+  wake(): void {
+    if (this.frame) return;
+    this.lastTime = performance.now();
+    this.frame = requestAnimationFrame((time) => this.tick(time));
+  }
+
+  destroy(): void {
+    cancelAnimationFrame(this.frame);
+    this.frame = 0;
+  }
+
+  private tick(time: number): void {
+    const delta = Math.min(0.1, (time - this.lastTime) / 1000);
+    this.lastTime = time;
+    const isEnabled = this.settings?.enabled ?? true;
+    const beat = this.beatSource();
+    this.target = isEnabled && this.isPlaying ? 0.35 + beat.bass * 0.9 + beat.energy * 0.2 : 0;
+    const rate = this.target > this.intensity ? 14 : 2.2;
+    this.intensity += (this.target - this.intensity) * Math.min(1, rate * delta);
+    this.spark = beat.onset ? 1 : this.spark * Math.exp(-delta * 6);
+    this.draw(time);
+    const isIdle = this.target === 0 && this.intensity < 0.004;
+    if (isIdle) {
+      this.intensity = 0;
+      this.renderer.gl.clear(this.renderer.gl.COLOR_BUFFER_BIT);
+      this.frame = 0;
+      return;
+    }
+    this.frame = requestAnimationFrame((next) => this.tick(next));
+  }
+
+  private draw(time: number): void {
+    const speed = this.settings?.speed ?? 1;
+    const uniforms = this.program.uniforms;
+    uniforms.uTime!.value = (time / 1000) * speed;
+    uniforms.uIntensity!.value = this.intensity;
+    uniforms.uSpark!.value = this.spark;
+    this.renderer.render({ scene: this.mesh });
+  }
+}

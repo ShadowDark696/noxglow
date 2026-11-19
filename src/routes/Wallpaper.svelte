@@ -1,14 +1,71 @@
 <script lang="ts">
-  const name = "Wallpaper";
+  import { onMount } from "svelte";
+  import Aurora from "@/lib/gl/Backdrop.svelte";
+  import { startStores } from "@/lib/stores/bootstrap";
+  import { nowPlaying } from "@/lib/stores/nowPlaying.svelte";
+  import { settingsState } from "@/lib/stores/settings.svelte";
+  import { powerState, wallpaperState } from "@/lib/stores/wallpaper.svelte";
+
+  let video = $state<HTMLVideoElement>();
+
+  const settings = $derived(settingsState.current?.wallpaper);
+  const media = $derived(settings?.enabled && settings.useMusicVideo ? wallpaperState.media : null);
+  const isVideoAllowed = $derived(!powerState.onBattery && !powerState.fullscreenApp);
+  const fallback = $derived(settings?.fallback ?? "aurora");
+  const artwork = $derived(nowPlaying.track?.artworkUrl ?? null);
+
+  $effect(() => {
+    if (!video) return;
+    if (nowPlaying.isPlaying && isVideoAllowed) video.play().catch(() => undefined);
+    else video.pause();
+  });
+
+  onMount(() => {
+    const stopping = startStores(["settings", "nowPlaying", "palette", "beat", "wallpaper"]);
+    return () => {
+      stopping.then((stop) => stop());
+    };
+  });
 </script>
 
-<main class="route">{name}</main>
+{#if settings?.enabled}
+  <div class="wallpaper">
+    {#if media?.kind === "video" && isVideoAllowed}
+      <video bind:this={video} src={media.url} muted loop playsinline></video>
+    {:else if media?.kind === "image"}
+      <img src={media.url} alt="" />
+    {:else if fallback === "aurora"}
+      <Aurora />
+    {:else if fallback === "artwork-blur" && artwork}
+      <img class="blurred" src={artwork} alt="" />
+    {/if}
+  </div>
+{/if}
 
 <style>
-  .route {
-    display: grid;
-    place-items: center;
+  .wallpaper {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    background: var(--np-dark);
+  }
+
+  video,
+  img {
+    width: 100%;
     height: 100%;
-    color: var(--np-light);
+    object-fit: cover;
+    animation: fade-in var(--duration-slow) var(--ease-out);
+  }
+
+  .blurred {
+    transform: scale(1.2);
+    filter: blur(60px) saturate(1.3);
+  }
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
   }
 </style>

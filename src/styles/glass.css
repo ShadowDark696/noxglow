@@ -1,0 +1,47 @@
+@layer glass {
+  .glass-svg {
+    background: transparent;
+    -webkit-backdrop-filter: var(--glass-filter) blur(var(--glass-blur, 2px));
+    backdrop-filter: var(--glass-filter) blur(var(--glass-blur, 2px));
+  }
+
+  .glass-svg.glass-menu {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    position: relative;
+    isolation: isolate;
+  }
+
+  .glass-svg.glass-menu::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    -webkit-backdrop-filter: var(--glass-filter) blur(var(--glass-blur, 5px)) brightness(0.7);
+    backdrop-filter: var(--glass-filter) blur(var(--glass-blur, 5px)) brightness(0.7);
+  }
+
+  .glass-svg,
+  .glass-webgl {
+    box-shadow:
+      inset 0 1px 1px rgba(255, 255, 255, 0.55),
+      inset 0 -1px 1px rgba(255, 255, 255, 0.12),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  }
+
+  .glass-webgl {
+    background: transparent;
+  }
+
+  .glass-simple {
+    background: transparent;
+    -webkit-backdrop-filter: blur(32px) saturate(1.4);
+    backdrop-filter: blur(32px) saturate(1.4);
+    box-shadow:
+      inset 0 1px 1px rgba(255, 255, 255, 0.55),
+      inset 0 -1px 1px rgba(255, 255, 255, 0.12),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  }
+}

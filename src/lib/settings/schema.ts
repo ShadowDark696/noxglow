@@ -1,0 +1,134 @@
+import type { Settings } from "@shared/contract";
+import type { Key } from "@/lib/i18n/index.svelte";
+import { allLooks } from "@/lib/lyrics/looks/catalog";
+
+export type SectionId =
+  "light" | "player" | "lyrics" | "wallpaper" | "glass" | "performance" | "integrations" | "playlists";
+
+interface BaseField {
+  group: keyof Settings;
+  key: string;
+  label: Key;
+  title?: string;
+}
+
+export type Field =
+  | (BaseField & { kind: "toggle" })
+  | (BaseField & { kind: "slider"; min: number; max: number; step: number })
+  | (BaseField & { kind: "select"; options: { value: string; label: string }[] });
+
+const designs = [
+  "albums",
+  "albums-dark",
+  "arc",
+  "pearl",
+  "dial",
+  "studio",
+  "spotlight",
+  "vision",
+  "tile",
+  "showcase",
+  "pocket",
+];
+
+export const sections: { id: SectionId; label: Key; fields: Field[] }[] = [
+  {
+    id: "light",
+    label: "light",
+    fields: [
+      { kind: "toggle", group: "edge", key: "enabled", label: "enabled", title: "Edge light" },
+      { kind: "slider", group: "edge", key: "thickness", label: "thickness", min: 4, max: 80, step: 1 },
+      { kind: "slider", group: "edge", key: "glow", label: "glow", min: 0, max: 1.5, step: 0.05 },
+      { kind: "slider", group: "edge", key: "speed", label: "speed", min: 0.2, max: 3, step: 0.1 },
+      { kind: "toggle", group: "clock", key: "enabled", label: "enabled", title: "Clock" },
+      { kind: "toggle", group: "clock", key: "format24h", label: "format24h" },
+    ],
+  },
+  {
+    id: "player",
+    label: "player",
+    fields: [
+      { kind: "toggle", group: "player", key: "enabled", label: "enabled" },
+      {
+        kind: "select",
+        group: "player",
+        key: "design",
+        label: "design",
+        options: designs.map((value) => ({ value, label: value })),
+      },
+    ],
+  },
+  {
+    id: "lyrics",
+    label: "lyrics",
+    fields: [
+      { kind: "toggle", group: "lyrics", key: "enabled", label: "enabled" },
+      {
+        kind: "select",
+        group: "lyrics",
+        key: "look",
+        label: "look",
+        options: allLooks.map((look) => ({ value: look.id, label: look.name })),
+      },
+      { kind: "slider", group: "lyrics", key: "size", label: "size", min: 0.6, max: 1.8, step: 0.05 },
+    ],
+  },
+  {
+    id: "wallpaper",
+    label: "wallpaper",
+    fields: [
+      { kind: "toggle", group: "wallpaper", key: "enabled", label: "enabled" },
+      { kind: "toggle", group: "wallpaper", key: "useMusicVideo", label: "useMusicVideo" },
+      {
+        kind: "select",
+        group: "wallpaper",
+        key: "fallback",
+        label: "fallback",
+        options: ["artwork-blur", "aurora", "system"].map((value) => ({ value, label: value })),
+      },
+    ],
+  },
+  {
+    id: "glass",
+    label: "glass",
+    fields: [
+      { kind: "toggle", group: "glass", key: "enabled", label: "enabled" },
+      {
+        kind: "slider",
+        group: "glass",
+        key: "distortion",
+        label: "distortion",
+        min: 0,
+        max: 1.5,
+        step: 0.05,
+      },
+      { kind: "toggle", group: "glass", key: "chromatic", label: "chromatic" },
+      { kind: "slider", group: "glass", key: "blur", label: "blur", min: 0, max: 8, step: 0.5 },
+    ],
+  },
+  {
+    id: "performance",
+    label: "performance",
+    fields: [
+      { kind: "toggle", group: "performance", key: "batterySaver", label: "batterySaver" },
+      { kind: "toggle", group: "performance", key: "hideOnFullscreen", label: "hideOnFullscreen" },
+      {
+        kind: "select",
+        group: "performance",
+        key: "fpsCap",
+        label: "fpsCap",
+        options: ["30", "60", "120"].map((value) => ({ value, label: value })),
+      },
+    ],
+  },
+  {
+    id: "integrations",
+    label: "integrations",
+    fields: [
+      { kind: "toggle", group: "integrations", key: "lastfm", label: "enabled", title: "Last.fm" },
+      { kind: "toggle", group: "integrations", key: "listenbrainz", label: "enabled", title: "ListenBrainz" },
+      { kind: "toggle", group: "integrations", key: "discord", label: "enabled", title: "Discord" },
+    ],
+  },
+  { id: "playlists", label: "playlists", fields: [] },
+];

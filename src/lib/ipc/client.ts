@@ -47,3 +47,17 @@ export const getSettings = () => invoke("get_settings");
 export const setSettings = (patch: CommandMap["set_settings"]["args"]["patch"]) =>
   invoke("set_settings", { patch });
 export const getMonitors = () => invoke("monitors");
+export const playTrack = (track: CommandMap["play_track"]["args"]["track"]) =>
+  invoke("play_track", { track });
+export const playAlbum = (albumId: string, source: CommandMap["play_album"]["args"]["source"]) =>
+  invoke("play_album", { albumId, source });
+export const setSource = (source: CommandMap["set_source"]["args"]["source"]) =>
+  invoke("set_source", { source });
+export const like = (trackId: string) => invoke("like", { trackId });
+export const sleepTimer = (minutes: number | null) => invoke("sleep_timer", { minutes });
+export const listPlaylists = () => invoke("playlists_list");
+export const savePlaylist = (playlist: CommandMap["playlist_save"]["args"]["playlist"]) =>
+  invoke("playlist_save", { playlist });
+export const deletePlaylist = (id: string) => invoke("playlist_delete", { id });
+export const importPlaylist = (url: string) => invoke("playlist_import", { url });
+export const searchLyrics = (query: string) => invoke("lyrics_search", { query });
