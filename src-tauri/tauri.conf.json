@@ -4,7 +4,10 @@
   "version": "0.1.0",
   "identifier": "app.noxglow.desktop",
   "build": {
-    "frontendDist": "./dist"
+    "frontendDist": "../dist",
+    "devUrl": "http://127.0.0.1:1420",
+    "beforeDevCommand": "pnpm exec vite",
+    "beforeBuildCommand": "pnpm exec vite build"
   },
   "app": {
     "windows": [],
@@ -19,7 +22,10 @@
   "bundle": {
     "active": true,
     "targets": "all",
-    "icon": ["icons/icon.png", "icons/icon.ico"],
+    "icon": [
+      "icons/icon.png",
+      "icons/icon.ico"
+    ],
     "category": "Music",
     "shortDescription": "Light, lyrics and player for your desktop",
     "longDescription": "Noxglow turns your desktop into a stage for the music you are playing."
