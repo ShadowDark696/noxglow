@@ -91,7 +91,11 @@ export const mockSettings: Settings = {
   },
   clock: { enabled: true, format24h: true, font: "Bebas Neue" },
   player: { enabled: true, design: requestedDesign(), position: { x: 0.5, y: 0.7 } },
-  wallpaper: { enabled: true, useMusicVideo: true, fallback: "aurora" },
+  wallpaper: {
+    enabled: new URLSearchParams(location.search).get("wall") !== "off",
+    useMusicVideo: true,
+    fallback: "aurora",
+  },
   lyrics: {
     enabled: true,
     look: new URLSearchParams(location.search).get("look") ?? "karaoke",

@@ -11,7 +11,7 @@
       .replace(/\s?[AP]M$/i, ""),
   );
   const date = $derived(
-    now.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }),
+    now.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }).replace(",", ""),
   );
 
   onMount(() => {
@@ -35,24 +35,21 @@
   }
 
   .date {
-    font-size: clamp(13px, 1.5vh, 18px);
+    font-size: calc(13 * var(--u, 1px));
     font-weight: 600;
     color: var(--np-accent);
-    letter-spacing: 0.02em;
   }
 
   .time {
-    margin-top: 0.4vh;
-    margin-bottom: 7vh;
+    height: calc(160 * var(--u, 1px));
     font-family: "Oswald", var(--font-clock);
-    font-size: 24vh;
+    font-size: calc(160 * var(--u, 1px));
     font-weight: 200;
-    line-height: 0.82;
-    letter-spacing: 0.01em;
+    line-height: 1;
     color: var(--np-primary);
-    transform: scaleY(1.28);
+    transform: scale(0.72, 1.7);
     transform-origin: top center;
     font-variant-numeric: tabular-nums;
-    filter: drop-shadow(0 4px 18px rgba(0, 0, 0, 0.35));
+    opacity: 0.92;
   }
 </style>

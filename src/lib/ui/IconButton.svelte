@@ -44,8 +44,8 @@
   .icon-button {
     display: grid;
     place-items: center;
-    width: 36px;
-    height: 36px;
+    width: calc(32 * var(--u, 1px));
+    height: calc(32 * var(--u, 1px));
     flex: none;
     border: 0;
     border-radius: var(--radius-pill);
@@ -73,7 +73,7 @@
   }
 
   .glass-button {
-    width: 44px;
-    height: 44px;
+    width: calc(40 * var(--u, 1px));
+    height: calc(40 * var(--u, 1px));
   }
 </style>

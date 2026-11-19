@@ -23,15 +23,18 @@ export class MediaSurface {
     this.canvas.height = Math.max(2, Math.round(height));
   }
 
-  draw(source: MediaSource | null): void {
+  draw(source: MediaSource | null, blurPixels = 0): void {
     const { width, height } = this.canvas;
     if (!source) return;
     const [sourceWidth, sourceHeight] = sourceSize(source);
     if (sourceWidth === 0 || sourceHeight === 0) return;
-    const scale = Math.max(width / sourceWidth, height / sourceHeight);
+    const zoom = blurPixels > 0 ? 1.35 : 1;
+    const scale = Math.max(width / sourceWidth, height / sourceHeight) * zoom;
     const drawWidth = sourceWidth * scale;
     const drawHeight = sourceHeight * scale;
+    this.context.filter = blurPixels > 0 ? `blur(${blurPixels}px) saturate(1.5)` : "none";
     this.context.drawImage(source, (width - drawWidth) / 2, (height - drawHeight) / 2, drawWidth, drawHeight);
+    this.context.filter = "none";
     this.context.fillStyle = SCRIM;
     this.context.fillRect(0, 0, width, height);
   }

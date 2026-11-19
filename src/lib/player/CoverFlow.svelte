@@ -3,6 +3,7 @@
   import { playAlbum } from "@/lib/ipc/client";
   import { library } from "@/lib/stores/library.svelte";
   import { togglePanel, ui } from "@/lib/stores/ui.svelte";
+  import { scaled, viewport } from "@/lib/stores/viewport.svelte";
   import { clamp } from "@/lib/time";
   import Cover from "@/lib/ui/Cover.svelte";
   import IconButton from "@/lib/ui/IconButton.svelte";
@@ -13,7 +14,10 @@
     showTools?: boolean;
   }
 
-  let { visibleCount = 5, cardSize = 220, showTools = true }: Props = $props();
+  let { visibleCount = 5, cardSize = 192, showTools = true }: Props = $props();
+
+  const NEAR_OFFSET = 156;
+  const FAR_STEP = 98;
 
   let position = $state(0);
   let target = 0;
@@ -22,13 +26,13 @@
   let dragStartPosition = 0;
   let isDragging = false;
   let hasDragged = false;
+  let hasCentered = false;
 
   const albums = $derived(library.albums);
   const half = $derived(Math.floor(visibleCount / 2));
   const lastIndex = $derived(Math.max(0, albums.length - 1));
   const activeIndex = $derived(clamp(Math.round(position), 0, lastIndex));
-
-  let hasCentered = false;
+  const ratio = $derived(cardSize / 192);
 
   $effect(() => {
     if (hasCentered || albums.length === 0) return;
@@ -73,7 +77,7 @@
     if (!isDragging) return;
     const delta = event.clientX - dragStartX;
     if (Math.abs(delta) > 6) hasDragged = true;
-    position = clamp(dragStartPosition - delta / (cardSize * 0.55), 0, lastIndex);
+    position = clamp(dragStartPosition - delta / (NEAR_OFFSET * viewport.unit * ratio), 0, lastIndex);
   }
 
   function onPointerUp(): void {
@@ -93,15 +97,17 @@
     const offset = clamp(index - position, -half - 1, half + 1);
     const spread = Math.abs(offset);
     const side = Math.sign(offset);
-    const x = offset * cardSize * 0.72 + side * Math.min(spread, 1) * cardSize * 0.16;
-    const scale = 1.06 - Math.min(spread, 2) * 0.13;
-    const rotate = -side * Math.min(spread, 1) * 26;
-    const opacity = spread > half + 0.5 ? 0 : 1 - Math.max(0, spread - 1.2) * 0.4;
-    return `transform: translateX(${x}px) translateZ(${-spread * 90}px) rotateY(${rotate}deg) scale(${scale}); opacity: ${opacity}; z-index: ${100 - Math.round(spread * 10)};`;
+    const distance = spread <= 1 ? spread * NEAR_OFFSET : NEAR_OFFSET + (spread - 1) * FAR_STEP;
+    const x = side * distance * ratio * viewport.unit;
+    const scale = 1 - Math.min(spread, 2) * 0.19;
+    const rotate = -side * (Math.min(spread, 1) * 19 + Math.max(0, spread - 1) * 5);
+    const depth = -spread * 60 * viewport.unit;
+    const opacity = spread > half + 0.5 ? 0 : 1 - Math.max(0, spread - 1.3) * 0.5;
+    return `transform: translateX(${x}px) translateZ(${depth}px) rotateY(${rotate}deg) scale(${scale}); opacity: ${opacity}; z-index: ${100 - Math.round(spread * 10)};`;
   }
 </script>
 
-<div class="flow" style:--card="{cardSize}px">
+<div class="flow" style:--card-u={cardSize}>
   <div
     class="stage"
     role="listbox"
@@ -122,7 +128,7 @@
         onclick={() => activate(index)}
         aria-label={album.title}
       >
-        <Cover url={album.artworkUrl || null} title={album.title} radius={14} />
+        <Cover url={album.artworkUrl || null} title={album.title} radius={scaled(12)} />
         <span class="caption">
           <b>{album.title}</b>
           <i>{album.year ?? ""} · {album.kind}</i>
@@ -144,23 +150,16 @@
     {#if showTools}
       <div class="tools">
         <IconButton
-          name="search"
-          label="Search"
-          size={18}
-          isActive={ui.panel === "search"}
-          onclick={() => togglePanel("search")}
-        />
-        <IconButton
           name="queue"
           label="Queue"
-          size={18}
+          size={scaled(15)}
           isActive={ui.panel === "queue"}
           onclick={() => togglePanel("queue")}
         />
         <IconButton
           name="equalizer"
           label="EQ"
-          size={18}
+          size={scaled(15)}
           isActive={ui.panel === "equalizer"}
           onclick={() => togglePanel("equalizer")}
         />
@@ -177,8 +176,8 @@
 
   .stage {
     position: relative;
-    height: calc(var(--card) * 1.42);
-    perspective: 1300px;
+    height: calc(var(--card-u) * 1.27 * var(--u, 1px));
+    perspective: calc(1000 * var(--u, 1px));
     transform-style: preserve-3d;
     outline: none;
     touch-action: pan-y;
@@ -189,23 +188,23 @@
     top: 0;
     left: 50%;
     display: grid;
-    gap: 8px;
-    width: var(--card);
-    margin-left: calc(var(--card) / -2);
-    padding: 9px 9px 12px;
+    gap: calc(7 * var(--u, 1px));
+    width: calc(var(--card-u) * var(--u, 1px));
+    margin-left: calc(var(--card-u) * var(--u, 1px) / -2);
+    padding: calc(8 * var(--u, 1px)) calc(8 * var(--u, 1px)) calc(10 * var(--u, 1px));
     overflow: hidden;
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    border-radius: 24px;
-    background: rgba(12, 10, 14, 0.5);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: calc(20 * var(--u, 1px));
+    background: rgba(12, 10, 14, 0.45);
     color: var(--np-light);
     font: inherit;
     text-align: center;
     cursor: pointer;
     will-change: transform;
     box-shadow:
-      inset 0 1px 1px rgba(255, 255, 255, 0.4),
-      inset 0 -1px 1px rgba(255, 255, 255, 0.1),
-      0 26px 40px -18px rgba(0, 0, 0, 0.7);
+      inset 0 1px 1px rgba(255, 255, 255, 0.45),
+      inset 0 -1px 1px rgba(255, 255, 255, 0.12),
+      0 calc(18 * var(--u, 1px)) calc(30 * var(--u, 1px)) calc(-14 * var(--u, 1px)) rgba(0, 0, 0, 0.7);
   }
 
   .card::before {
@@ -216,16 +215,15 @@
     background-image: var(--art);
     background-size: cover;
     background-position: center;
-    filter: blur(26px) saturate(1.5) brightness(0.55);
+    filter: blur(24px) saturate(1.4) brightness(0.6);
   }
 
   .card.center {
-    border-color: rgba(255, 255, 255, 0.38);
+    border-color: rgba(255, 255, 255, 0.4);
     box-shadow:
-      inset 0 1px 1px rgba(255, 255, 255, 0.6),
-      inset 0 -1px 1px rgba(255, 255, 255, 0.18),
-      0 0 34px -6px var(--np-accent),
-      0 26px 40px -18px rgba(0, 0, 0, 0.7);
+      inset 0 1px 1px rgba(255, 255, 255, 0.65),
+      inset 0 -1px 1px rgba(255, 255, 255, 0.2),
+      0 calc(18 * var(--u, 1px)) calc(30 * var(--u, 1px)) calc(-14 * var(--u, 1px)) rgba(0, 0, 0, 0.7);
   }
 
   .caption {
@@ -235,38 +233,37 @@
 
   .caption b {
     overflow: hidden;
-    font-size: 16px;
+    font-size: calc(13.5 * var(--u, 1px));
     font-weight: 600;
     white-space: nowrap;
     text-overflow: ellipsis;
   }
 
   .caption i {
-    font-size: 13px;
+    font-size: calc(11.5 * var(--u, 1px));
     font-style: normal;
-    opacity: 0.7;
+    opacity: 0.72;
   }
 
   .strip {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-top: var(--space-3);
+    height: calc(24 * var(--u, 1px));
   }
 
   .dots {
     display: flex;
-    gap: 9px;
+    gap: calc(7 * var(--u, 1px));
   }
 
   .tools {
     display: flex;
-    gap: var(--space-1);
   }
 
   .dot {
-    width: 9px;
-    height: 9px;
+    width: calc(7 * var(--u, 1px));
+    height: calc(7 * var(--u, 1px));
     padding: 0;
     border: 0;
     border-radius: 50%;

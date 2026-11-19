@@ -4,6 +4,7 @@
   import { library } from "@/lib/stores/library.svelte";
   import { nowPlaying } from "@/lib/stores/nowPlaying.svelte";
   import { settingsState } from "@/lib/stores/settings.svelte";
+  import { scaled } from "@/lib/stores/viewport.svelte";
   import Cover from "@/lib/ui/Cover.svelte";
   import Icon from "@/lib/ui/Icon.svelte";
 
@@ -16,21 +17,21 @@
   <header>
     <div class="stack">
       {#each covers as track, index (track.id)}
-        <span style:--shift="{index * 10}px">
-          <Cover url={track.artworkUrl} title={track.title} size={34} radius={7} />
+        <span style:--shift={index * 7}>
+          <Cover url={track.artworkUrl} title={track.title} size={scaled(30)} radius={scaled(6)} />
         </span>
       {/each}
     </div>
     <div class="titles">
-      <strong>{t("continuePlaying")} <Icon name="chevron" size={12} /></strong>
+      <strong>{t("continuePlaying")} <Icon name="chevron" size={scaled(10)} /></strong>
       <span>Up next on {subtitle}</span>
     </div>
   </header>
   <ul>
     {#each entries as track, index (track.id)}
-      <li style:--depth={index}>
+      <li>
         <button class:active={index === 0} onclick={() => playTrack(track)}>
-          <Cover url={track.artworkUrl} title={track.title} size={44} radius={9} />
+          <Cover url={track.artworkUrl} title={track.title} size={scaled(34)} radius={scaled(7)} />
           <span class="text">
             <b>{track.title}</b>
             <i>{track.artist}</i>
@@ -44,31 +45,31 @@
 <style>
   .up-next {
     display: grid;
-    gap: var(--space-4);
-    width: 290px;
-    transform: perspective(900px) rotateY(24deg) rotateZ(-3deg);
+    gap: calc(12 * var(--u, 1px));
+    width: calc(215 * var(--u, 1px));
+    transform: perspective(calc(800 * var(--u, 1px))) rotateY(18deg) rotateZ(-2.5deg);
     transform-origin: right center;
-    -webkit-mask-image: linear-gradient(to bottom, #000 62%, transparent 100%);
-    mask-image: linear-gradient(to bottom, #000 62%, transparent 100%);
-    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6);
+    -webkit-mask-image: linear-gradient(to bottom, #000 58%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 58%, transparent 100%);
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.55);
   }
 
   header {
     display: flex;
     align-items: center;
-    gap: var(--space-3);
+    gap: calc(9 * var(--u, 1px));
   }
 
   .stack {
     position: relative;
-    width: 44px;
-    height: 44px;
+    width: calc(38 * var(--u, 1px));
+    height: calc(38 * var(--u, 1px));
   }
 
   .stack span {
     position: absolute;
-    top: calc(var(--shift) * 0.5);
-    left: var(--shift);
+    top: calc(var(--shift) * 0.6 * var(--u, 1px));
+    left: calc(var(--shift) * var(--u, 1px));
   }
 
   .titles {
@@ -78,20 +79,20 @@
   .titles strong {
     display: flex;
     align-items: center;
-    gap: 4px;
-    font-size: 19px;
-    font-weight: 800;
-    letter-spacing: -0.01em;
+    gap: calc(3 * var(--u, 1px));
+    font-size: calc(15 * var(--u, 1px));
+    font-weight: 700;
+    letter-spacing: -0.015em;
   }
 
   .titles span {
-    font-size: 13px;
+    font-size: calc(10.5 * var(--u, 1px));
     opacity: 0.7;
   }
 
   ul {
     display: grid;
-    gap: 2px;
+    gap: calc(2 * var(--u, 1px));
     margin: 0;
     padding: 0;
     list-style: none;
@@ -100,11 +101,11 @@
   button {
     display: flex;
     align-items: center;
-    gap: var(--space-3);
+    gap: calc(9 * var(--u, 1px));
     width: 100%;
-    padding: 6px 10px;
+    padding: calc(5 * var(--u, 1px)) calc(8 * var(--u, 1px));
     border: 1px solid transparent;
-    border-radius: 16px;
+    border-radius: calc(12 * var(--u, 1px));
     background: transparent;
     color: inherit;
     font: inherit;
@@ -117,11 +118,9 @@
   }
 
   button.active {
-    border-color: rgba(255, 255, 255, 0.22);
-    background: linear-gradient(135deg, rgba(180, 120, 90, 0.38), rgba(255, 255, 255, 0.1));
-    box-shadow:
-      inset 0 1px 1px rgba(255, 255, 255, 0.45),
-      0 10px 24px -10px rgba(0, 0, 0, 0.6);
+    border-color: rgba(255, 255, 255, 0.2);
+    background: linear-gradient(135deg, rgba(190, 130, 100, 0.34), rgba(255, 255, 255, 0.08));
+    box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.4);
   }
 
   .text {
@@ -138,15 +137,15 @@
   }
 
   b {
-    font-size: 17px;
+    font-size: calc(13.5 * var(--u, 1px));
     font-weight: 600;
     letter-spacing: -0.02em;
   }
 
   i {
-    font-size: 14px;
+    font-size: calc(11 * var(--u, 1px));
     font-style: normal;
-    opacity: 0.62;
+    opacity: 0.6;
   }
 
   .active b {

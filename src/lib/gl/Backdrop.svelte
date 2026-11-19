@@ -8,7 +8,7 @@
   import { settingsState } from "@/lib/stores/settings.svelte";
   import { wallpaperState } from "@/lib/stores/wallpaper.svelte";
   import { Aurora } from "./aurora";
-  import { MediaSurface, type MediaSource } from "./mediaSurface";
+  import { MediaSurface } from "./mediaSurface";
   import { mountCanvas } from "./mountCanvas";
 
   const aurora = new Aurora();
@@ -20,12 +20,16 @@
   glassContext.backdrop = glassBackdrop;
 
   let mediaElement = $state<HTMLImageElement | HTMLVideoElement>();
+  let artElement = $state<HTMLImageElement>();
 
   const media = $derived(settingsState.current?.wallpaper.enabled ? wallpaperState.media : null);
+  const art = $derived(!media ? (nowPlaying.track?.artworkUrl ?? null) : null);
   const isDirect = $derived(glassContext.mode !== "webgl");
 
-  function activeSource(): MediaSource {
-    return media && mediaElement ? mediaElement : aurora.canvas;
+  function drawFrame(): void {
+    if (media && mediaElement) surface.draw(mediaElement);
+    else if (art && artElement) surface.draw(artElement, 40);
+    else surface.draw(aurora.canvas);
   }
 
   $effect(() => {
@@ -33,7 +37,7 @@
   });
 
   $effect(() => {
-    aurora.setActive(!media && nowPlaying.isPlaying);
+    aurora.setActive(!media && !art && nowPlaying.isPlaying);
   });
 
   $effect(() => {
@@ -51,7 +55,7 @@
     resize();
     addEventListener("resize", resize);
     aurora.start();
-    glassBackdrop?.setFrameHook(() => surface.draw(activeSource()));
+    glassBackdrop?.setFrameHook(drawFrame);
     glassBackdrop?.start();
     const beatTimer = setInterval(() => aurora.setBeat(beat.bass), 33);
     return () => {
@@ -72,7 +76,7 @@
   {#if glassCanvas}
     <div use:mountCanvas={glassCanvas}></div>
   {/if}
-  {#if isDirect && !media}
+  {#if isDirect && !media && !art}
     <div use:mountCanvas={aurora.canvas}></div>
   {/if}
   {#if media?.kind === "image"}
@@ -88,7 +92,10 @@
       playsinline
     ></video>
   {/if}
-  {#if isDirect && media}
+  {#if art}
+    <img bind:this={artElement} class="media blurred" class:hidden={!isDirect} src={art} alt="" />
+  {/if}
+  {#if isDirect && (media || art)}
     <div class="scrim"></div>
   {/if}
 </div>
@@ -108,6 +115,11 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
+  }
+
+  .blurred {
+    transform: scale(1.35);
+    filter: blur(calc(40 * var(--u, 1px))) saturate(1.5);
   }
 
   .hidden {

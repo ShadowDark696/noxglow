@@ -2,6 +2,7 @@
   import CoverFlow from "../CoverFlow.svelte";
   import PanelHost from "../PanelHost.svelte";
   import PlayerBar from "../PlayerBar.svelte";
+  import Search from "../Search.svelte";
   import UpNext from "../UpNext.svelte";
 
   interface Props {
@@ -14,7 +15,8 @@
 <div class="design" class:dark={isDark}>
   <div class="list"><UpNext /></div>
   <div class="column">
-    <CoverFlow cardSize={236} />
+    <CoverFlow />
+    <Search />
     <PlayerBar />
   </div>
   <PanelHost />
@@ -33,19 +35,19 @@
 
   .column {
     position: absolute;
-    top: 37vh;
+    top: calc(50% - 132 * var(--u, 1px));
     left: 50%;
     display: grid;
-    gap: var(--space-4);
-    width: min(780px, 50vw);
+    gap: calc(8 * var(--u, 1px));
+    width: calc(575 * var(--u, 1px));
     transform: translateX(-50%);
     pointer-events: auto;
   }
 
   .list {
     position: absolute;
-    top: 27vh;
-    left: calc(50% - min(390px, 25vw) - 235px);
+    top: calc(50% - 168 * var(--u, 1px));
+    left: calc(50% - 540 * var(--u, 1px));
     pointer-events: auto;
   }
 </style>

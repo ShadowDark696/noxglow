@@ -24,6 +24,7 @@
       "library",
       "progress",
       "wallpaper",
+      "viewport",
     ]).then((stop) => {
       if (settingsState.current) applyGlassSettings(settingsState.current.glass);
       isReady = true;
@@ -59,7 +60,7 @@
 
   .clock {
     position: absolute;
-    top: 4vh;
+    top: calc(50% - 410 * var(--u, 1px));
     right: 0;
     left: 0;
     display: grid;

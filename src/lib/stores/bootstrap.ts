@@ -6,10 +6,19 @@ import { startNowPlaying } from "./nowPlaying.svelte";
 import { startPalette } from "./palette.svelte";
 import { startProgress } from "./progress.svelte";
 import { startSettings } from "./settings.svelte";
+import { startViewport } from "./viewport.svelte";
 import { startWallpaper } from "./wallpaper.svelte";
 
 export type StoreName =
-  "nowPlaying" | "palette" | "beat" | "lyrics" | "library" | "settings" | "wallpaper" | "progress";
+  | "nowPlaying"
+  | "palette"
+  | "beat"
+  | "lyrics"
+  | "library"
+  | "settings"
+  | "wallpaper"
+  | "progress"
+  | "viewport";
 
 const starters: Record<StoreName, () => Promise<Unlisten | Unlisten[]> | Unlisten> = {
   nowPlaying: startNowPlaying,
@@ -20,6 +29,7 @@ const starters: Record<StoreName, () => Promise<Unlisten | Unlisten[]> | Unliste
   settings: startSettings,
   wallpaper: async () => await startWallpaper(),
   progress: startProgress,
+  viewport: startViewport,
 };
 
 export async function startStores(names: StoreName[]): Promise<() => void> {

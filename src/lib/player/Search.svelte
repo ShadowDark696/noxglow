@@ -4,6 +4,7 @@
   import { playAlbum, playTrack, search } from "@/lib/ipc/client";
   import { t } from "@/lib/i18n/index.svelte";
   import { settingsState } from "@/lib/stores/settings.svelte";
+  import { scaled } from "@/lib/stores/viewport.svelte";
   import Cover from "@/lib/ui/Cover.svelte";
   import Icon from "@/lib/ui/Icon.svelte";
 
@@ -26,18 +27,18 @@
 </script>
 
 <div class="search">
-  <label class="field" use:glass={{ radius: 999, variant: "pill" }}>
-    <Icon name="search" size={18} />
+  <label class="field" use:glass={{ radius: 999, variant: "menu" }}>
+    <Icon name="search" size={scaled(15)} />
     <input bind:value={query} oninput={onInput} placeholder={t("search")} />
   </label>
   {#if result}
-    <div class="results" use:glass={{ radius: 24, variant: "menu" }}>
+    <div class="results" use:glass={{ radius: 22, variant: "menu" }}>
       {#if result.top.length > 0}
         <h4>{t("topResults")}</h4>
         <div class="row">
           {#each result.top.slice(0, 6) as track (track.id)}
             <button class="card" onclick={() => playTrack(track)}>
-              <Cover url={track.artworkUrl} title={track.title} radius={14} />
+              <Cover url={track.artworkUrl} title={track.title} radius={scaled(10)} />
               <b>{track.title}</b>
               <i>{track.artist}</i>
             </button>
@@ -60,7 +61,7 @@
         <div class="row">
           {#each result.albums.slice(0, 6) as album (album.id)}
             <button class="card" onclick={() => playAlbum(album.id, source)}>
-              <Cover url={album.artworkUrl || null} title={album.title} radius={14} />
+              <Cover url={album.artworkUrl || null} title={album.title} radius={scaled(10)} />
               <b>{album.title}</b>
               <i>{album.year ?? ""}</i>
             </button>
@@ -73,16 +74,16 @@
 
 <style>
   .search {
-    display: grid;
-    gap: var(--space-3);
-    width: min(640px, 90vw);
+    position: relative;
   }
 
   .field {
     display: flex;
     align-items: center;
-    gap: var(--space-3);
-    padding: var(--space-3) var(--space-5);
+    gap: calc(9 * var(--u, 1px));
+    height: calc(35 * var(--u, 1px));
+    padding: 0 calc(14 * var(--u, 1px));
+    color: var(--np-light);
   }
 
   input {
@@ -92,23 +93,29 @@
     background: transparent;
     color: inherit;
     font: inherit;
+    font-size: calc(13 * var(--u, 1px));
   }
 
   input::placeholder {
-    color: rgba(255, 255, 255, 0.55);
+    color: rgba(255, 255, 255, 0.6);
   }
 
   .results {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 8 * var(--u, 1px));
+    left: 0;
     display: grid;
-    gap: var(--space-2);
-    max-height: 420px;
-    padding: var(--space-4);
+    gap: calc(6 * var(--u, 1px));
+    max-height: calc(360 * var(--u, 1px));
+    padding: calc(14 * var(--u, 1px));
     overflow-y: auto;
+    z-index: 30;
   }
 
   h4 {
-    margin: var(--space-2) 0 0;
-    font-size: 12px;
+    margin: calc(4 * var(--u, 1px)) 0 0;
+    font-size: calc(11 * var(--u, 1px));
     letter-spacing: 0.1em;
     text-transform: uppercase;
     opacity: 0.7;
@@ -116,8 +123,8 @@
 
   .row {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
-    gap: var(--space-3);
+    grid-template-columns: repeat(auto-fill, minmax(calc(80 * var(--u, 1px)), 1fr));
+    gap: calc(10 * var(--u, 1px));
   }
 
   .card {
@@ -137,7 +144,7 @@
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
-    font-size: 12px;
+    font-size: calc(11 * var(--u, 1px));
   }
 
   i {
