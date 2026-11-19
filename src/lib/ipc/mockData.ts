@@ -1,0 +1,77 @@
+import type { Album, Lyrics, NowPlaying, Palette, Settings, Track } from "@shared/contract";
+
+const trackSeeds: [string, string, string][] = [
+  ["Afterglow Drive", "Lumen Arc", "Neon Tides"],
+  ["Violet Hour", "Lumen Arc", "Neon Tides"],
+  ["Static Bloom", "Paper Satellites", "Low Orbit"],
+  ["Midnight Frame", "Paper Satellites", "Low Orbit"],
+  ["Glasswork", "Noct", "Refraction"],
+];
+
+export const mockTracks: Track[] = trackSeeds.map(([title, artist, album], index) => ({
+  id: `mock-${index}`,
+  source: "auto",
+  title,
+  artist,
+  album,
+  artworkUrl: null,
+  durationMs: 180000 + index * 12000,
+  explicit: false,
+}));
+
+export const mockPalette: Palette = {
+  primary: "#7c5cff",
+  secondary: "#3b2d8f",
+  accent: "#ff7ad9",
+  dark: "#0b0a14",
+  light: "#f2efff",
+};
+
+export const mockAlbums: Album[] = ["Neon Tides", "Low Orbit", "Refraction", "Afterimage", "Deep Field"].map(
+  (title, index) => ({ id: `album-${index}`, title, year: 2019 + index, kind: "album", artworkUrl: "" }),
+);
+
+export const mockLyrics: Lyrics = {
+  synced: true,
+  source: "mock",
+  lines: [
+    "Lights come up across the water",
+    "Every edge begins to hum",
+    "Hold the color, let it carry",
+    "Till the morning overcomes",
+    "We were always meant to glow",
+    "Louder than the quiet below",
+  ].map((text, index) => ({ text, startMs: index * 5000, endMs: index * 5000 + 4800 })),
+};
+
+export const mockSettings: Settings = {
+  edge: {
+    enabled: true,
+    perMonitor: {},
+    thickness: 24,
+    glow: 0.7,
+    speed: 1,
+    colorMode: "artwork",
+    customColors: [],
+  },
+  clock: { enabled: true, format24h: true, font: "Bebas Neue" },
+  player: { enabled: true, design: "albums", position: { x: 0.5, y: 0.85 } },
+  wallpaper: { enabled: false, useMusicVideo: true, fallback: "aurora" },
+  lyrics: { enabled: true, look: "fade", size: 1, translate: null },
+  glass: { enabled: true, distortion: 1, chromatic: true, blur: 2 },
+  performance: { batterySaver: false, hideOnFullscreen: true, fpsCap: 60 },
+  source: "auto",
+  integrations: { lastfm: false, listenbrainz: false, discord: false },
+};
+
+export function initialNowPlaying(): NowPlaying {
+  return {
+    track: mockTracks[0] ?? null,
+    isPlaying: true,
+    positionMs: 0,
+    updatedAt: Date.now(),
+    shuffle: false,
+    repeat: "off",
+    volume: 0.7,
+  };
+}
