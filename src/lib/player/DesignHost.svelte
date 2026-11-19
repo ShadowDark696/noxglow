@@ -5,12 +5,14 @@
   const design = $derived(settingsState.current?.player.design ?? "albums");
   const position = $derived(settingsState.current?.player.position ?? { x: 0.5, y: 0.5 });
   const isFloating = $derived(floatingDesigns.includes(design));
+  const isFullBleed = $derived(design === "albums" || design === "albums-dark");
   const loading = $derived(designLoaders[design]());
 </script>
 
 <div
   class="host"
   class:floating={isFloating}
+  class:fill={isFullBleed}
   style:left={isFloating ? `${position.x * 100}%` : undefined}
   style:top={isFloating ? `${position.y * 100}%` : undefined}
 >
@@ -22,13 +24,21 @@
 
 <style>
   .host {
+    position: fixed;
+    right: 0;
+    bottom: 5vh;
+    left: 0;
     display: grid;
     justify-items: center;
-    width: 100%;
+  }
+
+  .fill {
+    inset: 0;
   }
 
   .floating {
-    position: fixed;
+    right: auto;
+    bottom: auto;
     width: auto;
     transform: translate(-50%, -50%);
   }

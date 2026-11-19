@@ -2,7 +2,6 @@
   import CoverFlow from "../CoverFlow.svelte";
   import PanelHost from "../PanelHost.svelte";
   import PlayerBar from "../PlayerBar.svelte";
-  import Search from "../Search.svelte";
   import UpNext from "../UpNext.svelte";
 
   interface Props {
@@ -13,38 +12,40 @@
 </script>
 
 <div class="design" class:dark={isDark}>
-  <Search />
-  <div class="middle">
-    <div class="flow"><CoverFlow /></div>
-    <UpNext />
+  <div class="list"><UpNext /></div>
+  <div class="column">
+    <CoverFlow cardSize={236} />
+    <PlayerBar />
   </div>
   <PanelHost />
-  <PlayerBar />
 </div>
 
 <style>
   .design {
-    display: grid;
-    justify-items: center;
-    gap: var(--space-5);
-    width: 100%;
-    padding: var(--space-5);
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
   }
 
   .dark {
-    --np-light: #e8e6f2;
-    filter: saturate(0.85) brightness(0.88);
+    filter: saturate(0.8) brightness(0.82);
   }
 
-  .middle {
-    display: flex;
-    align-items: center;
-    gap: var(--space-6);
-    width: min(1180px, 96%);
+  .column {
+    position: absolute;
+    top: 37vh;
+    left: 50%;
+    display: grid;
+    gap: var(--space-4);
+    width: min(780px, 50vw);
+    transform: translateX(-50%);
+    pointer-events: auto;
   }
 
-  .flow {
-    flex: 1;
-    min-width: 0;
+  .list {
+    position: absolute;
+    top: 27vh;
+    left: calc(50% - min(390px, 25vw) - 235px);
+    pointer-events: auto;
   }
 </style>

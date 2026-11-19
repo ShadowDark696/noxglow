@@ -1,3 +1,4 @@
+import { createCoverArt, createNightCityWallpaper } from "./mockArt";
 import type { Album, Lyrics, NowPlaying, Palette, PlayerDesign, Settings, Track } from "@shared/contract";
 
 const trackSeeds: [string, string, string][] = [
@@ -6,6 +7,10 @@ const trackSeeds: [string, string, string][] = [
   ["Static Bloom", "Paper Satellites", "Low Orbit"],
   ["Midnight Frame", "Paper Satellites", "Low Orbit"],
   ["Glasswork", "Noct", "Refraction"],
+  ["Copper Rain", "Noct", "Refraction"],
+  ["Slow Burn", "Lumen Arc", "Afterimage"],
+  ["Paper Moon", "Paper Satellites", "Deep Field"],
+  ["Heat Haze", "Noct", "Deep Field"],
 ];
 
 export const mockTracks: Track[] = trackSeeds.map(([title, artist, album], index) => ({
@@ -14,22 +19,34 @@ export const mockTracks: Track[] = trackSeeds.map(([title, artist, album], index
   title,
   artist,
   album,
-  artworkUrl: null,
+  artworkUrl: createCoverArt(index),
   durationMs: 180000 + index * 12000,
   explicit: false,
 }));
 
 export const mockPalette: Palette = {
-  primary: "#7c5cff",
-  secondary: "#3b2d8f",
-  accent: "#ff7ad9",
-  dark: "#0b0a14",
-  light: "#f2efff",
+  primary: "#b4643c",
+  secondary: "#e8751a",
+  accent: "#ff9a3c",
+  dark: "#0b0a10",
+  light: "#f6efe8",
 };
 
-export const mockAlbums: Album[] = ["Neon Tides", "Low Orbit", "Refraction", "Afterimage", "Deep Field"].map(
-  (title, index) => ({ id: `album-${index}`, title, year: 2019 + index, kind: "album", artworkUrl: "" }),
-);
+export const mockAlbums: Album[] = [
+  "Neon Tides",
+  "Low Orbit",
+  "Refraction",
+  "Afterimage",
+  "Deep Field",
+  "Heat Haze",
+  "Copper Rain",
+].map((title, index) => ({
+  id: `album-${index}`,
+  title,
+  year: 2019 + index,
+  kind: "album",
+  artworkUrl: createCoverArt(index + 3),
+}));
 
 export const mockLyrics: Lyrics = {
   synced: true,
@@ -66,15 +83,15 @@ export const mockSettings: Settings = {
   edge: {
     enabled: true,
     perMonitor: {},
-    thickness: 24,
-    glow: 0.7,
+    thickness: 34,
+    glow: 1,
     speed: 1,
     colorMode: "artwork",
     customColors: [],
   },
   clock: { enabled: true, format24h: true, font: "Bebas Neue" },
   player: { enabled: true, design: requestedDesign(), position: { x: 0.5, y: 0.7 } },
-  wallpaper: { enabled: false, useMusicVideo: true, fallback: "aurora" },
+  wallpaper: { enabled: true, useMusicVideo: true, fallback: "aurora" },
   lyrics: {
     enabled: true,
     look: new URLSearchParams(location.search).get("look") ?? "karaoke",
@@ -86,6 +103,8 @@ export const mockSettings: Settings = {
   source: "auto",
   integrations: { lastfm: false, listenbrainz: false, discord: false },
 };
+
+export const mockWallpaperUrl = createNightCityWallpaper();
 
 export function initialNowPlaying(): NowPlaying {
   return {

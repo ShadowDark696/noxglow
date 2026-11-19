@@ -1,5 +1,5 @@
 export type PanelName =
-  "none" | "lyrics" | "queue" | "equalizer" | "search" | "playlists" | "sleep" | "source";
+  "none" | "lyrics" | "queue" | "equalizer" | "search" | "playlists" | "sleep" | "source" | "volume";
 
 export const ui = $state<{ panel: PanelName }>({ panel: "none" });
 

@@ -7,7 +7,15 @@ import type {
   RepeatMode,
   Settings,
 } from "@shared/contract";
-import { initialNowPlaying, mockAlbums, mockLyrics, mockPalette, mockSettings, mockTracks } from "./mockData";
+import {
+  initialNowPlaying,
+  mockAlbums,
+  mockLyrics,
+  mockPalette,
+  mockSettings,
+  mockTracks,
+  mockWallpaperUrl,
+} from "./mockData";
 
 type Handler = (payload: never) => void;
 
@@ -66,7 +74,7 @@ function publishSnapshot(): void {
   emit("lyrics", mockLyrics);
   emit("artist-albums", mockAlbums);
   emit("up-next", mockTracks.slice(1));
-  emit("wallpaper-media", null);
+  emit("wallpaper-media", { kind: "image", url: mockWallpaperUrl });
   emit("settings", settings);
   emit("power", { onBattery: false, fullscreenApp: false });
 }

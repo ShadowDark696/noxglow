@@ -89,6 +89,7 @@ export class WebglGlassBackdrop {
   private texture: Texture;
   private panels = new Set<PanelEntry>();
   private frame = 0;
+  private frameHook: (() => void) | null = null;
   private width = 0;
   private height = 0;
   private rects = new Float32Array(MAX_PANELS * 4);
@@ -122,6 +123,10 @@ export class WebglGlassBackdrop {
       program: this.program,
     });
     this.canvas.style.cssText = "position:fixed;inset:0;width:100%;height:100%;z-index:-1";
+  }
+
+  setFrameHook(hook: () => void): void {
+    this.frameHook = hook;
   }
 
   configure(distortion: number, isChromatic: boolean): void {
@@ -161,6 +166,7 @@ export class WebglGlassBackdrop {
     const { innerWidth, innerHeight } = window;
     const dpr = this.renderer.dpr;
     if (innerWidth !== this.width || innerHeight !== this.height) this.resize(innerWidth, innerHeight);
+    this.frameHook?.();
     this.texture.needsUpdate = true;
     this.fillPanels(dpr);
     const uniforms = this.program.uniforms;

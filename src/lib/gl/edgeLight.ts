@@ -34,16 +34,27 @@ void main() {
   vec2 px = vUv * uResolution;
   vec2 toEdge = min(px, uResolution - px);
   float dist = min(toEdge.x, toEdge.y);
+  float along = toEdge.x < toEdge.y ? px.y : px.x;
+  float lane = toEdge.x < toEdge.y ? 1.0 : 0.0;
+  float flame = 0.65 + 0.35 * sin(along * 0.045 + uTime * 2.3 + lane * 3.0) * sin(along * 0.013 - uTime * 1.4);
   float perimeter = (px.x / uResolution.x + px.y / uResolution.y) * 0.5;
   float wave = 0.5 + 0.5 * sin(perimeter * 6.2831 * 1.5 + uTime * 0.6);
   vec3 tint = mix(mix(uColorA, uColorB, wave), uColorC, 0.5 + 0.5 * sin(perimeter * 9.0 - uTime * 0.4));
-  float band = exp(-dist / max(1.0, uThickness));
-  float halo = exp(-dist / max(1.0, uThickness * 4.0)) * 0.35 * uGlow;
-  float along = toEdge.x < toEdge.y ? px.y : px.x;
-  float cell = floor(along / 14.0) + (toEdge.x < toEdge.y ? 1000.0 : 0.0);
-  float sparkle = step(0.985, hash(vec2(cell, floor(uTime * 8.0)))) * exp(-dist / (uThickness * 2.0)) * uSpark;
-  float alpha = clamp((band + halo + sparkle) * uIntensity, 0.0, 1.0);
-  outColor = vec4(tint * alpha, alpha);
+  float core = exp(-dist / max(1.0, uThickness * 0.45)) * flame;
+  float body = exp(-dist / max(1.0, uThickness)) * 0.8;
+  float halo = exp(-dist / max(1.0, uThickness * 3.2)) * 0.4 * uGlow;
+  vec2 cellSize = vec2(15.0);
+  vec2 cell = floor(px / cellSize);
+  vec2 local = fract(px / cellSize);
+  float seed = hash(cell + lane * 31.0);
+  vec2 center = vec2(hash(cell + 3.1), hash(cell + 7.7));
+  float point = smoothstep(2.2, 0.0, length(local - center) * cellSize.x);
+  float twinkle = 0.5 + 0.5 * sin(uTime * 3.0 + seed * 50.0);
+  float sparkle = point * step(0.62, seed) * twinkle * exp(-dist / (uThickness * 2.6)) * (1.2 + uSpark * 1.5);
+  float light = (core * 1.6 + body + halo) * uIntensity;
+  vec3 hot = mix(tint, vec3(1.0, 0.92, 0.7), clamp(core * 0.7, 0.0, 1.0));
+  float alpha = clamp(light + sparkle * uIntensity, 0.0, 1.0);
+  outColor = vec4((hot * light + vec3(1.0, 0.86, 0.6) * sparkle * uIntensity), alpha);
 }
 `;
 

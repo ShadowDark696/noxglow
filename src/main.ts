@@ -1,5 +1,11 @@
 import { mount, type Component } from "svelte";
 import { windowLabel } from "@/lib/ipc/client";
+import "@fontsource/inter/400.css";
+import "@fontsource/inter/600.css";
+import "@fontsource/inter/800.css";
+import "@fontsource/oswald/200.css";
+import "@fontsource/oswald/400.css";
+import "@fontsource/bebas-neue/400.css";
 import "@/styles/tokens.css";
 
 type RouteLoader = () => Promise<{ default: Component }>;

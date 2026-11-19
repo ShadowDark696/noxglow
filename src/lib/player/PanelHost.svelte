@@ -9,6 +9,7 @@
   import SleepMenu from "./SleepMenu.svelte";
   import SourcePicker from "./SourcePicker.svelte";
   import UpNext from "./UpNext.svelte";
+  import VolumeSlider from "./VolumeSlider.svelte";
 </script>
 
 {#key ui.panel}
@@ -16,6 +17,8 @@
     <div class="host" in:fly={{ y: 16, duration: 240 }} out:fly={{ y: 16, duration: 120 }}>
       {#if ui.panel === "source"}
         <SourcePicker />
+      {:else if ui.panel === "volume"}
+        <div class="volume" use:glass={{ radius: 999, variant: "menu" }}><VolumeSlider /></div>
       {:else if ui.panel === "sleep"}
         <SleepMenu />
       {:else if ui.panel === "queue"}
@@ -39,7 +42,7 @@
   .host {
     position: fixed;
     right: 0;
-    bottom: 120px;
+    bottom: 2vh;
     left: 0;
     z-index: 20;
     display: grid;
@@ -49,6 +52,10 @@
 
   .host > :global(*) {
     pointer-events: auto;
+  }
+
+  .volume {
+    padding: var(--space-3) var(--space-5);
   }
 
   .lyrics {

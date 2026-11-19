@@ -23,6 +23,7 @@
       "lyrics",
       "library",
       "progress",
+      "wallpaper",
     ]).then((stop) => {
       if (settingsState.current) applyGlassSettings(settingsState.current.glass);
       isReady = true;
@@ -44,27 +45,25 @@
       <div class="clock"><Clock /></div>
     {/if}
     {#if showPlayer}
-      <div class="player"><DesignHost /></div>
+      <DesignHost />
     {/if}
   </main>
 {/if}
 
 <style>
   .desktop {
-    display: grid;
-    grid-template-rows: 1fr auto;
-    height: 100%;
+    position: fixed;
+    inset: 0;
     overflow: hidden;
   }
 
   .clock {
+    position: absolute;
+    top: 4vh;
+    right: 0;
+    left: 0;
     display: grid;
-    align-items: start;
     justify-items: center;
-    padding-top: var(--space-4);
-  }
-
-  .player {
-    padding-bottom: var(--space-5);
+    pointer-events: none;
   }
 </style>

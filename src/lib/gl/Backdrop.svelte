@@ -5,31 +5,53 @@
   import { beat } from "@/lib/stores/beat";
   import { nowPlaying } from "@/lib/stores/nowPlaying.svelte";
   import { palette } from "@/lib/stores/palette.svelte";
+  import { settingsState } from "@/lib/stores/settings.svelte";
+  import { wallpaperState } from "@/lib/stores/wallpaper.svelte";
   import { Aurora } from "./aurora";
+  import { MediaSurface, type MediaSource } from "./mediaSurface";
   import { mountCanvas } from "./mountCanvas";
 
   const aurora = new Aurora();
+  const surface = new MediaSurface();
   const glassBackdrop =
     glassContext.mode === "webgl"
-      ? new WebglGlassBackdrop(aurora.canvas, glassContext.distortion, glassContext.chromatic)
+      ? new WebglGlassBackdrop(surface.canvas, glassContext.distortion, glassContext.chromatic)
       : null;
-  const visibleCanvas = glassBackdrop?.canvas ?? aurora.canvas;
   glassContext.backdrop = glassBackdrop;
-  visibleCanvas.style.cssText = "position:fixed;inset:0;width:100%;height:100%;z-index:-1";
+
+  let mediaElement = $state<HTMLImageElement | HTMLVideoElement>();
+
+  const media = $derived(settingsState.current?.wallpaper.enabled ? wallpaperState.media : null);
+  const isDirect = $derived(glassContext.mode !== "webgl");
+
+  function activeSource(): MediaSource {
+    return media && mediaElement ? mediaElement : aurora.canvas;
+  }
 
   $effect(() => {
     aurora.setPalette(palette);
   });
 
   $effect(() => {
-    aurora.setActive(nowPlaying.isPlaying);
+    aurora.setActive(!media && nowPlaying.isPlaying);
+  });
+
+  $effect(() => {
+    if (mediaElement instanceof HTMLVideoElement) {
+      if (nowPlaying.isPlaying) mediaElement.play().catch(() => undefined);
+      else mediaElement.pause();
+    }
   });
 
   onMount(() => {
-    const resize = () => aurora.resize(innerWidth, innerHeight);
+    const resize = () => {
+      aurora.resize(innerWidth, innerHeight);
+      surface.resize(innerWidth / 2, innerHeight / 2);
+    };
     resize();
     addEventListener("resize", resize);
     aurora.start();
+    glassBackdrop?.setFrameHook(() => surface.draw(activeSource()));
     glassBackdrop?.start();
     const beatTimer = setInterval(() => aurora.setBeat(beat.bass), 33);
     return () => {
@@ -40,9 +62,36 @@
       aurora.destroy();
     };
   });
+
+  const glassCanvas = glassBackdrop?.canvas;
+  if (glassCanvas) glassCanvas.style.cssText = "position:fixed;inset:0;width:100%;height:100%;z-index:-1";
+  aurora.canvas.style.cssText = "position:fixed;inset:0;width:100%;height:100%;z-index:-2";
 </script>
 
-<div class="backdrop" use:mountCanvas={visibleCanvas}></div>
+<div class="backdrop">
+  {#if glassCanvas}
+    <div use:mountCanvas={glassCanvas}></div>
+  {/if}
+  {#if isDirect && !media}
+    <div use:mountCanvas={aurora.canvas}></div>
+  {/if}
+  {#if media?.kind === "image"}
+    <img bind:this={mediaElement} class="media" class:hidden={!isDirect} src={media.url} alt="" />
+  {:else if media?.kind === "video"}
+    <video
+      bind:this={mediaElement}
+      class="media"
+      class:hidden={!isDirect}
+      src={media.url}
+      muted
+      loop
+      playsinline
+    ></video>
+  {/if}
+  {#if isDirect && media}
+    <div class="scrim"></div>
+  {/if}
+</div>
 
 <style>
   .backdrop {
@@ -50,5 +99,27 @@
     inset: 0;
     z-index: -1;
     pointer-events: none;
+  }
+
+  .media {
+    position: fixed;
+    inset: 0;
+    z-index: -2;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .hidden {
+    width: 2px;
+    height: 2px;
+    opacity: 0;
+  }
+
+  .scrim {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background: rgba(0, 0, 0, 0.32);
   }
 </style>
