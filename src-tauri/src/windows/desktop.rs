@@ -9,15 +9,10 @@ pub fn create(app: &AppHandle) -> Result<()> {
         return Ok(());
     }
     let (x, y, width, height) = monitors::primary_geometry(app);
-    let window_width = 1180.0f64.min(width - 40.0);
-    let window_height = 620.0f64.min(height - 80.0);
     let window = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("index.html".into()))
         .title("Noxglow")
-        .inner_size(window_width, window_height)
-        .position(
-            x + (width - window_width) / 2.0,
-            y + height - window_height - 40.0,
-        )
+        .inner_size(width, height)
+        .position(x, y)
         .transparent(true)
         .decorations(false)
         .resizable(false)
@@ -29,7 +24,13 @@ pub fn create(app: &AppHandle) -> Result<()> {
         .build()?;
     #[cfg(target_os = "windows")]
     {
-        crate::windows::wallpaper::attach(&window);
+        let attached = crate::windows::wallpaper::attach(&window);
+        let _ = window.show();
+        tracing::info!(
+            attached,
+            visible = window.is_visible().unwrap_or(false),
+            "desktop window attached"
+        );
     }
     Ok(())
 }

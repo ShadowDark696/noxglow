@@ -24,7 +24,9 @@ pub fn set_settings(
         *slot = current.clone();
     }
     events::emit(&app, Event::Settings(current.clone()));
-    crate::windows::edge::set_visible(&app, current.edge.enabled);
+    if let Err(error) = crate::windows::edge::sync(&app) {
+        tracing::warn!(%error, "edge windows could not be synced");
+    }
     if let Some(window) = app.get_webview_window(crate::windows::wallpaper::LABEL) {
         if current.wallpaper.enabled {
             let _ = window.show();

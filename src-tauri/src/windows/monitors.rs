@@ -41,17 +41,22 @@ pub fn primary_key(app: &AppHandle) -> Option<String> {
         .map(|index| key(index, &monitors[index]))
 }
 
+pub fn geometry(monitor: &Monitor) -> (f64, f64, f64, f64) {
+    let scale = monitor.scale_factor().max(0.5);
+    let position = monitor.position();
+    let size = monitor.size();
+    (
+        position.x as f64 / scale,
+        position.y as f64 / scale,
+        size.width as f64 / scale,
+        size.height as f64 / scale,
+    )
+}
+
 pub fn primary_geometry(app: &AppHandle) -> (f64, f64, f64, f64) {
-    if let Ok(Some(monitor)) = app.primary_monitor() {
-        let scale = monitor.scale_factor().max(0.5);
-        let position = monitor.position();
-        let size = monitor.size();
-        return (
-            position.x as f64 / scale,
-            position.y as f64 / scale,
-            size.width as f64 / scale,
-            size.height as f64 / scale,
-        );
-    }
-    (0.0, 0.0, 1920.0, 1080.0)
+    app.primary_monitor()
+        .ok()
+        .flatten()
+        .map(|monitor| geometry(&monitor))
+        .unwrap_or((0.0, 0.0, 1920.0, 1080.0))
 }

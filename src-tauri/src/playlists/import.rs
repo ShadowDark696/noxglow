@@ -69,16 +69,20 @@ async fn import_youtube(state: &AppState, url: &str) -> Result<Vec<Playlist>> {
 }
 
 fn import_file(state: &AppState, path: &Path) -> Result<Vec<Playlist>> {
+    let playlist = file_playlist(path)?;
+    crate::playlists::save(state, &playlist)
+}
+
+fn file_playlist(path: &Path) -> Result<Playlist> {
     let raw = std::fs::read_to_string(path)?;
     if path.extension().and_then(|value| value.to_str()) == Some("json") {
-        let playlist: Playlist = serde_json::from_str(&raw)?;
-        return crate::playlists::save(state, &playlist);
+        return Ok(serde_json::from_str(&raw)?);
     }
     let tracks = parse_m3u(&raw, path.parent().unwrap_or_else(|| Path::new(".")));
     if tracks.is_empty() {
         return Err(AppError::Message("playlist has no readable entries".into()));
     }
-    let playlist = Playlist {
+    Ok(Playlist {
         id: format!("import:m3u:{}", cache::cache_key(&path.to_string_lossy())),
         name: path
             .file_stem()
@@ -86,8 +90,7 @@ fn import_file(state: &AppState, path: &Path) -> Result<Vec<Playlist>> {
             .unwrap_or_else(|| "Imported playlist".into()),
         cover_url: None,
         tracks,
-    };
-    crate::playlists::save(state, &playlist)
+    })
 }
 
 fn parse_m3u(raw: &str, base: &Path) -> Vec<Track> {
@@ -133,9 +136,7 @@ fn entry_track(value: &str, base: &Path) -> Option<Track> {
         base.join(value)
     };
     let tagged = lofty::read_from_path(&path).ok();
-    let tag = tagged
-        .as_ref()
-        .and_then(|file| lofty::prelude::TaggedFileExt::primary_tag(file));
+    let tag = tagged.as_ref().and_then(|file| file.primary_tag());
     let title = tag
         .and_then(|value| value.title())
         .map(|value| value.to_string())
@@ -158,4 +159,60 @@ fn entry_track(value: &str, base: &Path) -> Option<Track> {
         duration_ms: 0,
         explicit: false,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp_file(name: &str, content: &str) -> PathBuf {
+        let path =
+            std::env::temp_dir().join(format!("noxglow-{}-{name}", uuid::Uuid::new_v4().simple()));
+        std::fs::write(&path, content).unwrap();
+        path
+    }
+
+    #[test]
+    fn parses_m3u_urls_and_local_files() {
+        let raw = "#EXTM3U\nhttps://open.spotify.com/track/abc123\nsong.mp3\n";
+        let tracks = parse_m3u(raw, Path::new("music"));
+        assert_eq!(tracks.len(), 2);
+        assert_eq!(tracks[0].source, SourceId::Spotify);
+        assert_eq!(tracks[0].id, "spotify:abc123");
+        assert_eq!(tracks[1].source, SourceId::Local);
+        assert_eq!(tracks[1].title, "song");
+    }
+
+    #[test]
+    fn builds_playlist_from_m3u_file() {
+        let path = temp_file("list.m3u", "#EXTM3U\nhttps://soundcloud.com/artist/track\n");
+        let playlist = file_playlist(&path).unwrap();
+        assert!(playlist.id.starts_with("import:m3u:"));
+        assert!(!playlist.name.is_empty());
+        assert_eq!(playlist.tracks.len(), 1);
+        assert_eq!(playlist.tracks[0].source, SourceId::Soundcloud);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn builds_playlist_from_json_file() {
+        let playlist = Playlist {
+            id: "import:json".into(),
+            name: "From json".into(),
+            cover_url: None,
+            tracks: Vec::new(),
+        };
+        let path = temp_file("list.json", &serde_json::to_string(&playlist).unwrap());
+        let imported = file_playlist(&path).unwrap();
+        assert_eq!(imported.id, "import:json");
+        assert_eq!(imported.name, "From json");
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn rejects_empty_m3u_file() {
+        let path = temp_file("empty.m3u", "#EXTM3U\n");
+        assert!(file_playlist(&path).is_err());
+        let _ = std::fs::remove_file(path);
+    }
 }

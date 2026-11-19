@@ -16,6 +16,11 @@ pub fn spawn(app: AppHandle) {
                 continue;
             }
             last = Some(current);
+            tracing::debug!(
+                on_battery = current.on_battery,
+                fullscreen = current.fullscreen_app,
+                "power state change"
+            );
             events::emit(&app, Event::Power(current));
             apply(&app, current);
         }
@@ -25,7 +30,11 @@ pub fn spawn(app: AppHandle) {
 fn apply(app: &AppHandle, state: PowerState) {
     let settings = app.state::<Arc<AppState>>().settings();
     if settings.performance.hide_on_fullscreen {
-        crate::windows::edge::set_visible(app, !state.fullscreen_app && settings.edge.enabled);
+        if state.fullscreen_app {
+            crate::windows::edge::hide_all(app);
+        } else {
+            let _ = crate::windows::edge::sync(app);
+        }
         if let Some(window) = app.get_webview_window(crate::windows::desktop::LABEL) {
             if state.fullscreen_app {
                 let _ = window.hide();

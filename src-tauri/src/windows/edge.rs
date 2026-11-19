@@ -1,26 +1,28 @@
 use crate::error::Result;
+use crate::state::AppState;
 use crate::windows::monitors;
-use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, WebviewUrl, WebviewWindowBuilder};
+use std::sync::Arc;
+use tauri::{
+    AppHandle, LogicalPosition, LogicalSize, Manager, WebviewUrl, WebviewWindow,
+    WebviewWindowBuilder,
+};
 
 const PREFIX: &str = "edge-";
 
 pub fn sync(app: &AppHandle) -> Result<()> {
-    let monitors = app.available_monitors().unwrap_or_default();
+    let edge = app.state::<Arc<AppState>>().settings().edge;
+    let screens = app.available_monitors().unwrap_or_default();
     let mut wanted = Vec::new();
-    for (index, monitor) in monitors.iter().enumerate() {
+    for (index, monitor) in screens.iter().enumerate() {
         let id = monitors::key(index, monitor);
         let label = format!("{PREFIX}{id}");
         wanted.push(label.clone());
-        let scale = monitor.scale_factor().max(0.5);
-        let position = monitor.position();
-        let size = monitor.size();
-        let x = position.x as f64 / scale;
-        let y = position.y as f64 / scale;
-        let width = size.width as f64 / scale;
-        let height = size.height as f64 / scale;
+        let (x, y, width, height) = monitors::geometry(monitor);
+        let enabled = edge.enabled && edge.per_monitor.get(&id).copied().unwrap_or(true);
         if let Some(window) = app.get_webview_window(&label) {
             let _ = window.set_position(LogicalPosition::new(x, y));
             let _ = window.set_size(LogicalSize::new(width, height));
+            set_window_visible(&window, enabled);
             continue;
         }
         let window = WebviewWindowBuilder::new(app, &label, WebviewUrl::App("index.html".into()))
@@ -34,7 +36,7 @@ pub fn sync(app: &AppHandle) -> Result<()> {
             .skip_taskbar(true)
             .always_on_top(true)
             .focused(false)
-            .visible(true)
+            .visible(enabled)
             .build()?;
         window.set_ignore_cursor_events(true)?;
     }
@@ -46,14 +48,18 @@ pub fn sync(app: &AppHandle) -> Result<()> {
     Ok(())
 }
 
-pub fn set_visible(app: &AppHandle, visible: bool) {
+pub fn hide_all(app: &AppHandle) {
     for (label, window) in app.webview_windows() {
         if label.starts_with(PREFIX) {
-            if visible {
-                let _ = window.show();
-            } else {
-                let _ = window.hide();
-            }
+            let _ = window.hide();
         }
+    }
+}
+
+fn set_window_visible(window: &WebviewWindow, visible: bool) {
+    if visible {
+        let _ = window.show();
+    } else {
+        let _ = window.hide();
     }
 }

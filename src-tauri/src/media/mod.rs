@@ -8,7 +8,7 @@ mod gsmtc;
 #[cfg(target_os = "linux")]
 mod mpris;
 
-use crate::contract::{NowPlaying, RepeatMode, SourceId};
+use crate::contract::{NowPlaying, RepeatMode};
 use crate::error::Result;
 use crate::events::{self, Event};
 use crate::state::{now_ms, AppState};
@@ -141,8 +141,4 @@ fn publish(app: &AppHandle, mut playing: NowPlaying) {
         outgoing.updated_at = now;
         events::emit(app, Event::NowPlaying(outgoing));
     }
-}
-
-pub fn source_display(source: SourceId) -> &'static str {
-    source.as_str()
 }

@@ -10,15 +10,30 @@ fn settings_path(config_dir: &Path) -> PathBuf {
 pub fn load(config_dir: &Path) -> Result<Settings> {
     let path = settings_path(config_dir);
     if !path.exists() {
-        let defaults = Settings::default();
-        save(config_dir, &defaults)?;
-        return Ok(defaults);
+        return reset(config_dir);
     }
-    let raw = std::fs::read_to_string(&path)?;
-    let value: Value = serde_json::from_str(&raw)?;
+    let Ok(raw) = std::fs::read_to_string(&path) else {
+        return reset(config_dir);
+    };
+    let Ok(value) = serde_json::from_str::<Value>(raw.trim_start_matches('\u{feff}')) else {
+        return reset(config_dir);
+    };
     let mut base = serde_json::to_value(Settings::default())?;
     merge(&mut base, &value);
-    Ok(serde_json::from_value(base)?)
+    match serde_json::from_value(base) {
+        Ok(settings) => Ok(settings),
+        Err(_) => reset(config_dir),
+    }
+}
+
+fn reset(config_dir: &Path) -> Result<Settings> {
+    let path = settings_path(config_dir);
+    if path.exists() {
+        let _ = std::fs::rename(&path, config_dir.join("settings.invalid.json"));
+    }
+    let defaults = Settings::default();
+    save(config_dir, &defaults)?;
+    Ok(defaults)
 }
 
 pub fn save(config_dir: &Path, settings: &Settings) -> Result<()> {
@@ -67,6 +82,20 @@ mod tests {
         assert!(!settings.clock.format24h);
         assert!(settings.clock.enabled);
         assert_eq!(settings.edge.thickness, 6.0);
+    }
+
+    #[test]
+    fn broken_settings_fall_back_to_defaults() {
+        let dir = std::env::temp_dir().join(format!(
+            "noxglow-settings-{}",
+            uuid::Uuid::new_v4().simple()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("settings.json"), "\u{feff}not json").unwrap();
+        let settings = load(&dir).unwrap();
+        assert!(settings.edge.enabled);
+        assert!(dir.join("settings.invalid.json").exists());
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

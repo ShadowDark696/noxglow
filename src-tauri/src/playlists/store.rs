@@ -1,10 +1,15 @@
 use crate::contract::{Playlist, Track};
 use crate::error::Result;
 use crate::state::{now_ms, AppState};
+use rusqlite::Connection;
 use std::path::Path;
 
 pub fn init(db_path: &Path) -> Result<()> {
-    let connection = rusqlite::Connection::open(db_path)?;
+    let connection = Connection::open(db_path)?;
+    init_schema(&connection)
+}
+
+fn init_schema(connection: &Connection) -> Result<()> {
     connection.busy_timeout(std::time::Duration::from_secs(3))?;
     connection.execute_batch(
         "PRAGMA journal_mode=WAL;
@@ -36,7 +41,10 @@ pub fn init(db_path: &Path) -> Result<()> {
 }
 
 pub fn list(state: &AppState) -> Result<Vec<Playlist>> {
-    let connection = state.db()?;
+    list_in(&state.db()?)
+}
+
+fn list_in(connection: &Connection) -> Result<Vec<Playlist>> {
     let mut statement =
         connection.prepare("SELECT id, name, cover_url FROM playlists ORDER BY created_at DESC")?;
     let rows = statement.query_map([], |row| {
@@ -49,7 +57,7 @@ pub fn list(state: &AppState) -> Result<Vec<Playlist>> {
     let mut playlists = Vec::new();
     for row in rows {
         let (id, name, cover_url) = row?;
-        let tracks = tracks_for(state, &id).unwrap_or_default();
+        let tracks = tracks_in(connection, &id)?;
         playlists.push(Playlist {
             id,
             name,
@@ -62,6 +70,11 @@ pub fn list(state: &AppState) -> Result<Vec<Playlist>> {
 
 pub fn save(state: &AppState, playlist: &Playlist) -> Result<Vec<Playlist>> {
     let mut connection = state.db()?;
+    save_in(&mut connection, playlist)?;
+    list_in(&connection)
+}
+
+fn save_in(connection: &mut Connection, playlist: &Playlist) -> Result<()> {
     let transaction = connection.transaction()?;
     transaction.execute(
         "INSERT INTO playlists (id, name, cover_url, created_at) VALUES (?1, ?2, ?3, ?4)
@@ -79,14 +92,19 @@ pub fn save(state: &AppState, playlist: &Playlist) -> Result<Vec<Playlist>> {
         )?;
     }
     transaction.commit()?;
-    list(state)
+    Ok(())
 }
 
 pub fn delete(state: &AppState, id: &str) -> Result<Vec<Playlist>> {
     let connection = state.db()?;
+    delete_in(&connection, id)?;
+    list_in(&connection)
+}
+
+fn delete_in(connection: &Connection, id: &str) -> Result<()> {
     connection.execute("DELETE FROM playlists WHERE id = ?1", [id])?;
     connection.execute("DELETE FROM playlist_tracks WHERE playlist_id = ?1", [id])?;
-    list(state)
+    Ok(())
 }
 
 pub fn like(state: &AppState, track_id: &str) -> Result<()> {
@@ -98,8 +116,7 @@ pub fn like(state: &AppState, track_id: &str) -> Result<()> {
     Ok(())
 }
 
-pub fn tracks_for(state: &AppState, playlist_id: &str) -> Result<Vec<Track>> {
-    let connection = state.db()?;
+fn tracks_in(connection: &Connection, playlist_id: &str) -> Result<Vec<Track>> {
     let mut statement = connection.prepare(
         "SELECT payload FROM playlist_tracks WHERE playlist_id = ?1 ORDER BY position ASC",
     )?;
@@ -112,4 +129,66 @@ pub fn tracks_for(state: &AppState, playlist_id: &str) -> Result<Vec<Track>> {
         }
     }
     Ok(tracks)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::contract::SourceId;
+
+    fn memory() -> Connection {
+        let connection = Connection::open_in_memory().unwrap();
+        init_schema(&connection).unwrap();
+        connection
+    }
+
+    fn playlist(id: &str, titles: &[&str]) -> Playlist {
+        Playlist {
+            id: id.into(),
+            name: format!("Playlist {id}"),
+            cover_url: None,
+            tracks: titles
+                .iter()
+                .map(|title| Track {
+                    id: format!("local:{title}"),
+                    source: SourceId::Local,
+                    title: (*title).into(),
+                    artist: "Artist".into(),
+                    album: String::new(),
+                    artwork_url: None,
+                    duration_ms: 1000,
+                    explicit: false,
+                })
+                .collect(),
+        }
+    }
+
+    #[test]
+    fn saves_and_lists_roundtrip() {
+        let mut connection = memory();
+        save_in(&mut connection, &playlist("a", &["one", "two"])).unwrap();
+        let playlists = list_in(&connection).unwrap();
+        assert_eq!(playlists.len(), 1);
+        assert_eq!(playlists[0].tracks.len(), 2);
+        assert_eq!(playlists[0].tracks[1].title, "two");
+    }
+
+    #[test]
+    fn save_replaces_tracks() {
+        let mut connection = memory();
+        save_in(&mut connection, &playlist("a", &["one", "two"])).unwrap();
+        save_in(&mut connection, &playlist("a", &["three"])).unwrap();
+        let playlists = list_in(&connection).unwrap();
+        assert_eq!(playlists[0].tracks.len(), 1);
+        assert_eq!(playlists[0].tracks[0].title, "three");
+    }
+
+    #[test]
+    fn delete_removes_playlist_and_tracks() {
+        let mut connection = memory();
+        save_in(&mut connection, &playlist("a", &["one"])).unwrap();
+        delete_in(&connection, "a").unwrap();
+        assert!(list_in(&connection).unwrap().is_empty());
+        assert!(tracks_in(&connection, "a").unwrap().is_empty());
+    }
 }
