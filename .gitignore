@@ -2,6 +2,8 @@ research/
 .claude/
 node_modules/
 dist/
+!src-tauri/dist/
 src-tauri/target/
+src-tauri/gen/
 .env
 *.log

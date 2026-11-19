@@ -1,0 +1,167 @@
+use crate::contract::{Album, AlbumKind, Artist, SearchResult, SourceId, Track};
+use crate::error::Result;
+use serde::Deserialize;
+use std::collections::HashSet;
+
+const BASE: &str = "https://itunes.apple.com";
+
+#[derive(Debug, Deserialize)]
+struct Response {
+    #[serde(default)]
+    results: Vec<Item>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Item {
+    #[serde(default)]
+    wrapper_type: Option<String>,
+    #[serde(default)]
+    track_id: Option<u64>,
+    #[serde(default)]
+    collection_id: Option<u64>,
+    #[serde(default)]
+    track_name: Option<String>,
+    #[serde(default)]
+    collection_name: Option<String>,
+    #[serde(default)]
+    artist_name: Option<String>,
+    #[serde(default)]
+    artwork_url100: Option<String>,
+    #[serde(default)]
+    track_time_millis: Option<u64>,
+    #[serde(default)]
+    release_date: Option<String>,
+    #[serde(default)]
+    track_explicitness: Option<String>,
+    #[serde(default)]
+    track_count: Option<u32>,
+}
+
+pub async fn search(client: &reqwest::Client, query: &str) -> Result<SearchResult> {
+    let songs = request(client, query, "song", 25).await?;
+    let albums = request(client, query, "album", 8).await?;
+    let mut tracks: Vec<Track> = songs.iter().filter_map(map_track).collect();
+    let mut seen = HashSet::new();
+    tracks.retain(|track| seen.insert(track.id.clone()));
+    let mut album_list: Vec<Album> = albums.iter().filter_map(map_album).collect();
+    let mut album_seen = HashSet::new();
+    album_list.retain(|album| album_seen.insert(album.id.clone()));
+    let mut artist_seen = HashSet::new();
+    let artists: Vec<Artist> = songs
+        .iter()
+        .filter_map(|item| item.artist_name.clone())
+        .filter(|name| !name.trim().is_empty() && artist_seen.insert(name.to_ascii_lowercase()))
+        .map(|name| Artist {
+            id: crate::art::cache::cache_key(&name),
+            name,
+            image_url: String::new(),
+        })
+        .collect();
+    Ok(SearchResult {
+        top: tracks,
+        artists,
+        albums: album_list,
+    })
+}
+
+pub async fn artist_albums(client: &reqwest::Client, artist: &str) -> Result<Vec<Album>> {
+    let items = request(client, artist, "album", 24).await?;
+    let mut albums: Vec<Album> = items.iter().filter_map(map_album).collect();
+    let mut seen = HashSet::new();
+    albums.retain(|album| seen.insert(album.id.clone()));
+    Ok(albums)
+}
+
+pub async fn up_next(client: &reqwest::Client, track: &Track) -> Result<Vec<Track>> {
+    let items = request(client, &track.artist, "song", 25).await?;
+    let mut queue: Vec<Track> = items
+        .iter()
+        .filter_map(map_track)
+        .filter(|candidate| candidate.id != track.id)
+        .collect();
+    let mut seen = HashSet::new();
+    queue.retain(|candidate| seen.insert(candidate.id.clone()));
+    queue.truncate(12);
+    Ok(queue)
+}
+
+async fn request(
+    client: &reqwest::Client,
+    term: &str,
+    entity: &str,
+    limit: usize,
+) -> Result<Vec<Item>> {
+    let response = client
+        .get(format!("{BASE}/search"))
+        .query(&[
+            ("term", term),
+            ("media", "music"),
+            ("entity", entity),
+            ("limit", &limit.to_string()),
+            ("country", "US"),
+        ])
+        .send()
+        .await?
+        .error_for_status()?;
+    let payload: Response = response.json().await?;
+    Ok(payload.results)
+}
+
+fn artwork(url: &Option<String>) -> String {
+    url.as_ref()
+        .map(|value| value.replace("100x100bb", "600x600bb"))
+        .unwrap_or_default()
+}
+
+fn map_track(item: &Item) -> Option<Track> {
+    if item.wrapper_type.as_deref() != Some("track") {
+        return None;
+    }
+    let track_id = item.track_id?;
+    let title = item
+        .track_name
+        .clone()
+        .filter(|value| !value.trim().is_empty())?;
+    Some(Track {
+        id: format!("itunes:{track_id}"),
+        source: SourceId::Apple,
+        title,
+        artist: item.artist_name.clone().unwrap_or_default(),
+        album: item.collection_name.clone().unwrap_or_default(),
+        artwork_url: Some(artwork(&item.artwork_url100)),
+        duration_ms: item.track_time_millis.unwrap_or(0),
+        explicit: item.track_explicitness.as_deref() == Some("explicit"),
+    })
+}
+
+fn map_album(item: &Item) -> Option<Album> {
+    if item.wrapper_type.as_deref() != Some("collection") {
+        return None;
+    }
+    let collection_id = item.collection_id?;
+    let title = item
+        .collection_name
+        .clone()
+        .filter(|value| !value.trim().is_empty())?;
+    let year = item
+        .release_date
+        .as_deref()
+        .and_then(|value| value.get(..4))
+        .and_then(|value| value.parse::<i32>().ok());
+    let count = item.track_count.unwrap_or(0);
+    let kind = if count <= 1 {
+        AlbumKind::Single
+    } else if count <= 6 {
+        AlbumKind::Ep
+    } else {
+        AlbumKind::Album
+    };
+    Some(Album {
+        id: format!("itunes:{collection_id}"),
+        title,
+        year,
+        kind,
+        artwork_url: artwork(&item.artwork_url100),
+    })
+}

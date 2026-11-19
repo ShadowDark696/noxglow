@@ -1,0 +1,168 @@
+use crate::contract::{NowPlaying, RepeatMode, SourceId};
+use crate::error::Result;
+use crate::events::{self, Event};
+use crate::media;
+use crate::state::{now_ms, AppState};
+use std::sync::Arc;
+use tauri::{AppHandle, Manager, State};
+
+fn state_of(app: &AppHandle) -> Arc<AppState> {
+    app.state::<Arc<AppState>>().inner().clone()
+}
+
+fn is_local(state: &AppState, current: &NowPlaying) -> bool {
+    state.local_active.load(std::sync::atomic::Ordering::SeqCst)
+        && current.track.as_ref().map(|track| track.source) == Some(SourceId::Local)
+}
+
+fn write(app: &AppHandle, state: &AppState, current: NowPlaying) {
+    if let Ok(mut slot) = state.now_playing.write() {
+        *slot = current.clone();
+    }
+    events::emit(app, Event::NowPlaying(current));
+}
+
+pub fn toggle_from(app: &AppHandle) -> Result<()> {
+    let state = state_of(app);
+    let current = state.now_playing();
+    if is_local(&state, &current) {
+        if current.is_playing {
+            state.local_player.pause()?;
+        } else {
+            state.local_player.resume()?;
+        }
+        let mut updated = current;
+        updated.is_playing = !updated.is_playing;
+        updated.updated_at = now_ms();
+        write(app, &state, updated);
+        return Ok(());
+    }
+    if state.browser_is_active() {
+        return crate::media::browser_bridge::send_command(&state, "play-pause");
+    }
+    media::current().play_pause()
+}
+
+pub fn pause_from(app: &AppHandle) -> Result<()> {
+    let state = state_of(app);
+    let current = state.now_playing();
+    if is_local(&state, &current) {
+        state.local_player.pause()?;
+        let mut updated = current;
+        updated.is_playing = false;
+        updated.updated_at = now_ms();
+        write(app, &state, updated);
+        return Ok(());
+    }
+    if state.now_playing().is_playing {
+        if state.browser_is_active() {
+            return crate::media::browser_bridge::send_command(&state, "pause");
+        }
+        media::current().play_pause()?;
+    }
+    Ok(())
+}
+
+pub fn next_from(app: &AppHandle) -> Result<()> {
+    let state = state_of(app);
+    if state.browser_is_active() {
+        return crate::media::browser_bridge::send_command(&state, "next");
+    }
+    media::current().next()
+}
+
+pub fn previous_from(app: &AppHandle) -> Result<()> {
+    let state = state_of(app);
+    if state.browser_is_active() {
+        return crate::media::browser_bridge::send_command(&state, "previous");
+    }
+    media::current().previous()
+}
+
+pub fn volume_step(app: &AppHandle, delta: f64) -> Result<()> {
+    let state = state_of(app);
+    let current = state.now_playing();
+    set_volume_impl(app, &state, (current.volume + delta).clamp(0.0, 1.0))
+}
+
+pub fn set_volume_from(app: &AppHandle, volume: f64, _current: &NowPlaying) -> Result<()> {
+    let state = state_of(app);
+    set_volume_impl(app, &state, volume)
+}
+
+fn set_volume_impl(app: &AppHandle, state: &AppState, volume: f64) -> Result<()> {
+    let mut current = state.now_playing();
+    current.volume = volume.clamp(0.0, 1.0);
+    current.updated_at = now_ms();
+    state.local_player.set_volume(current.volume)?;
+    write(app, state, current);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn play_pause(app: AppHandle) -> Result<()> {
+    toggle_from(&app)
+}
+
+#[tauri::command]
+pub async fn next(app: AppHandle) -> Result<()> {
+    next_from(&app)
+}
+
+#[tauri::command]
+pub async fn previous(app: AppHandle) -> Result<()> {
+    previous_from(&app)
+}
+
+#[tauri::command]
+pub async fn seek(app: AppHandle, position_ms: u64) -> Result<()> {
+    let state = state_of(&app);
+    let current = state.now_playing();
+    if is_local(&state, &current) {
+        state.local_player.seek(position_ms)?;
+        let mut updated = current;
+        updated.position_ms = position_ms;
+        updated.updated_at = now_ms();
+        write(&app, &state, updated);
+        return Ok(());
+    }
+    if state.browser_is_active() {
+        return crate::media::browser_bridge::send_seek(&state, position_ms);
+    }
+    media::current().seek(position_ms)
+}
+
+#[tauri::command]
+pub async fn set_volume(app: AppHandle, volume: f64) -> Result<()> {
+    let state = state_of(&app);
+    set_volume_impl(&app, &state, volume)
+}
+
+#[tauri::command]
+pub async fn set_shuffle(app: AppHandle, value: bool) -> Result<()> {
+    let state = state_of(&app);
+    let mut current = state.now_playing();
+    current.shuffle = value;
+    current.updated_at = now_ms();
+    write(&app, &state, current);
+    if state.browser_is_active() {
+        let action = if value { "shuffle-on" } else { "shuffle-off" };
+        return crate::media::browser_bridge::send_command(&state, action);
+    }
+    media::current().set_shuffle(value).or(Ok(()))
+}
+
+#[tauri::command]
+pub async fn set_repeat(app: AppHandle, value: RepeatMode) -> Result<()> {
+    let state = state_of(&app);
+    let mut current = state.now_playing();
+    current.repeat = value;
+    current.updated_at = now_ms();
+    write(&app, &state, current);
+    media::current().set_repeat(value).or(Ok(()))
+}
+
+#[tauri::command]
+pub async fn like(state: State<'_, Arc<AppState>>, track_id: String) -> Result<()> {
+    crate::playlists::like(state.inner(), &track_id)
+}

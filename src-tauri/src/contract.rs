@@ -1,0 +1,411 @@
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum SourceId {
+    Apple,
+    Spotify,
+    SpotifyWeb,
+    Ytmusic,
+    Soundcloud,
+    Amazon,
+    Local,
+    Auto,
+}
+
+impl SourceId {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Apple => "apple",
+            Self::Spotify => "spotify",
+            Self::SpotifyWeb => "spotify-web",
+            Self::Ytmusic => "ytmusic",
+            Self::Soundcloud => "soundcloud",
+            Self::Amazon => "amazon",
+            Self::Local => "local",
+            Self::Auto => "auto",
+        }
+    }
+
+    pub fn is_browser(self) -> bool {
+        matches!(
+            self,
+            Self::SpotifyWeb | Self::Ytmusic | Self::Soundcloud | Self::Amazon
+        )
+    }
+
+    pub fn from_app_id(app_id: &str) -> Self {
+        let lower = app_id.to_ascii_lowercase();
+        if lower.contains("spotify") {
+            return Self::Spotify;
+        }
+        if lower.contains("applemusic") || lower.contains("itunes") || lower.contains("music") {
+            return Self::Apple;
+        }
+        if lower.contains("amazon") {
+            return Self::Amazon;
+        }
+        if lower.contains("youtube") || lower.contains("chrome") || lower.contains("edge") {
+            return Self::Ytmusic;
+        }
+        Self::Auto
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Track {
+    pub id: String,
+    pub source: SourceId,
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub artwork_url: Option<String>,
+    pub duration_ms: u64,
+    pub explicit: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum RepeatMode {
+    #[default]
+    Off,
+    One,
+    All,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NowPlaying {
+    pub track: Option<Track>,
+    pub is_playing: bool,
+    pub position_ms: u64,
+    pub updated_at: i64,
+    pub shuffle: bool,
+    pub repeat: RepeatMode,
+    pub volume: f64,
+}
+
+impl Default for NowPlaying {
+    fn default() -> Self {
+        Self {
+            track: None,
+            is_playing: false,
+            position_ms: 0,
+            updated_at: 0,
+            shuffle: false,
+            repeat: RepeatMode::Off,
+            volume: 0.7,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Palette {
+    pub primary: String,
+    pub secondary: String,
+    pub accent: String,
+    pub dark: String,
+    pub light: String,
+}
+
+impl Default for Palette {
+    fn default() -> Self {
+        Self {
+            primary: "#7c5cff".into(),
+            secondary: "#2a1d4d".into(),
+            accent: "#c9b8ff".into(),
+            dark: "#0a0714".into(),
+            light: "#f4f1ff".into(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct BeatFrame {
+    pub energy: f32,
+    pub bass: f32,
+    pub mid: f32,
+    pub high: f32,
+    pub onset: bool,
+    pub bpm: Option<f32>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LyricWord {
+    pub start_ms: u64,
+    pub end_ms: u64,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LyricLine {
+    pub start_ms: u64,
+    pub end_ms: u64,
+    pub text: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub words: Option<Vec<LyricWord>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Lyrics {
+    pub synced: bool,
+    pub lines: Vec<LyricLine>,
+    pub source: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum AlbumKind {
+    Album,
+    Single,
+    Ep,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Album {
+    pub id: String,
+    pub title: String,
+    pub year: Option<i32>,
+    pub kind: AlbumKind,
+    pub artwork_url: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Artist {
+    pub id: String,
+    pub name: String,
+    pub image_url: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SearchResult {
+    pub top: Vec<Track>,
+    pub artists: Vec<Artist>,
+    pub albums: Vec<Album>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Playlist {
+    pub id: String,
+    pub name: String,
+    pub tracks: Vec<Track>,
+    pub cover_url: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "kebab-case")]
+pub enum PlayerDesign {
+    #[default]
+    Albums,
+    AlbumsDark,
+    Arc,
+    Pearl,
+    Dial,
+    Studio,
+    Spotlight,
+    Vision,
+    Tile,
+    Showcase,
+    Pocket,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "kebab-case")]
+pub enum EdgeColorMode {
+    #[default]
+    Artwork,
+    Custom,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "kebab-case")]
+pub enum WallpaperFallback {
+    #[default]
+    ArtworkBlur,
+    Aurora,
+    System,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Default)]
+pub struct Point {
+    pub x: f64,
+    pub y: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EdgeSettings {
+    pub enabled: bool,
+    pub per_monitor: HashMap<String, bool>,
+    pub thickness: f64,
+    pub glow: f64,
+    pub speed: f64,
+    pub color_mode: EdgeColorMode,
+    pub custom_colors: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ClockSettings {
+    pub enabled: bool,
+    pub format24h: bool,
+    pub font: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlayerSettings {
+    pub enabled: bool,
+    pub design: PlayerDesign,
+    pub position: Point,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WallpaperSettings {
+    pub enabled: bool,
+    pub use_music_video: bool,
+    pub fallback: WallpaperFallback,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LyricsSettings {
+    pub enabled: bool,
+    pub look: String,
+    pub size: f64,
+    pub translate: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GlassSettings {
+    pub enabled: bool,
+    pub distortion: f64,
+    pub chromatic: bool,
+    pub blur: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PerformanceSettings {
+    pub battery_saver: bool,
+    pub hide_on_fullscreen: bool,
+    pub fps_cap: u16,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct IntegrationSettings {
+    pub lastfm: bool,
+    pub listenbrainz: bool,
+    pub discord: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Settings {
+    pub edge: EdgeSettings,
+    pub clock: ClockSettings,
+    pub player: PlayerSettings,
+    pub wallpaper: WallpaperSettings,
+    pub lyrics: LyricsSettings,
+    pub glass: GlassSettings,
+    pub performance: PerformanceSettings,
+    pub source: SourceId,
+    pub integrations: IntegrationSettings,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            edge: EdgeSettings {
+                enabled: true,
+                per_monitor: HashMap::new(),
+                thickness: 6.0,
+                glow: 0.8,
+                speed: 1.0,
+                color_mode: EdgeColorMode::Artwork,
+                custom_colors: vec!["#7c5cff".into(), "#40e0d0".into()],
+            },
+            clock: ClockSettings {
+                enabled: true,
+                format24h: true,
+                font: "bebas".into(),
+            },
+            player: PlayerSettings {
+                enabled: true,
+                design: PlayerDesign::Albums,
+                position: Point::default(),
+            },
+            wallpaper: WallpaperSettings {
+                enabled: true,
+                use_music_video: true,
+                fallback: WallpaperFallback::ArtworkBlur,
+            },
+            lyrics: LyricsSettings {
+                enabled: true,
+                look: "rise".into(),
+                size: 1.0,
+                translate: None,
+            },
+            glass: GlassSettings {
+                enabled: true,
+                distortion: 1.0,
+                chromatic: true,
+                blur: 2.0,
+            },
+            performance: PerformanceSettings {
+                battery_saver: false,
+                hide_on_fullscreen: true,
+                fps_cap: 60,
+            },
+            source: SourceId::Auto,
+            integrations: IntegrationSettings {
+                lastfm: false,
+                listenbrainz: false,
+                discord: false,
+            },
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum WallpaperKind {
+    Video,
+    Image,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WallpaperMedia {
+    pub kind: WallpaperKind,
+    pub url: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct PowerState {
+    pub on_battery: bool,
+    pub fullscreen_app: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MonitorInfo {
+    pub id: String,
+    pub name: String,
+    pub primary: bool,
+}

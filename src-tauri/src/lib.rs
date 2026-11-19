@@ -1,0 +1,94 @@
+pub mod art;
+pub mod audio;
+pub mod commands;
+pub mod contract;
+pub mod error;
+pub mod events;
+pub mod hotkeys;
+pub mod integrations;
+pub mod lyrics;
+pub mod media;
+pub mod playlists;
+pub mod power;
+pub mod remote;
+pub mod settings;
+pub mod sources;
+pub mod state;
+pub mod wallpaper;
+pub mod windows;
+
+use state::AppState;
+use std::sync::Arc;
+use tauri::Manager;
+use tracing_subscriber::EnvFilter;
+
+pub use contract::*;
+
+pub fn run() {
+    let Ok(runtime) = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+    else {
+        eprintln!("noxglow could not start the async runtime");
+        return;
+    };
+    let _runtime_guard = runtime.enter();
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| EnvFilter::new("noxglow=info,warn")),
+        )
+        .init();
+
+    tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            crate::windows::show_desktop(app);
+        }))
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            None,
+        ))
+        .setup(|app| {
+            let state = Arc::new(AppState::create(app.handle())?);
+            app.manage(state);
+            crate::windows::bootstrap(app.handle())?;
+            crate::media::spawn(app.handle().clone());
+            crate::audio::spawn(app.handle().clone());
+            crate::power::spawn(app.handle().clone());
+            crate::sources::play::spawn_monitor(app.handle().clone());
+            crate::integrations::spawn(app.handle().clone());
+            crate::remote::spawn(app.handle().clone());
+            crate::media::browser_bridge::spawn(app.handle().clone());
+            crate::hotkeys::install(app.handle())?;
+            tracing::info!("noxglow backend ready");
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::media::play_pause,
+            commands::media::next,
+            commands::media::previous,
+            commands::media::seek,
+            commands::media::set_volume,
+            commands::media::set_shuffle,
+            commands::media::set_repeat,
+            commands::media::like,
+            commands::search::search,
+            commands::search::play_track,
+            commands::search::play_album,
+            commands::settings::get_settings,
+            commands::settings::set_settings,
+            commands::settings::set_source,
+            commands::lyrics::lyrics_search,
+            commands::playlists::playlists_list,
+            commands::playlists::playlist_save,
+            commands::playlists::playlist_delete,
+            commands::playlists::playlist_import,
+            commands::local::local_add_folder,
+            commands::system::sleep_timer,
+            commands::system::monitors,
+        ])
+        .run(tauri::generate_context!())
+        .expect("noxglow failed to start");
+}

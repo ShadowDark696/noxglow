@@ -1,0 +1,71 @@
+[package]
+name = "noxglow"
+version = "0.1.0"
+description = "Noxglow desktop backend"
+authors = ["ShadowDark696"]
+license = "MIT"
+edition = "2021"
+rust-version = "1.95"
+
+[lib]
+name = "noxglow_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "=2.7.6", features = [] }
+
+[dependencies]
+tauri = { version = "=2.12.7", features = ["tray-icon", "protocol-asset", "image-png"] }
+tauri-plugin-single-instance = "=2.5.5"
+tauri-plugin-autostart = "=2.7.0"
+tauri-plugin-global-shortcut = "=2.4.1"
+tokio = { version = "=1.54.1", features = ["full"] }
+tokio-util = { version = "=0.7.20", features = ["rt"] }
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = "=1.0.154"
+thiserror = "=2.0.21"
+tracing = "=0.1.44"
+tracing-subscriber = { version = "=0.3.23", features = ["env-filter"] }
+reqwest = { version = "=0.13.5", default-features = false, features = ["json", "rustls-no-provider", "stream", "gzip", "brotli", "form", "query"] }
+rustls = { version = "=0.23.46", default-features = false, features = ["ring", "std", "tls12"] }
+rusqlite = { version = "=0.43.0", features = ["bundled"] }
+image = { version = "=0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
+lofty = "=0.25.5"
+rodio = { version = "=0.23.0", default-features = false, features = ["playback"] }
+tokio-tungstenite = "=0.30.0"
+futures-util = "=0.3.34"
+axum = "=0.8.9"
+qrcode = "=0.14.1"
+uuid = { version = "=1.29.3", features = ["v4"] }
+base64 = "=0.23.1"
+percent-encoding = "=2.3.2"
+url = "=2.5.8"
+sha2 = "=0.10.9"
+hex = "=0.4.3"
+md5 = "=0.8.1"
+keyring = "=4.2.0"
+discord-rich-presence = "=1.1.0"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "=0.62.2", features = [
+  "Foundation",
+  "Foundation_Collections",
+  "Media",
+  "Media_Control",
+  "Storage_Streams",
+  "Win32_Foundation",
+  "Win32_Graphics_Gdi",
+  "Win32_System_Com",
+  "Win32_System_Power",
+  "Win32_System_Threading",
+  "Win32_UI_Shell",
+  "Win32_UI_WindowsAndMessaging",
+] }
+wasapi = "=0.27.0"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

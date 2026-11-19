@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Noxglow Bridge</title>
+    <style>
+      body {
+        width: 280px;
+        margin: 0;
+        padding: 18px;
+        background: #0a0714;
+        color: #f4f1ff;
+        font-family: system-ui, sans-serif;
+      }
+      h1 {
+        margin: 0 0 4px;
+        font-size: 13px;
+        letter-spacing: 0.22em;
+        text-transform: uppercase;
+      }
+      p {
+        margin: 0 0 14px;
+        color: #9d92bd;
+        font-size: 11px;
+        line-height: 1.5;
+      }
+      input {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 8px 10px;
+        border-radius: 10px;
+        border: 1px solid #37285c;
+        background: #140f22;
+        color: #f4f1ff;
+        font-family: ui-monospace, monospace;
+        font-size: 11px;
+      }
+      button {
+        margin-top: 10px;
+        width: 100%;
+        padding: 9px;
+        border-radius: 10px;
+        border: 0;
+        background: #7c5cff;
+        color: #0a0714;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      #status {
+        margin-top: 10px;
+        font-size: 11px;
+        color: #8fe3c8;
+        min-height: 14px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Noxglow Bridge</h1>
+    <p>Paste the browser token from Noxglow's config folder (browser-token).</p>
+    <input id="token" placeholder="token" autocomplete="off" spellcheck="false" />
+    <button id="save">Save and connect</button>
+    <div id="status"></div>
+    <script src="popup.js"></script>
+  </body>
+</html>

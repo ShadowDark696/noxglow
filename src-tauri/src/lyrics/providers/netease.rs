@@ -1,0 +1,70 @@
+use crate::contract::{Lyrics, Track};
+use serde::Deserialize;
+
+const HEADERS_REFERER: &str = "https://music.163.com/";
+
+#[derive(Debug, Deserialize)]
+struct SearchPayload {
+    #[serde(default)]
+    result: Option<SearchResult>,
+}
+
+#[derive(Debug, Deserialize)]
+struct SearchResult {
+    #[serde(default)]
+    songs: Vec<Song>,
+}
+
+#[derive(Debug, Deserialize)]
+struct Song {
+    #[serde(default)]
+    id: i64,
+}
+
+#[derive(Debug, Deserialize)]
+struct LyricPayload {
+    #[serde(default)]
+    lrc: Option<Lrc>,
+}
+
+#[derive(Debug, Deserialize)]
+struct Lrc {
+    #[serde(default)]
+    lyric: Option<String>,
+}
+
+pub async fn fetch(client: &reqwest::Client, track: &Track) -> Option<Lyrics> {
+    let query = crate::lyrics::providers::query(track);
+    let search: SearchPayload = client
+        .get("https://music.163.com/api/search/get")
+        .header("Referer", HEADERS_REFERER)
+        .query(&[
+            ("s", query.as_str()),
+            ("type", "1"),
+            ("limit", "5"),
+            ("offset", "0"),
+        ])
+        .send()
+        .await
+        .ok()?
+        .json()
+        .await
+        .ok()?;
+    let song = search.result?.songs.into_iter().next()?;
+    let payload: LyricPayload = client
+        .get("https://music.163.com/api/song/lyric")
+        .header("Referer", HEADERS_REFERER)
+        .query(&[
+            ("id", song.id.to_string()),
+            ("lv", "1".into()),
+            ("tv", "-1".into()),
+        ])
+        .send()
+        .await
+        .ok()?
+        .json()
+        .await
+        .ok()?;
+    let lyric = payload.lrc?.lyric?;
+    crate::lyrics::providers::from_lrc(&lyric, "netease")
+}

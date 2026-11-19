@@ -1,0 +1,138 @@
+use crate::contract::{NowPlaying, SourceId, Track};
+use crate::error::{AppError, Result};
+use crate::events::{self, Event};
+use crate::sources::local;
+use crate::state::{now_ms, AppState};
+use std::sync::Arc;
+use std::time::Duration;
+use tauri::{AppHandle, Manager};
+
+pub fn play(app: &AppHandle, state: &AppState, track: &Track) -> Result<()> {
+    match track.source {
+        SourceId::Local => {
+            let path = local::path_for(state, &track.id)
+                .ok_or_else(|| AppError::Message("local track is no longer indexed".into()))?;
+            state.local_player.play(path)?;
+            state
+                .local_active
+                .store(true, std::sync::atomic::Ordering::SeqCst);
+            let (generation, token) = state.begin_song();
+            if let Ok(mut slot) = state.now_playing.write() {
+                *slot = NowPlaying {
+                    track: Some(track.clone()),
+                    is_playing: true,
+                    position_ms: 0,
+                    updated_at: now_ms(),
+                    shuffle: slot.shuffle,
+                    repeat: slot.repeat,
+                    volume: slot.volume,
+                };
+            }
+            events::emit(app, Event::NowPlaying(state.now_playing()));
+            crate::media::pipeline::spawn(app.clone(), track.clone(), None, generation, token);
+            Ok(())
+        }
+        SourceId::Spotify => {
+            let id = track.id.trim_start_matches("spotify:");
+            open_source(&format!("spotify:track:{id}"), track)
+        }
+        SourceId::Apple => {
+            let id = track.id.trim_start_matches("itunes:");
+            open_source(&format!("https://music.apple.com/song/{id}"), track)
+        }
+        SourceId::Ytmusic => {
+            let id = track
+                .id
+                .trim_start_matches("ytmusic:")
+                .trim_start_matches("youtube:");
+            open_source(&format!("https://music.youtube.com/watch?v={id}"), track)
+        }
+        SourceId::Soundcloud => {
+            let url = track.id.trim_start_matches("soundcloud:");
+            if url.starts_with("http") {
+                open_source(url, track)
+            } else {
+                open_source("https://soundcloud.com", track)
+            }
+        }
+        SourceId::SpotifyWeb | SourceId::Amazon | SourceId::Auto => {
+            crate::media::browser_bridge::send_command(state, "play")?;
+            Ok(())
+        }
+    }
+}
+
+pub fn play_album(
+    app: &AppHandle,
+    state: &AppState,
+    album_id: &str,
+    source: SourceId,
+) -> Result<()> {
+    let url = match source {
+        SourceId::Spotify => format!("spotify:album:{}", album_id.trim_start_matches("spotify:")),
+        SourceId::Apple => format!(
+            "https://music.apple.com/album/{}",
+            album_id.trim_start_matches("itunes:")
+        ),
+        SourceId::Ytmusic => format!(
+            "https://music.youtube.com/playlist?list={}",
+            album_id.trim_start_matches("ytmusic:")
+        ),
+        SourceId::Local => {
+            if let Some(track) = local::all_tracks(state)
+                .into_iter()
+                .find(|track| album_id.contains(&crate::art::cache::cache_key(&track.album)))
+            {
+                return play(app, state, &track);
+            }
+            return Err(AppError::Message("local album not found".into()));
+        }
+        _ => {
+            return Err(AppError::NotConfigured(
+                "album playback for this source".into(),
+            ))
+        }
+    };
+    crate::sources::open_external(&url)
+}
+
+fn open_source(url: &str, track: &Track) -> Result<()> {
+    crate::sources::open_external(url)?;
+    tracing::info!(title = %track.title, url, "handed playback to source app");
+    Ok(())
+}
+
+pub fn spawn_monitor(app: AppHandle) {
+    tokio::spawn(async move {
+        let mut interval = tokio::time::interval(Duration::from_millis(1000));
+        interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        loop {
+            interval.tick().await;
+            let state = app.state::<Arc<AppState>>().inner().clone();
+            let current = state.now_playing();
+            let Some(track) = current.track.as_ref() else {
+                continue;
+            };
+            if track.source != SourceId::Local
+                || !state.local_active.load(std::sync::atomic::Ordering::SeqCst)
+            {
+                continue;
+            }
+            let status = state.local_player.status();
+            let finished = status.finished || status.position_ms + 1500 >= track.duration_ms.max(1);
+            let mut updated = current.clone();
+            updated.position_ms = status.position_ms;
+            updated.is_playing = status.is_playing && !finished;
+            updated.updated_at = now_ms();
+            if let Ok(mut slot) = state.now_playing.write() {
+                *slot = updated.clone();
+            }
+            events::emit(&app, Event::NowPlaying(updated));
+            if finished {
+                state
+                    .local_active
+                    .store(false, std::sync::atomic::Ordering::SeqCst);
+            }
+        }
+    });
+}

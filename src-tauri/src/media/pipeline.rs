@@ -1,0 +1,120 @@
+use crate::art::{cache, palette};
+use crate::contract::{NowPlaying, Track};
+use crate::events::{self, Event};
+use crate::state::AppState;
+use std::path::PathBuf;
+use std::sync::Arc;
+use tauri::{AppHandle, Manager};
+use tokio_util::sync::CancellationToken;
+
+const ARTWORK_BUDGET_BYTES: u64 = 200 * 1024 * 1024;
+
+pub fn spawn(
+    app: AppHandle,
+    track: Track,
+    artwork: Option<Vec<u8>>,
+    generation: u64,
+    token: CancellationToken,
+) {
+    tokio::spawn(async move {
+        let state = app.state::<Arc<AppState>>().inner().clone();
+        let bytes = resolve_artwork_bytes(&state, &track, artwork).await;
+        let local = apply_artwork(&app, &state, &track, bytes.clone(), generation);
+        let work = async {
+            tokio::join!(
+                extract_palette(&app, &state, bytes, generation),
+                crate::lyrics::publish(&app, &state, &track, generation),
+                publish_albums(&app, &state, &track, generation),
+                publish_queue(&app, &state, &track, generation),
+                crate::wallpaper::publish(&app, &state, &track, local, generation),
+            )
+        };
+        tokio::select! {
+            _ = token.cancelled() => {}
+            _ = work => {}
+        }
+        cache::prune(&state.cache_dir, ARTWORK_BUDGET_BYTES);
+    });
+}
+
+async fn resolve_artwork_bytes(
+    state: &AppState,
+    track: &Track,
+    artwork: Option<Vec<u8>>,
+) -> Option<Vec<u8>> {
+    if let Some(bytes) = artwork {
+        return Some(bytes);
+    }
+    let url = track.artwork_url.as_ref()?;
+    if url.starts_with("asset:") || url.starts_with("http://asset.") {
+        return None;
+    }
+    match crate::art::download(&state.http, url).await {
+        Ok(bytes) => Some(bytes),
+        Err(error) => {
+            tracing::warn!(%error, "artwork download failed");
+            None
+        }
+    }
+}
+
+fn apply_artwork(
+    app: &AppHandle,
+    state: &AppState,
+    track: &Track,
+    bytes: Option<Vec<u8>>,
+    generation: u64,
+) -> Option<PathBuf> {
+    let bytes = bytes?;
+    let path = cache::store(&state.cache_dir, &cache::cache_key(&track.id), &bytes).ok()?;
+    if !state.is_current(generation) {
+        return Some(path);
+    }
+    if let Some(url) = cache::asset_url(app, &path) {
+        if let Ok(mut current) = state.now_playing.write() {
+            if let Some(active) = current.track.as_mut() {
+                active.artwork_url = Some(url);
+            }
+        }
+        let updated: NowPlaying = state.now_playing();
+        events::emit(app, Event::NowPlaying(updated));
+    }
+    Some(path)
+}
+
+async fn extract_palette(
+    app: &AppHandle,
+    state: &AppState,
+    bytes: Option<Vec<u8>>,
+    generation: u64,
+) {
+    let Some(bytes) = bytes else {
+        return;
+    };
+    let result = tokio::task::spawn_blocking(move || palette::extract(&bytes)).await;
+    let Ok(Ok(value)) = result else {
+        tracing::warn!("palette extraction failed");
+        return;
+    };
+    if !state.is_current(generation) {
+        return;
+    }
+    if let Ok(mut slot) = state.palette.write() {
+        *slot = Some(value.clone());
+    }
+    events::emit(app, Event::Palette(value));
+}
+
+async fn publish_albums(app: &AppHandle, state: &AppState, track: &Track, generation: u64) {
+    let albums = crate::sources::artist_albums(state, track).await;
+    if state.is_current(generation) {
+        events::emit(app, Event::ArtistAlbums(albums));
+    }
+}
+
+async fn publish_queue(app: &AppHandle, state: &AppState, track: &Track, generation: u64) {
+    let queue = crate::sources::up_next(state, track).await;
+    if state.is_current(generation) {
+        events::emit(app, Event::UpNext(queue));
+    }
+}

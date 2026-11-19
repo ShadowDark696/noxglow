@@ -1,0 +1,44 @@
+use crate::contract::MonitorInfo;
+use crate::error::Result;
+use crate::state::AppState;
+use std::sync::Arc;
+use std::time::Duration;
+use tauri::{AppHandle, State};
+
+#[tauri::command]
+pub fn monitors(app: AppHandle) -> Vec<MonitorInfo> {
+    crate::windows::monitors::list(&app)
+}
+
+#[tauri::command]
+pub async fn sleep_timer(
+    app: AppHandle,
+    state: State<'_, Arc<AppState>>,
+    minutes: Option<u32>,
+) -> Result<()> {
+    let state = state.inner().clone();
+    let token = state
+        .sleep_timer
+        .lock()
+        .map(|mut slot| slot.take())
+        .unwrap_or_default();
+    if let Some(previous) = token {
+        previous.cancel();
+    }
+    let Some(minutes) = minutes else {
+        return Ok(());
+    };
+    let token = tokio_util::sync::CancellationToken::new();
+    if let Ok(mut slot) = state.sleep_timer.lock() {
+        *slot = Some(token.clone());
+    }
+    tokio::spawn(async move {
+        tokio::select! {
+            _ = token.cancelled() => {}
+            _ = tokio::time::sleep(Duration::from_secs(minutes as u64 * 60)) => {
+                let _ = crate::commands::media::pause_from(&app);
+            }
+        }
+    });
+    Ok(())
+}

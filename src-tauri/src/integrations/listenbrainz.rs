@@ -1,0 +1,84 @@
+use crate::contract::Track;
+use crate::error::Result;
+use serde_json::json;
+
+const API: &str = "https://api.listenbrainz.org/1/submit-listens";
+
+pub fn configured() -> bool {
+    token().is_some()
+}
+
+fn token() -> Option<String> {
+    std::env::var("NOXGLOW_LISTENBRAINZ_TOKEN")
+        .ok()
+        .filter(|value| !value.trim().is_empty())
+}
+
+pub async fn now_playing(client: &reqwest::Client, track: &Track) -> Result<()> {
+    submit(client, "playing_now", track).await
+}
+
+pub async fn listen(client: &reqwest::Client, track: &Track, listened_at: i64) -> Result<()> {
+    submit_listen(client, track, listened_at, "single").await
+}
+
+async fn submit(client: &reqwest::Client, listen_type: &str, track: &Track) -> Result<()> {
+    let Some(token) = token() else {
+        return Ok(());
+    };
+    let payload = json!({
+        "listen_type": listen_type,
+        "payload": [{ "track_metadata": metadata(track) }]
+    });
+    let response = client
+        .post(API)
+        .header("Authorization", format!("Token {token}"))
+        .json(&payload)
+        .send()
+        .await?
+        .error_for_status()?;
+    if !response.status().is_success() {
+        tracing::warn!("listenbrainz rejected the update");
+    }
+    Ok(())
+}
+
+async fn submit_listen(
+    client: &reqwest::Client,
+    track: &Track,
+    listened_at: i64,
+    listen_type: &str,
+) -> Result<()> {
+    let Some(token) = token() else {
+        return Ok(());
+    };
+    let payload = json!({
+        "listen_type": listen_type,
+        "payload": [{
+            "listened_at": listened_at,
+            "track_metadata": metadata(track)
+        }]
+    });
+    client
+        .post(API)
+        .header("Authorization", format!("Token {token}"))
+        .json(&payload)
+        .send()
+        .await?
+        .error_for_status()?;
+    Ok(())
+}
+
+fn metadata(track: &Track) -> serde_json::Value {
+    let mut info = json!({
+        "artist_name": track.artist,
+        "track_name": track.title
+    });
+    if !track.album.is_empty() {
+        info["release_name"] = json!(track.album);
+    }
+    if track.duration_ms > 0 {
+        info["additional_info"] = json!({ "duration_ms": track.duration_ms });
+    }
+    info
+}

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Noxglow</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #07070b;
+        --ink: #f4f1ff;
+        --dim: #8f8aa6;
+        --accent: #b79cff;
+      }
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        background: radial-gradient(120% 80% at 50% 0%, #1b1230 0%, var(--bg) 62%);
+        color: var(--ink);
+        font-family: "Inter", system-ui, sans-serif;
+      }
+      main {
+        height: 100%;
+        display: grid;
+        place-content: center;
+        text-align: center;
+        gap: 10px;
+      }
+      h1 {
+        margin: 0;
+        font-size: 28px;
+        letter-spacing: 0.24em;
+        text-transform: uppercase;
+      }
+      p {
+        margin: 0;
+        color: var(--dim);
+        font-size: 13px;
+      }
+      strong {
+        color: var(--accent);
+        font-weight: 600;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Noxglow</h1>
+      <p>Backend running. Window routes are served by the frontend bundle.</p>
+      <p><strong>src-tauri</strong> is live.</p>
+    </main>
+  </body>
+</html>

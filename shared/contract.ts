@@ -1,0 +1,249 @@
+export type SourceId =
+  | "apple"
+  | "spotify"
+  | "spotify-web"
+  | "ytmusic"
+  | "soundcloud"
+  | "amazon"
+  | "local"
+  | "auto";
+
+export interface Track {
+  id: string;
+  source: SourceId;
+  title: string;
+  artist: string;
+  album: string;
+  artworkUrl: string | null;
+  durationMs: number;
+  explicit: boolean;
+}
+
+export type RepeatMode = "off" | "one" | "all";
+
+export interface NowPlaying {
+  track: Track | null;
+  isPlaying: boolean;
+  positionMs: number;
+  updatedAt: number;
+  shuffle: boolean;
+  repeat: RepeatMode;
+  volume: number;
+}
+
+export interface Palette {
+  primary: string;
+  secondary: string;
+  accent: string;
+  dark: string;
+  light: string;
+}
+
+export interface BeatFrame {
+  energy: number;
+  bass: number;
+  mid: number;
+  high: number;
+  onset: boolean;
+  bpm: number | null;
+}
+
+export interface LyricWord {
+  startMs: number;
+  endMs: number;
+  text: string;
+}
+
+export interface LyricLine {
+  startMs: number;
+  endMs: number;
+  text: string;
+  words?: LyricWord[];
+}
+
+export interface Lyrics {
+  synced: boolean;
+  lines: LyricLine[];
+  source: string;
+}
+
+export type AlbumKind = "album" | "single" | "ep";
+
+export interface Album {
+  id: string;
+  title: string;
+  year: number | null;
+  kind: AlbumKind;
+  artworkUrl: string;
+}
+
+export interface Artist {
+  id: string;
+  name: string;
+  imageUrl: string;
+}
+
+export interface SearchResult {
+  top: Track[];
+  artists: Artist[];
+  albums: Album[];
+}
+
+export interface Playlist {
+  id: string;
+  name: string;
+  tracks: Track[];
+  coverUrl: string | null;
+}
+
+export type PlayerDesign =
+  | "albums"
+  | "albums-dark"
+  | "arc"
+  | "pearl"
+  | "dial"
+  | "studio"
+  | "spotlight"
+  | "vision"
+  | "tile"
+  | "showcase"
+  | "pocket";
+
+export type EdgeColorMode = "artwork" | "custom";
+export type WallpaperFallback = "artwork-blur" | "aurora" | "system";
+
+export interface EdgeSettings {
+  enabled: boolean;
+  perMonitor: Record<string, boolean>;
+  thickness: number;
+  glow: number;
+  speed: number;
+  colorMode: EdgeColorMode;
+  customColors: string[];
+}
+
+export interface ClockSettings {
+  enabled: boolean;
+  format24h: boolean;
+  font: string;
+}
+
+export interface PlayerSettings {
+  enabled: boolean;
+  design: PlayerDesign;
+  position: { x: number; y: number };
+}
+
+export interface WallpaperSettings {
+  enabled: boolean;
+  useMusicVideo: boolean;
+  fallback: WallpaperFallback;
+}
+
+export interface LyricsSettings {
+  enabled: boolean;
+  look: string;
+  size: number;
+  translate: string | null;
+}
+
+export interface GlassSettings {
+  enabled: boolean;
+  distortion: number;
+  chromatic: boolean;
+  blur: number;
+}
+
+export interface PerformanceSettings {
+  batterySaver: boolean;
+  hideOnFullscreen: boolean;
+  fpsCap: 30 | 60 | 120;
+}
+
+export interface IntegrationSettings {
+  lastfm: boolean;
+  listenbrainz: boolean;
+  discord: boolean;
+}
+
+export interface Settings {
+  edge: EdgeSettings;
+  clock: ClockSettings;
+  player: PlayerSettings;
+  wallpaper: WallpaperSettings;
+  lyrics: LyricsSettings;
+  glass: GlassSettings;
+  performance: PerformanceSettings;
+  source: SourceId;
+  integrations: IntegrationSettings;
+}
+
+export interface WallpaperMedia {
+  kind: "video" | "image";
+  url: string;
+}
+
+export interface PowerState {
+  onBattery: boolean;
+  fullscreenApp: boolean;
+}
+
+export interface MonitorInfo {
+  id: string;
+  name: string;
+  primary: boolean;
+}
+
+export interface EventMap {
+  "now-playing": NowPlaying;
+  palette: Palette;
+  beat: BeatFrame;
+  lyrics: Lyrics | null;
+  "artist-albums": Album[];
+  "up-next": Track[];
+  "wallpaper-media": WallpaperMedia | null;
+  settings: Settings;
+  power: PowerState;
+}
+
+export interface CommandMap {
+  play_pause: { args: void; result: void };
+  next: { args: void; result: void };
+  previous: { args: void; result: void };
+  seek: { args: { positionMs: number }; result: void };
+  set_volume: { args: { volume: number }; result: void };
+  set_shuffle: { args: { value: boolean }; result: void };
+  set_repeat: { args: { value: RepeatMode }; result: void };
+  like: { args: { trackId: string }; result: void };
+  search: { args: { query: string; source: SourceId }; result: SearchResult };
+  play_track: { args: { track: Track }; result: void };
+  play_album: { args: { albumId: string; source: SourceId }; result: void };
+  get_settings: { args: void; result: Settings };
+  set_settings: { args: { patch: Partial<Settings> }; result: Settings };
+  set_source: { args: { source: SourceId }; result: void };
+  lyrics_search: { args: { query: string }; result: Lyrics[] };
+  playlists_list: { args: void; result: Playlist[] };
+  playlist_save: { args: { playlist: Playlist }; result: Playlist[] };
+  playlist_delete: { args: { id: string }; result: Playlist[] };
+  playlist_import: { args: { url: string }; result: Playlist[] };
+  local_add_folder: { args: { path: string }; result: Track[] };
+  sleep_timer: { args: { minutes: number | null }; result: void };
+  monitors: { args: void; result: MonitorInfo[] };
+}
+
+export interface AppErrorPayload {
+  code:
+    | "message"
+    | "no-session"
+    | "not-configured"
+    | "unknown-source"
+    | "invalid-input"
+    | "network"
+    | "database"
+    | "io"
+    | "json"
+    | "tauri"
+    | "image"
+    | "audio";
+  message: string;
+}

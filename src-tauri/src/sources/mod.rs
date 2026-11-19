@@ -1,0 +1,82 @@
+pub mod itunes_search;
+pub mod local;
+pub mod local_player;
+pub mod play;
+pub mod soundcloud;
+pub mod spotify;
+pub mod spotify_auth;
+pub mod ytmusic;
+
+use crate::contract::{Album, SearchResult, SourceId, Track};
+use crate::error::Result;
+use crate::state::AppState;
+
+pub async fn search(state: &AppState, query: &str, source: SourceId) -> Result<SearchResult> {
+    let trimmed = query.trim();
+    if trimmed.is_empty() {
+        return Ok(SearchResult::default());
+    }
+    match source {
+        SourceId::Apple | SourceId::Auto => itunes_search::search(&state.http, trimmed).await,
+        SourceId::Spotify => spotify::search(state, trimmed).await,
+        SourceId::Ytmusic => ytmusic::search(&state.http, trimmed).await,
+        SourceId::Soundcloud => soundcloud::search(&state.http, trimmed).await,
+        SourceId::Local => Ok(local::search(state, trimmed)),
+        SourceId::SpotifyWeb | SourceId::Amazon => Err(crate::error::AppError::NotConfigured(
+            "this source is driven by the browser extension".into(),
+        )),
+    }
+}
+
+pub async fn artist_albums(state: &AppState, track: &Track) -> Vec<Album> {
+    let result = match track.source {
+        SourceId::Apple | SourceId::Auto => {
+            itunes_search::artist_albums(&state.http, &track.artist).await
+        }
+        SourceId::Spotify => spotify::artist_albums(state, &track.artist).await,
+        SourceId::Local => Ok(local::artist_albums(state, track)),
+        _ => Ok(Vec::new()),
+    };
+    result.unwrap_or_else(|error| {
+        tracing::debug!(%error, "artist albums unavailable");
+        Vec::new()
+    })
+}
+
+pub async fn up_next(state: &AppState, track: &Track) -> Vec<Track> {
+    let result = match track.source {
+        SourceId::Apple | SourceId::Auto => itunes_search::up_next(&state.http, track).await,
+        SourceId::Spotify => spotify::up_next(state, track).await,
+        SourceId::Local => Ok(local::up_next(state, track)),
+        _ => Ok(Vec::new()),
+    };
+    result.unwrap_or_else(|error| {
+        tracing::debug!(%error, "queue unavailable");
+        Vec::new()
+    })
+}
+
+pub fn open_external(url: &str) -> Result<()> {
+    #[cfg(target_os = "windows")]
+    let mut command = {
+        let mut command = std::process::Command::new("cmd");
+        command.args(["/C", "start", ""]).arg(url);
+        command
+    };
+    #[cfg(target_os = "macos")]
+    let mut command = {
+        let mut command = std::process::Command::new("open");
+        command.arg(url);
+        command
+    };
+    #[cfg(target_os = "linux")]
+    let mut command = {
+        let mut command = std::process::Command::new("xdg-open");
+        command.arg(url);
+        command
+    };
+    command
+        .spawn()
+        .map(|_| ())
+        .map_err(|error| crate::error::AppError::Message(format!("cannot open {url}: {error}")))
+}
