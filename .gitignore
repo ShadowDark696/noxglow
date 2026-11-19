@@ -1,0 +1,7 @@
+research/
+.claude/
+node_modules/
+dist/
+src-tauri/target/
+.env
+*.log
