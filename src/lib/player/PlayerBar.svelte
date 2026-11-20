@@ -17,7 +17,9 @@
   import VolumeSlider from "./VolumeSlider.svelte";
 
   const track = $derived(nowPlaying.track);
-  const source = $derived(settingsState.current?.source ?? "auto");
+  const chosen = $derived(settingsState.current?.source ?? "auto");
+  const source = $derived(chosen === "auto" ? (track?.source ?? "auto") : chosen);
+  const subtitle = $derived(track ? [track.artist, track.album].filter(Boolean).join(" — ") : t("emptyHint"));
   const nextRepeat = { off: "all", all: "one", one: "off" } as const;
   const popIn = { y: 8, duration: 200 };
 </script>
@@ -63,7 +65,7 @@
       />
       <div class="meta">
         <strong>{track?.title ?? t("nothingPlaying")}</strong>
-        <span>{track ? `${track.artist} — ${track.album}` : t("emptyHint")}</span>
+        <span>{subtitle}</span>
       </div>
       <span class="small">
         <IconButton name="heart" label="Like" size={scaled(17)} onclick={() => track && like(track.id)} />

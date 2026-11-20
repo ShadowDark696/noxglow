@@ -11,7 +11,10 @@
   let video = $state<HTMLVideoElement>();
 
   const settings = $derived(settingsState.current?.wallpaper);
-  const media = $derived(settings?.enabled && settings.useMusicVideo ? wallpaperState.media : null);
+  let failedUrl = $state<string | null>(null);
+
+  const wanted = $derived(settings?.enabled && settings.useMusicVideo ? wallpaperState.media : null);
+  const media = $derived(wanted && wanted.url !== failedUrl ? wanted : null);
   const isVideoAllowed = $derived(!powerState.onBattery && !powerState.fullscreenApp);
   const fallback = $derived(settings?.fallback ?? "aurora");
   const artwork = $derived(nowPlaying.track?.artworkUrl ?? null);
@@ -38,7 +41,7 @@
 {#if settings?.enabled}
   <div class="wallpaper">
     {#if media?.kind === "video" && isVideoAllowed && media.url.includes("/embed?v=")}
-      <YoutubeFrame url={media.url} />
+      <YoutubeFrame url={media.url} onfail={(url) => (failedUrl = url)} />
     {:else if media?.kind === "video" && isVideoAllowed}
       <video bind:this={video} src={media.url} autoplay muted loop playsinline></video>
     {:else if media?.kind === "image"}

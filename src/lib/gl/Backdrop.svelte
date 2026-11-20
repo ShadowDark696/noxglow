@@ -24,7 +24,10 @@
   let mediaElement = $state<HTMLImageElement | HTMLVideoElement>();
   let artElement = $state<HTMLImageElement>();
 
-  const media = $derived(settingsState.current?.wallpaper.enabled ? wallpaperState.media : null);
+  let failedUrl = $state<string | null>(null);
+
+  const wanted = $derived(settingsState.current?.wallpaper.enabled ? wallpaperState.media : null);
+  const media = $derived(wanted && wanted.url !== failedUrl ? wanted : null);
   const fallback = $derived(settingsState.current?.wallpaper.fallback ?? "system");
   const art = $derived(!media && fallback === "artwork-blur" ? (nowPlaying.track?.artworkUrl ?? null) : null);
   const isDirect = $derived(glassContext.mode !== "webgl");
@@ -87,7 +90,7 @@
   {#if media?.kind === "image"}
     <img bind:this={mediaElement} class="media" class:hidden={!isDirect} src={media.url} alt="" />
   {:else if media?.kind === "video" && media.url.includes("/embed?v=")}
-    <YoutubeFrame url={media.url} hidden={!isDirect} />
+    <YoutubeFrame url={media.url} hidden={!isDirect} onfail={(url) => (failedUrl = url)} />
   {:else if media?.kind === "video"}
     <video
       bind:this={mediaElement}

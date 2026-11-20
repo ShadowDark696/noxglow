@@ -10,7 +10,8 @@
   import { sourceName } from "./sources";
 
   const entries = $derived(nowPlaying.track ? [nowPlaying.track, ...library.upNext] : library.upNext);
-  const source = $derived(sourceName(settingsState.current?.source ?? "auto"));
+  const chosen = $derived(settingsState.current?.source ?? "auto");
+  const source = $derived(sourceName(chosen === "auto" ? (nowPlaying.track?.source ?? "auto") : chosen));
   const mosaic = $derived(entries.slice(0, 4));
 </script>
 
