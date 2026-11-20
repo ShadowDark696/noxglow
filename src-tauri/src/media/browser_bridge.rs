@@ -4,11 +4,39 @@ use crate::state::{now_ms, AppState};
 use futures_util::{SinkExt, StreamExt};
 use serde::Deserialize;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use tauri::{AppHandle, Manager};
+use tokio_tungstenite::tungstenite::handshake::server::{Request, Response};
 use tokio_tungstenite::tungstenite::Message;
 
 const PORT: u16 = 47831;
+const EXTENSION_ORIGINS: [&str; 3] = ["chrome-extension://", "moz-extension://", "extension://"];
+
+static CONNECTED: AtomicUsize = AtomicUsize::new(0);
+
+struct Connection {
+    is_counted: bool,
+}
+
+impl Connection {
+    fn count(&mut self) {
+        if !self.is_counted {
+            self.is_counted = true;
+            CONNECTED.fetch_add(1, Ordering::SeqCst);
+            tracing::info!("browser extension connected");
+        }
+    }
+}
+
+impl Drop for Connection {
+    fn drop(&mut self) {
+        if self.is_counted {
+            CONNECTED.fetch_sub(1, Ordering::SeqCst);
+            tracing::info!("browser extension disconnected");
+        }
+    }
+}
 
 #[derive(Debug, Deserialize)]
 struct Inbound {
@@ -50,12 +78,27 @@ pub fn spawn(app: AppHandle) {
     });
 }
 
+#[allow(clippy::result_large_err)]
 async fn handle(stream: tokio::net::TcpStream, app: AppHandle, token: String) -> Result<()> {
-    let mut socket = tokio_tungstenite::accept_async(stream)
+    let mut origin = String::new();
+    let mut socket =
+        tokio_tungstenite::accept_hdr_async(stream, |request: &Request, response: Response| {
+            origin = request
+                .headers()
+                .get("origin")
+                .and_then(|value| value.to_str().ok())
+                .unwrap_or_default()
+                .to_string();
+            Ok(response)
+        })
         .await
         .map_err(|error| AppError::Message(error.to_string()))?;
+    let is_extension = EXTENSION_ORIGINS
+        .iter()
+        .any(|prefix| origin.starts_with(prefix));
     let state = app.state::<Arc<AppState>>().inner().clone();
     let mut commands = state.bridge_tx.subscribe();
+    let mut connection = Connection { is_counted: false };
     let mut authorized = false;
     loop {
         tokio::select! {
@@ -69,11 +112,12 @@ async fn handle(stream: tokio::net::TcpStream, app: AppHandle, token: String) ->
                     continue;
                 };
                 if payload.kind == "hello" {
-                    authorized = payload.token.as_deref() == Some(token.as_str());
+                    authorized = is_extension || payload.token.as_deref() == Some(token.as_str());
                     if !authorized {
                         let _ = socket.close(None).await;
                         break;
                     }
+                    connection.count();
                     continue;
                 }
                 if !authorized || payload.kind != "state" {
@@ -85,6 +129,9 @@ async fn handle(stream: tokio::net::TcpStream, app: AppHandle, token: String) ->
             }
             command = commands.recv() => {
                 let Ok(command) = command else { continue };
+                if !authorized {
+                    continue;
+                }
                 socket.send(Message::Text(command.into())).await
                     .map_err(|error| AppError::Message(error.to_string()))?;
             }
@@ -119,37 +166,38 @@ fn publish(app: &AppHandle, state: &AppState, track: Track, playing: bool, posit
     crate::events::emit(app, crate::events::Event::NowPlaying(playing_now));
 }
 
-pub fn send_command(state: &AppState, action: &str) -> Result<()> {
-    let payload = serde_json::json!({ "type": "command", "action": action }).to_string();
+fn broadcast(state: &AppState, payload: serde_json::Value) -> Result<()> {
+    if CONNECTED.load(Ordering::SeqCst) == 0 {
+        return Err(AppError::Message(
+            "browser extension is not connected".into(),
+        ));
+    }
     state
         .bridge_tx
-        .send(payload)
+        .send(payload.to_string())
         .map(|_| ())
         .map_err(|_| AppError::Message("browser extension is not connected".into()))
+}
+
+pub fn send_command(state: &AppState, action: &str) -> Result<()> {
+    broadcast(
+        state,
+        serde_json::json!({ "type": "command", "action": action }),
+    )
 }
 
 pub fn send_open(state: &AppState, url: &str) -> Result<()> {
-    let payload =
-        serde_json::json!({ "type": "command", "action": "open", "url": url }).to_string();
-    state
-        .bridge_tx
-        .send(payload)
-        .map(|_| ())
-        .map_err(|_| AppError::Message("browser extension is not connected".into()))
+    broadcast(
+        state,
+        serde_json::json!({ "type": "command", "action": "open", "url": url }),
+    )
 }
 
 pub fn send_seek(state: &AppState, position_ms: u64) -> Result<()> {
-    let payload = serde_json::json!({
-        "type": "command",
-        "action": "seek",
-        "positionMs": position_ms
-    })
-    .to_string();
-    state
-        .bridge_tx
-        .send(payload)
-        .map(|_| ())
-        .map_err(|_| AppError::Message("browser extension is not connected".into()))
+    broadcast(
+        state,
+        serde_json::json!({ "type": "command", "action": "seek", "positionMs": position_ms }),
+    )
 }
 
 fn token_path(app: &AppHandle) -> PathBuf {

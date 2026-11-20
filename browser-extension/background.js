@@ -37,10 +37,6 @@ async function openInPlayerTab(url) {
 async function connect() {
   if (socket && (socket.readyState === 0 || socket.readyState === 1)) return;
   const token = await readToken();
-  if (!token) {
-    setTimeout(connect, 5000);
-    return;
-  }
   socket = new WebSocket(BRIDGE_URL);
   socket.addEventListener("open", () => {
     attempts = 0;
