@@ -12,7 +12,14 @@ export const nowPlaying = $state<NowPlaying>({
 });
 
 export function startNowPlaying() {
-  return listen("now-playing", (payload) => Object.assign(nowPlaying, payload));
+  return listen("now-playing", (payload) => {
+    const previous = nowPlaying.track;
+    const incoming = payload.track;
+    if (incoming && previous && !incoming.artworkUrl && incoming.title === previous.title) {
+      payload = { ...payload, track: { ...incoming, artworkUrl: previous.artworkUrl } };
+    }
+    Object.assign(nowPlaying, payload);
+  });
 }
 
 export function interpolatedPositionMs(now: number = Date.now()): number {
