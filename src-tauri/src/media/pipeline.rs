@@ -19,14 +19,14 @@ pub fn spawn(
     tokio::spawn(async move {
         let state = app.state::<Arc<AppState>>().inner().clone();
         let bytes = resolve_artwork_bytes(&state, &track, artwork).await;
-        let local = apply_artwork(&app, &state, &track, bytes.clone(), generation);
+        apply_artwork(&app, &state, &track, bytes.clone(), generation);
         let work = async {
             tokio::join!(
                 extract_palette(&app, &state, bytes, generation),
                 crate::lyrics::publish(&app, &state, &track, generation),
                 publish_albums(&app, &state, &track, generation),
                 publish_queue(&app, &state, &track, generation),
-                crate::wallpaper::publish(&app, &state, &track, local, generation),
+                crate::wallpaper::publish(&app, &state, &track, generation),
             )
         };
         tokio::select! {
@@ -43,9 +43,18 @@ async fn resolve_artwork_bytes(
     artwork: Option<Vec<u8>>,
 ) -> Option<Vec<u8>> {
     if let Some(bytes) = artwork {
+        tracing::info!(size = bytes.len(), "artwork from media session");
         return Some(bytes);
     }
-    let url = track.artwork_url.as_ref()?;
+    let url = match track.artwork_url.clone() {
+        Some(url) => url,
+        None => match crate::sources::itunes_search::artwork_url(&state.http, track).await {
+            Some(url) => url,
+            None => youtube_thumbnail(&state.http, track).await?,
+        },
+    };
+    let url = &url;
+    tracing::info!(url, "artwork url resolved");
     if url.starts_with("asset:") || url.starts_with("http://asset.") {
         return None;
     }
@@ -56,6 +65,41 @@ async fn resolve_artwork_bytes(
             None
         }
     }
+}
+
+async fn youtube_thumbnail(client: &reqwest::Client, track: &Track) -> Option<String> {
+    let term = format!("{} {}", track.artist, track.title);
+    let response = client
+        .get("https://www.youtube.com/results")
+        .query(&[("search_query", term.trim()), ("sp", "EgIQAQ==")])
+        .header("User-Agent", "Mozilla/5.0")
+        .header("Accept-Language", "en-US,en;q=0.9")
+        .header("Cookie", "CONSENT=YES+1")
+        .send()
+        .await
+        .map_err(|error| tracing::warn!(%error, "youtube search failed"))
+        .ok()?;
+    let status = response.status();
+    let page = response
+        .text()
+        .await
+        .map_err(|error| tracing::warn!(%error, "youtube body failed"))
+        .ok()?;
+    let marker = "\"videoId\":\"";
+    let Some(position) = page.find(marker) else {
+        tracing::warn!(%status, length = page.len(), "youtube search had no video id");
+        return None;
+    };
+    let start = position + marker.len();
+    let id = page.get(start..start + 11)?;
+    if !id
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    {
+        return None;
+    }
+    tracing::info!(id, "youtube thumbnail found");
+    Some(format!("https://i.ytimg.com/vi/{id}/hqdefault.jpg"))
 }
 
 fn apply_artwork(

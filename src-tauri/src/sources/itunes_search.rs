@@ -86,6 +86,12 @@ pub async fn up_next(client: &reqwest::Client, track: &Track) -> Result<Vec<Trac
     Ok(queue)
 }
 
+pub async fn artwork_url(client: &reqwest::Client, track: &Track) -> Option<String> {
+    let term = format!("{} {}", track.artist, track.title);
+    let items = request(client, &term, "song", 1).await.ok()?;
+    items.first().map(|item| artwork(&item.artwork_url100))
+}
+
 async fn request(
     client: &reqwest::Client,
     term: &str,

@@ -32,6 +32,6 @@
 
   input {
     width: 100%;
-    accent-color: var(--np-accent);
+    accent-color: var(--nx-violet);
   }
 </style>

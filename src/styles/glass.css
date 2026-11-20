@@ -6,6 +6,7 @@
   }
 
   .glass-svg.glass-menu {
+    background: rgba(18, 18, 22, 0.78);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
     position: relative;

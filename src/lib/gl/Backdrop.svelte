@@ -23,12 +23,13 @@
   let artElement = $state<HTMLImageElement>();
 
   const media = $derived(settingsState.current?.wallpaper.enabled ? wallpaperState.media : null);
-  const art = $derived(!media ? (nowPlaying.track?.artworkUrl ?? null) : null);
+  const fallback = $derived(settingsState.current?.wallpaper.fallback ?? "system");
+  const art = $derived(!media && fallback === "artwork-blur" ? (nowPlaying.track?.artworkUrl ?? null) : null);
   const isDirect = $derived(glassContext.mode !== "webgl");
 
   function drawFrame(): void {
     if (media && mediaElement) surface.draw(mediaElement);
-    else if (art && artElement) surface.draw(artElement, 40);
+    else if (art && artElement) surface.draw(artElement, 120);
     else surface.draw(aurora.canvas);
   }
 
@@ -37,7 +38,7 @@
   });
 
   $effect(() => {
-    aurora.setActive(!media && !art && nowPlaying.isPlaying);
+    aurora.setActive(!isDirect && !media && !art && fallback !== "system" && nowPlaying.isPlaying);
   });
 
   $effect(() => {
@@ -75,9 +76,6 @@
 <div class="backdrop">
   {#if glassCanvas}
     <div use:mountCanvas={glassCanvas}></div>
-  {/if}
-  {#if isDirect && !media && !art}
-    <div use:mountCanvas={aurora.canvas}></div>
   {/if}
   {#if media?.kind === "image"}
     <img bind:this={mediaElement} class="media" class:hidden={!isDirect} src={media.url} alt="" />
@@ -118,8 +116,8 @@
   }
 
   .blurred {
-    transform: scale(1.35);
-    filter: blur(calc(40 * var(--u, 1px))) saturate(1.5);
+    transform: scale(1.6);
+    filter: blur(calc(90 * var(--u, 1px))) saturate(1.35) brightness(0.62);
   }
 
   .hidden {
@@ -132,6 +130,6 @@
     position: fixed;
     inset: 0;
     z-index: -1;
-    background: rgba(0, 0, 0, 0.32);
+    background: rgba(0, 0, 0, 0.3);
   }
 </style>

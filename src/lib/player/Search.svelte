@@ -28,7 +28,7 @@
 
 <div class="search">
   <label class="field" use:glass={{ radius: 999, variant: "menu" }}>
-    <Icon name="search" size={scaled(15)} />
+    <Icon name="search" size={scaled(18)} />
     <input bind:value={query} oninput={onInput} placeholder={t("search")} />
   </label>
   {#if result}
@@ -81,9 +81,16 @@
     display: flex;
     align-items: center;
     gap: calc(9 * var(--u, 1px));
-    height: calc(35 * var(--u, 1px));
-    padding: 0 calc(14 * var(--u, 1px));
+    height: calc(46 * var(--u, 1px));
+    padding: 0 calc(18 * var(--u, 1px));
+    transition: box-shadow var(--duration-base) var(--ease-out);
     color: var(--np-light);
+  }
+
+  .field:focus-within {
+    box-shadow:
+      var(--nx-ring),
+      0 0 20px rgba(255, 255, 255, 0.18);
   }
 
   input {
@@ -93,11 +100,12 @@
     background: transparent;
     color: inherit;
     font: inherit;
-    font-size: calc(13 * var(--u, 1px));
+    font-size: calc(15 * var(--u, 1px));
   }
 
   input::placeholder {
-    color: rgba(255, 255, 255, 0.6);
+    color: var(--nx-lavender);
+    opacity: 0.85;
   }
 
   .results {

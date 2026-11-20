@@ -28,11 +28,11 @@ export class MediaSurface {
     if (!source) return;
     const [sourceWidth, sourceHeight] = sourceSize(source);
     if (sourceWidth === 0 || sourceHeight === 0) return;
-    const zoom = blurPixels > 0 ? 1.35 : 1;
+    const zoom = blurPixels > 0 ? 1.7 : 1;
     const scale = Math.max(width / sourceWidth, height / sourceHeight) * zoom;
     const drawWidth = sourceWidth * scale;
     const drawHeight = sourceHeight * scale;
-    this.context.filter = blurPixels > 0 ? `blur(${blurPixels}px) saturate(1.5)` : "none";
+    this.context.filter = blurPixels > 0 ? `blur(${blurPixels}px) saturate(1.25) brightness(0.6)` : "none";
     this.context.drawImage(source, (width - drawWidth) / 2, (height - drawHeight) / 2, drawWidth, drawHeight);
     this.context.filter = "none";
     this.context.fillStyle = SCRIM;

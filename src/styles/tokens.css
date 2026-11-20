@@ -31,11 +31,20 @@
     --duration-base: 240ms;
     --duration-slow: 420ms;
     --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-    --np-primary: #7c5cff;
-    --np-secondary: #3b2d8f;
-    --np-accent: #ff7ad9;
-    --np-dark: #0b0a14;
-    --np-light: #f2efff;
+    --np-primary: #8a8f98;
+    --np-secondary: #2a2c31;
+    --np-accent: #e8eaee;
+    --np-dark: #0b0b0f;
+    --np-light: #ffffff;
+    --nx-ink: #0b0b0f;
+    --nx-violet: #ffffff;
+    --nx-lavender: rgba(255, 255, 255, 0.72);
+    --nx-mist: #ffffff;
+    --nx-gradient: linear-gradient(145deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.1));
+    --nx-chip: rgba(255, 255, 255, 0.12);
+    --nx-chip-strong: rgba(255, 255, 255, 0.22);
+    --nx-ring: 0 0 0 1px rgba(255, 255, 255, 0.45);
+    --nx-glow: 0 4px 16px rgba(0, 0, 0, 0.35);
     --font-ui: "Inter", system-ui, sans-serif;
     --font-clock: "Bebas Neue", "Oswald", sans-serif;
   }

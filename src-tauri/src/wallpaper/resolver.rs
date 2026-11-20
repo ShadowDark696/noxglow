@@ -1,7 +1,4 @@
-use crate::art::cache;
 use crate::contract::{SourceId, Track, WallpaperKind, WallpaperMedia};
-use std::path::Path;
-use tauri::AppHandle;
 
 pub fn video(track: &Track) -> Option<WallpaperMedia> {
     let video_id = match track.source {
@@ -20,20 +17,5 @@ pub fn video(track: &Track) -> Option<WallpaperMedia> {
         url: format!(
             "https://www.youtube.com/embed/{video_id}?autoplay=1&mute=1&loop=1&playlist={video_id}&controls=0&modestbranding=1&playsinline=1"
         ),
-    })
-}
-
-pub fn image(app: &AppHandle, track: &Track, artwork: Option<&Path>) -> Option<WallpaperMedia> {
-    if let Some(path) = artwork {
-        if let Some(url) = cache::asset_url(app, path) {
-            return Some(WallpaperMedia {
-                kind: WallpaperKind::Image,
-                url,
-            });
-        }
-    }
-    track.artwork_url.as_ref().map(|url| WallpaperMedia {
-        kind: WallpaperKind::Image,
-        url: url.clone(),
     })
 }

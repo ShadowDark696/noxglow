@@ -27,6 +27,9 @@
       <span>Up next on {subtitle}</span>
     </div>
   </header>
+  {#if entries.length === 0}
+    <p class="hint">{t("emptyHint")}</p>
+  {/if}
   <ul>
     {#each entries as track, index (track.id)}
       <li>
@@ -52,6 +55,12 @@
     -webkit-mask-image: linear-gradient(to bottom, #000 58%, transparent 100%);
     mask-image: linear-gradient(to bottom, #000 58%, transparent 100%);
     text-shadow: 0 1px 6px rgba(0, 0, 0, 0.55);
+  }
+
+  .hint {
+    font-size: calc(12 * var(--u, 1px));
+    line-height: 1.4;
+    color: var(--nx-lavender);
   }
 
   header {
@@ -91,6 +100,10 @@
   }
 
   ul {
+    max-height: calc(560 * var(--u, 1px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
     display: grid;
     gap: calc(2 * var(--u, 1px));
     margin: 0;
@@ -118,8 +131,8 @@
   }
 
   button.active {
-    border-color: rgba(255, 255, 255, 0.2);
-    background: linear-gradient(135deg, rgba(190, 130, 100, 0.34), rgba(255, 255, 255, 0.08));
+    border-color: rgba(255, 255, 255, 0.3);
+    background: rgba(255, 255, 255, 0.16);
     box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.4);
   }
 
@@ -149,6 +162,6 @@
   }
 
   .active b {
-    color: var(--np-accent);
+    color: var(--nx-lavender);
   }
 </style>

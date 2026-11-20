@@ -60,7 +60,7 @@
 
   .clock {
     position: absolute;
-    top: calc(50% - 410 * var(--u, 1px));
+    top: calc(50% - 440 * var(--u, 1px));
     right: 0;
     left: 0;
     display: grid;

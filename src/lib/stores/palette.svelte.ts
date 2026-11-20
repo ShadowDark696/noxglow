@@ -2,8 +2,8 @@ import type { Palette } from "@shared/contract";
 import { listen } from "@/lib/ipc/client";
 
 export const palette = $state<Palette>({
-  primary: "#7c5cff",
-  secondary: "#3b2d8f",
+  primary: "#8a8f98",
+  secondary: "#2a2c31",
   accent: "#ff7ad9",
   dark: "#0b0a14",
   light: "#f2efff",

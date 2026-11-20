@@ -47,7 +47,6 @@
     position: fixed;
     inset: 0;
     overflow: hidden;
-    background: var(--np-dark);
   }
 
   video,

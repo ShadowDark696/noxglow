@@ -35,9 +35,10 @@
   }
 
   .date {
-    font-size: calc(13 * var(--u, 1px));
-    font-weight: 600;
-    color: var(--np-accent);
+    font-size: calc(15 * var(--u, 1px));
+    font-weight: 500;
+    color: rgba(255, 255, 255, 0.85);
+    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.45);
   }
 
   .time {
@@ -46,10 +47,17 @@
     font-size: calc(160 * var(--u, 1px));
     font-weight: 200;
     line-height: 1;
-    color: var(--np-primary);
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--np-accent) 92%, transparent) 0%,
+      color-mix(in srgb, var(--np-accent) 55%, transparent) 100%
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 4px 24px rgba(0, 0, 0, 0.35));
     transform: scale(0.72, 1.7);
     transform-origin: top center;
     font-variant-numeric: tabular-nums;
-    opacity: 0.92;
   }
 </style>

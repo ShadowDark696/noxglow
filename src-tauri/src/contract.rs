@@ -231,9 +231,9 @@ pub enum EdgeColorMode {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "kebab-case")]
 pub enum WallpaperFallback {
-    #[default]
     ArtworkBlur,
     Aurora,
+    #[default]
     System,
 }
 
@@ -352,7 +352,7 @@ impl Default for Settings {
             wallpaper: WallpaperSettings {
                 enabled: true,
                 use_music_video: true,
-                fallback: WallpaperFallback::ArtworkBlur,
+                fallback: WallpaperFallback::System,
             },
             lyrics: LyricsSettings {
                 enabled: true,

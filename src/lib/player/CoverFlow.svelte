@@ -1,11 +1,14 @@
 <script lang="ts">
   import { animate } from "motion";
   import { playAlbum } from "@/lib/ipc/client";
+  import { t } from "@/lib/i18n/index.svelte";
   import { library } from "@/lib/stores/library.svelte";
+  import { nowPlaying } from "@/lib/stores/nowPlaying.svelte";
   import { togglePanel, ui } from "@/lib/stores/ui.svelte";
   import { scaled, viewport } from "@/lib/stores/viewport.svelte";
   import { clamp } from "@/lib/time";
   import Cover from "@/lib/ui/Cover.svelte";
+  import Icon from "@/lib/ui/Icon.svelte";
   import IconButton from "@/lib/ui/IconButton.svelte";
 
   interface Props {
@@ -93,8 +96,10 @@
     if (album) playAlbum(album.id, "auto");
   }
 
-  function cardStyle(index: number): string {
-    const offset = clamp(index - position, -half - 1, half + 1);
+  const ghosts = [0, 1, 2, 3, 4];
+
+  function cardStyle(index: number, at: number = position): string {
+    const offset = clamp(index - at, -half - 1, half + 1);
     const spread = Math.abs(offset);
     const side = Math.sign(offset);
     const distance = spread <= 1 ? spread * NEAR_OFFSET : NEAR_OFFSET + (spread - 1) * FAR_STEP;
@@ -120,6 +125,25 @@
     onpointerup={onPointerUp}
     onpointerleave={onPointerUp}
   >
+    {#if albums.length === 0}
+      {#each ghosts as ghost (ghost)}
+        <div class="card ghost" class:center={ghost === 2} style={cardStyle(ghost, 2)}>
+          {#if ghost === 2 && nowPlaying.track}
+            <Cover url={nowPlaying.track.artworkUrl} title={nowPlaying.track.title} radius={scaled(12)} />
+            <span class="caption">
+              <b>{nowPlaying.track.title}</b>
+              <i>{nowPlaying.track.artist}</i>
+            </span>
+          {:else}
+            <div class="ghost-art"><Icon name="music" size={scaled(ghost === 2 ? 44 : 34)} /></div>
+            <span class="caption">
+              <b>{ghost === 2 ? t("nothingPlaying") : ""}</b>
+              <i>{ghost === 2 ? t("emptyHint") : ""}</i>
+            </span>
+          {/if}
+        </div>
+      {/each}
+    {/if}
     {#each albums as album, index (album.id)}
       <button
         class="card"
@@ -169,6 +193,23 @@
 </div>
 
 <style>
+  .ghost {
+    cursor: default;
+    pointer-events: none;
+    background: rgba(255, 255, 255, 0.08);
+    -webkit-backdrop-filter: blur(18px) saturate(1.3);
+    backdrop-filter: blur(18px) saturate(1.3);
+  }
+
+  .ghost-art {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 1;
+    border-radius: calc(12 * var(--u, 1px));
+    background: linear-gradient(145deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.05));
+    color: rgba(255, 255, 255, 0.7);
+  }
+
   .flow {
     width: 100%;
     user-select: none;
@@ -272,6 +313,8 @@
   }
 
   .dot.on {
-    background: #fff;
+    width: calc(20 * var(--u, 1px));
+    border-radius: 999px;
+    background: var(--nx-gradient);
   }
 </style>

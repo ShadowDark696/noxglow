@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { glass } from "@/lib/glass/glassAction";
   import Icon, { type IconName } from "./Icon.svelte";
 
   interface Props {
@@ -23,22 +22,16 @@
   }: Props = $props();
 </script>
 
-{#if hasGlass}
-  <button
-    class="icon-button glass-button"
-    class:active={isActive}
-    aria-label={label}
-    title={label}
-    {onclick}
-    use:glass={{ radius: 999, variant: "tiny" }}
-  >
-    <Icon {name} {size} filled={isFilled} />
-  </button>
-{:else}
-  <button class="icon-button" class:active={isActive} aria-label={label} title={label} {onclick}>
-    <Icon {name} {size} filled={isFilled} />
-  </button>
-{/if}
+<button
+  class="icon-button"
+  class:active={isActive}
+  class:primary={hasGlass}
+  aria-label={label}
+  title={label}
+  {onclick}
+>
+  <Icon {name} {size} filled={isFilled} />
+</button>
 
 <style>
   .icon-button {
@@ -50,30 +43,49 @@
     border: 0;
     border-radius: var(--radius-pill);
     background: transparent;
-    color: var(--np-light);
+    color: var(--nx-mist);
     cursor: pointer;
-    opacity: 0.82;
+    opacity: 0.9;
     transition:
       transform var(--duration-fast) var(--ease-out),
+      background var(--duration-fast) var(--ease-out),
       opacity var(--duration-fast) var(--ease-out);
   }
 
   .icon-button:hover {
     opacity: 1;
-    transform: scale(1.08);
+    background: var(--nx-chip);
+    transform: translateY(-1px);
   }
 
   .icon-button:active {
-    transform: scale(0.94);
+    transform: scale(0.92);
+  }
+
+  .icon-button:focus-visible {
+    outline: none;
+    box-shadow: var(--nx-ring);
   }
 
   .icon-button.active {
-    color: var(--np-accent);
+    color: #fff;
+    background: var(--nx-chip-strong);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4);
     opacity: 1;
   }
 
-  .glass-button {
-    width: calc(40 * var(--u, 1px));
-    height: calc(40 * var(--u, 1px));
+  .icon-button.primary,
+  .icon-button.primary:hover {
+    width: calc(42 * var(--u, 1px));
+    height: calc(42 * var(--u, 1px));
+    color: #fff;
+    background: transparent;
+    box-shadow: none;
+    opacity: 1;
+  }
+
+  .icon-button.primary:hover {
+    background: var(--nx-chip);
+    transform: scale(1.06);
   }
 </style>

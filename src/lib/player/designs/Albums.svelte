@@ -38,8 +38,8 @@
     top: calc(50% - 132 * var(--u, 1px));
     left: 50%;
     display: grid;
-    gap: calc(8 * var(--u, 1px));
-    width: calc(575 * var(--u, 1px));
+    gap: calc(16 * var(--u, 1px));
+    width: calc(640 * var(--u, 1px));
     transform: translateX(-50%);
     pointer-events: auto;
   }
@@ -47,7 +47,7 @@
   .list {
     position: absolute;
     top: calc(50% - 168 * var(--u, 1px));
-    left: calc(50% - 540 * var(--u, 1px));
+    left: calc(50% - 600 * var(--u, 1px));
     pointer-events: auto;
   }
 </style>

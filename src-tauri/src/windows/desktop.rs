@@ -24,12 +24,17 @@ pub fn create(app: &AppHandle) -> Result<()> {
         .build()?;
     #[cfg(target_os = "windows")]
     {
-        let attached = crate::windows::wallpaper::attach(&window);
         let _ = window.show();
+        sink(&window);
+        let handle = window.clone();
+        window.on_window_event(move |event| {
+            if matches!(event, tauri::WindowEvent::Focused(_)) {
+                sink(&handle);
+            }
+        });
         tracing::info!(
-            attached,
             visible = window.is_visible().unwrap_or(false),
-            "desktop window attached"
+            "desktop window shown"
         );
     }
     Ok(())
@@ -38,6 +43,28 @@ pub fn create(app: &AppHandle) -> Result<()> {
 pub fn show(app: &AppHandle) {
     if let Some(window) = app.get_webview_window(LABEL) {
         let _ = window.show();
-        let _ = window.set_focus();
+        #[cfg(target_os = "windows")]
+        sink(&window);
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn sink(window: &tauri::WebviewWindow) {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        SetWindowPos, HWND_BOTTOM, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+    };
+    if let Ok(hwnd) = window.hwnd() {
+        unsafe {
+            let _ = SetWindowPos(
+                HWND(hwnd.0),
+                Some(HWND_BOTTOM),
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+            );
+        }
     }
 }

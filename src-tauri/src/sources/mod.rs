@@ -37,10 +37,16 @@ pub async fn artist_albums(state: &AppState, track: &Track) -> Vec<Album> {
         SourceId::Local => Ok(local::artist_albums(state, track)),
         _ => Ok(Vec::new()),
     };
-    result.unwrap_or_else(|error| {
+    let albums = result.unwrap_or_else(|error| {
         tracing::debug!(%error, "artist albums unavailable");
         Vec::new()
-    })
+    });
+    if !albums.is_empty() || track.source == SourceId::Local {
+        return albums;
+    }
+    itunes_search::artist_albums(&state.http, &track.artist)
+        .await
+        .unwrap_or_default()
 }
 
 pub async fn up_next(state: &AppState, track: &Track) -> Vec<Track> {
@@ -50,10 +56,16 @@ pub async fn up_next(state: &AppState, track: &Track) -> Vec<Track> {
         SourceId::Local => Ok(local::up_next(state, track)),
         _ => Ok(Vec::new()),
     };
-    result.unwrap_or_else(|error| {
+    let queue = result.unwrap_or_else(|error| {
         tracing::debug!(%error, "queue unavailable");
         Vec::new()
-    })
+    });
+    if !queue.is_empty() || track.source == SourceId::Local {
+        return queue;
+    }
+    itunes_search::up_next(&state.http, track)
+        .await
+        .unwrap_or_default()
 }
 
 pub fn open_external(url: &str) -> Result<()> {

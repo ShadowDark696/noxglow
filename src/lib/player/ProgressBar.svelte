@@ -75,10 +75,9 @@
   .track {
     position: relative;
     flex: 1;
-    height: 4px;
-    overflow: hidden;
+    height: 5px;
     border-radius: var(--radius-pill);
-    background: rgba(255, 255, 255, 0.22);
+    background: rgba(255, 255, 255, 0.24);
     cursor: pointer;
     touch-action: none;
   }
@@ -87,7 +86,11 @@
     position: absolute;
     inset: 0;
     transform-origin: left;
-    background: var(--np-accent);
+    background: #fff;
     border-radius: inherit;
+  }
+
+  .track:hover .fill {
+    box-shadow: 0 0 8px rgba(255, 255, 255, 0.5);
   }
 </style>

@@ -59,14 +59,18 @@ fn snapshot() -> PowerState {
         GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST,
     };
     use windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
-    use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowRect};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetForegroundWindow, GetWindowLongW, GetWindowRect, GWL_STYLE, WS_CAPTION,
+    };
 
     unsafe {
         let mut status = SYSTEM_POWER_STATUS::default();
         let on_battery = GetSystemPowerStatus(&mut status).is_ok() && status.ACLineStatus == 0;
         let foreground = GetForegroundWindow();
         let mut fullscreen = false;
-        if !foreground.0.is_null() {
+        if !foreground.0.is_null() && !is_shell_window(foreground) {
+            let style = GetWindowLongW(foreground, GWL_STYLE) as u32;
+            let has_caption = style & WS_CAPTION.0 == WS_CAPTION.0;
             let mut rect = RECT::default();
             if GetWindowRect(foreground, &mut rect).is_ok() {
                 let monitor = MonitorFromWindow(foreground, MONITOR_DEFAULTTONEAREST);
@@ -76,7 +80,8 @@ fn snapshot() -> PowerState {
                 };
                 if GetMonitorInfoW(monitor, &mut info).as_bool() {
                     let bounds = info.rcMonitor;
-                    fullscreen = rect.left <= bounds.left
+                    fullscreen = !has_caption
+                        && rect.left <= bounds.left
                         && rect.top <= bounds.top
                         && rect.right >= bounds.right
                         && rect.bottom >= bounds.bottom;
@@ -88,6 +93,16 @@ fn snapshot() -> PowerState {
             fullscreen_app: fullscreen,
         }
     }
+}
+
+#[cfg(target_os = "windows")]
+fn is_shell_window(window: windows::Win32::Foundation::HWND) -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::GetClassNameW;
+
+    let mut buffer = [0u16; 64];
+    let length = unsafe { GetClassNameW(window, &mut buffer) } as usize;
+    let class = String::from_utf16_lossy(&buffer[..length]);
+    matches!(class.as_str(), "Progman" | "WorkerW" | "Shell_TrayWnd")
 }
 
 #[cfg(not(target_os = "windows"))]

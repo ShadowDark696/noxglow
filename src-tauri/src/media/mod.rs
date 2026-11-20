@@ -133,6 +133,13 @@ fn publish(app: &AppHandle, mut playing: NowPlaying) {
             {
                 playing.shuffle = current.shuffle;
                 playing.repeat = current.repeat;
+                if let (Some(incoming), Some(existing)) =
+                    (playing.track.as_mut(), current.track.as_ref())
+                {
+                    if incoming.artwork_url.is_none() {
+                        incoming.artwork_url = existing.artwork_url.clone();
+                    }
+                }
             }
             *current = playing.clone();
         }
