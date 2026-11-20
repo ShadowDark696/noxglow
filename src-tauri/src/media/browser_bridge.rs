@@ -147,7 +147,16 @@ fn publish(app: &AppHandle, state: &AppState, mut track: Track, playing: bool, p
     if changed {
         let (generation, token) = state.begin_song();
         crate::media::pipeline::spawn(app.clone(), track.clone(), None, generation, token);
-    } else if track.artwork_url.is_none() {
+    } else if track
+        .artwork_url
+        .as_deref()
+        .is_none_or(|url| url.is_empty() || !url.starts_with("http"))
+        || previous
+            .track
+            .as_ref()
+            .and_then(|active| active.artwork_url.as_deref())
+            .is_some_and(|url| !url.starts_with("http"))
+    {
         track.artwork_url = previous.track.and_then(|active| active.artwork_url);
     }
     state
