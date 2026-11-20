@@ -9,6 +9,15 @@ const PLAYER_AGENT: &str = "com.google.android.youtube/20.10.38 (Linux; U; Andro
 struct Candidate {
     id: String,
     seconds: u64,
+    is_official: bool,
+    text: String,
+}
+
+fn is_official(block: &str) -> bool {
+    let lower = block.to_lowercase();
+    ["records", "vevo", "official", "music group"]
+        .iter()
+        .any(|word| lower.contains(word))
 }
 
 fn parse_clock(text: &str) -> Option<u64> {
@@ -37,6 +46,21 @@ fn window(page: &str, start: usize, size: usize) -> &str {
     &page[start..end]
 }
 
+fn is_lyric_video(block: &str) -> bool {
+    let lower = block.to_lowercase();
+    [
+        "lyric",
+        "letra",
+        "subtitulad",
+        "traducid",
+        "sub espa",
+        "español",
+        "karaoke",
+    ]
+    .iter()
+    .any(|word| lower.contains(word))
+}
+
 fn renderer_candidates(page: &str) -> Vec<Candidate> {
     let marker = "\"videoRenderer\":{\"videoId\":\"";
     page.match_indices(marker)
@@ -47,10 +71,15 @@ fn renderer_candidates(page: &str) -> Vec<Candidate> {
                 return None;
             }
             let tail = window(page, start, 4000);
+            if is_lyric_video(window(tail, 0, 1500)) {
+                return None;
+            }
             let after = &tail[tail.find("\"lengthText\":")?..];
             Some(Candidate {
                 id: id.to_string(),
                 seconds: parse_clock(text_after(after, "\"simpleText\":\"")?)?,
+                is_official: is_official(window(tail, 0, 1500)),
+                text: window(tail, 0, 1500).to_lowercase(),
             })
         })
         .collect()
@@ -71,10 +100,15 @@ fn lockup_candidates(page: &str) -> Vec<Candidate> {
             if !is_video_id(id) {
                 return None;
             }
+            if is_lyric_video(block) {
+                return None;
+            }
             let badge = &block[block.find("\"thumbnailBadgeViewModel\":")?..];
             Some(Candidate {
                 id: id.to_string(),
                 seconds: parse_clock(text_after(badge, "\"text\":\"")?)?,
+                is_official: is_official(block),
+                text: block.to_lowercase(),
             })
         })
         .collect()
@@ -90,11 +124,7 @@ fn candidates(page: &str) -> Vec<Candidate> {
 }
 
 pub async fn search_id(client: &reqwest::Client, track: &Track) -> Option<String> {
-    let term = format!(
-        "{} {} official video",
-        crate::sources::apple_video::primary_artist(&track.artist),
-        track.title
-    );
+    let term = format!("{} {}", track.artist, track.title);
     let response = client
         .get(SEARCH_URL)
         .query(&[("search_query", term.trim()), ("sp", "EgIQAQ==")])
@@ -111,7 +141,15 @@ pub async fn search_id(client: &reqwest::Client, track: &Track) -> Option<String
         .await
         .map_err(|error| tracing::warn!(%error, "youtube body failed"))
         .ok()?;
-    let found = candidates(&page);
+    let mut found = candidates(&page);
+    let song = track
+        .title
+        .split(['(', '['])
+        .next()
+        .unwrap_or_default()
+        .trim()
+        .to_lowercase();
+    found.sort_by_key(|candidate| (!candidate.text.contains(&song), !candidate.is_official));
     if found.is_empty() {
         tracing::warn!(%status, length = page.len(), "youtube search had no video id");
         return None;
