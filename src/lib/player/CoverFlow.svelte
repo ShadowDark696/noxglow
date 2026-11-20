@@ -1,7 +1,7 @@
 <script lang="ts">
   import { animate } from "motion";
   import type { Snippet } from "svelte";
-  import { playAlbum } from "@/lib/ipc/client";
+  import { playAlbum, playTrack } from "@/lib/ipc/client";
   import { t } from "@/lib/i18n/index.svelte";
   import { library } from "@/lib/stores/library.svelte";
   import { nowPlaying } from "@/lib/stores/nowPlaying.svelte";
@@ -33,6 +33,13 @@
   const activeIndex = $derived(clamp(Math.round(position), 0, lastIndex));
   const geometry = $derived({ half: Math.floor(visibleCount / 2), cardPx: cardSize * viewport.unit });
   const ghosts = [0, 1, 2, 3, 4];
+  const sideOrder = [2, 0, -1, 1, 3];
+  const isSongMode = $derived(
+    albums.length === 0 ||
+      nowPlaying.track?.source === "ytmusic" ||
+      nowPlaying.track?.source === "soundcloud",
+  );
+  const songs = $derived(library.upNext.filter((song) => song.id !== nowPlaying.track?.id));
 
   $effect(() => {
     if (hasCentered || albums.length === 0) return;
@@ -107,10 +114,15 @@
     onpointerup={onPointerUp}
     onpointerleave={onPointerUp}
   >
-    {#if albums.length === 0}
+    {#if isSongMode}
       {#each ghosts as ghost (ghost)}
+        {@const song = ghost === 2 ? undefined : songs[sideOrder[ghost] ?? 0]}
         <div class="card ghost" class:center={ghost === 2} style={cardStyle(ghost - 2, geometry)}>
-          {#if ghost === 2 && nowPlaying.track}
+          {#if song}
+            <button class="song" onclick={() => playTrack(song)} aria-label={song.title}>
+              <Cover url={song.artworkUrl} title={song.title} radius={scaled(13)} />
+            </button>
+          {:else if ghost === 2 && nowPlaying.track}
             <Cover url={nowPlaying.track.artworkUrl} title={nowPlaying.track.title} radius={scaled(13)} />
             <span class="caption">
               <b>{nowPlaying.track.title}</b>
@@ -126,7 +138,7 @@
         </div>
       {/each}
     {/if}
-    {#each albums as album, index (album.id)}
+    {#each isSongMode ? [] : albums as album, index (album.id)}
       <button
         class="card"
         class:center={index === activeIndex}
@@ -160,6 +172,16 @@
 </div>
 
 <style>
+  .song {
+    display: block;
+    pointer-events: auto;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+  }
+
   .flow {
     width: 100%;
     user-select: none;
