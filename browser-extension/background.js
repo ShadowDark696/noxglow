@@ -84,7 +84,15 @@ chrome.runtime.onMessage.addListener((message) => {
 
 chrome.runtime.onInstalled.addListener(() => connect());
 chrome.runtime.onStartup.addListener(() => connect());
+chrome.alarms.create("noxglow-wake", { periodInMinutes: 0.5 });
+chrome.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name === "noxglow-wake") connect();
+});
 connect();
 setInterval(() => {
+  if (socket && socket.readyState === 1) {
+    socket.send(JSON.stringify({ type: "ping" }));
+    return;
+  }
   if (!socket || socket.readyState > 1) connect();
-}, 15000);
+}, 20000);
