@@ -17,32 +17,76 @@ fn parse_clock(text: &str) -> Option<u64> {
     })
 }
 
-fn candidates(page: &str) -> Vec<Candidate> {
+fn is_video_id(id: &str) -> bool {
+    id.len() == 11
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+}
+
+fn text_after<'a>(haystack: &'a str, marker: &str) -> Option<&'a str> {
+    let at = haystack.find(marker)? + marker.len();
+    haystack.get(at..)?.split('"').next()
+}
+
+fn window(page: &str, start: usize, size: usize) -> &str {
+    let mut end = (start + size).min(page.len());
+    while !page.is_char_boundary(end) {
+        end -= 1;
+    }
+    &page[start..end]
+}
+
+fn renderer_candidates(page: &str) -> Vec<Candidate> {
     let marker = "\"videoRenderer\":{\"videoId\":\"";
-    let length_marker = "\"lengthText\":";
-    let simple = "\"simpleText\":\"";
-    let bytes = page.as_bytes();
     page.match_indices(marker)
         .filter_map(|(index, _)| {
             let start = index + marker.len();
             let id = page.get(start..start + 11)?;
-            if !id
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
-            {
+            if !is_video_id(id) {
                 return None;
             }
-            let tail = String::from_utf8_lossy(&bytes[start..(start + 4000).min(bytes.len())]);
-            let length_at = tail.find(length_marker)?;
-            let after = &tail[length_at..];
-            let text_at = after.find(simple)? + simple.len();
-            let clock = after[text_at..].split('"').next()?;
+            let tail = window(page, start, 4000);
+            let after = &tail[tail.find("\"lengthText\":")?..];
             Some(Candidate {
                 id: id.to_string(),
-                seconds: parse_clock(clock)?,
+                seconds: parse_clock(text_after(after, "\"simpleText\":\"")?)?,
             })
         })
         .collect()
+}
+
+fn lockup_candidates(page: &str) -> Vec<Candidate> {
+    let starts: Vec<usize> = page
+        .match_indices("\"lockupViewModel\":{")
+        .map(|(index, _)| index)
+        .collect();
+    starts
+        .iter()
+        .enumerate()
+        .filter_map(|(position, &start)| {
+            let limit = starts.get(position + 1).map_or(30_000, |next| next - start);
+            let block = window(page, start, limit.min(30_000));
+            let id = text_after(block, "\"contentId\":\"")?;
+            if !is_video_id(id) {
+                return None;
+            }
+            let badge = &block[block.find("\"thumbnailBadgeViewModel\":")?..];
+            Some(Candidate {
+                id: id.to_string(),
+                seconds: parse_clock(text_after(badge, "\"text\":\"")?)?,
+            })
+        })
+        .collect()
+}
+
+fn candidates(page: &str) -> Vec<Candidate> {
+    let found = renderer_candidates(page);
+    if found.is_empty() {
+        lockup_candidates(page)
+    } else {
+        found
+    }
 }
 
 pub async fn search_id(client: &reqwest::Client, track: &Track) -> Option<String> {

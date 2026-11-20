@@ -10,16 +10,12 @@
 
   let { url, hidden = false, onfail }: Props = $props();
   let frame = $state<HTMLIFrameElement>();
-  let isShowing = $state(false);
-
-  $effect(() => {
-    void url;
-    isShowing = false;
-  });
+  let shownUrl = $state<string | null>(null);
+  const isShowing = $derived(shownUrl === url);
 
   function onMessage(event: MessageEvent): void {
     if (!frame || event.source !== frame.contentWindow) return;
-    if (event.data?.t === "playing") isShowing = true;
+    if (event.data?.t === "playing") shownUrl = url;
     if (event.data?.t === "error") onfail?.(url);
   }
 

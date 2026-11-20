@@ -145,6 +145,16 @@ fn publish(app: &AppHandle, mut playing: NowPlaying) {
         }
         let now = now_ms();
         let mut outgoing = playing;
+        if outgoing.is_playing {
+            let elapsed = (now - outgoing.updated_at).max(0) as u64;
+            let limit = outgoing
+                .track
+                .as_ref()
+                .map(|track| track.duration_ms)
+                .filter(|duration| *duration > 0)
+                .unwrap_or(u64::MAX);
+            outgoing.position_ms = (outgoing.position_ms + elapsed).min(limit);
+        }
         outgoing.updated_at = now;
         events::emit(app, Event::NowPlaying(outgoing));
     }

@@ -14,6 +14,7 @@ use windows::Win32::System::Com::{CoInitializeEx, COINIT_MULTITHREADED};
 pub struct WindowsMedia;
 
 const TICKS_PER_MS: i64 = 10_000;
+const UNIX_EPOCH_TICKS: i64 = 116_444_736_000_000_000;
 
 fn map_error(error: windows::core::Error) -> AppError {
     AppError::Message(format!("gsmtc: {error}"))
@@ -75,8 +76,7 @@ fn read_track(session: &Session) -> Option<Track> {
         .SourceAppUserModelId()
         .map(|value| value.to_string_lossy())
         .unwrap_or_default();
-    let (position_ms, duration_ms) = timeline(session);
-    let _ = position_ms;
+    let duration_ms = timeline(session).duration_ms;
     let source = SourceId::from_app_id(&app_id);
     if source == SourceId::Auto {
         tracing::debug!(app_id, "media app not recognized");
@@ -93,9 +93,20 @@ fn read_track(session: &Session) -> Option<Track> {
     })
 }
 
-fn timeline(session: &Session) -> (u64, u64) {
+struct Timeline {
+    position_ms: u64,
+    duration_ms: u64,
+    updated_ms: i64,
+}
+
+fn timeline(session: &Session) -> Timeline {
+    let now = now_ms();
     let Ok(timeline) = session.GetTimelineProperties() else {
-        return (0, 0);
+        return Timeline {
+            position_ms: 0,
+            duration_ms: 0,
+            updated_ms: now,
+        };
     };
     let start = timeline
         .StartTime()
@@ -103,9 +114,17 @@ fn timeline(session: &Session) -> (u64, u64) {
         .unwrap_or(0);
     let end = timeline.EndTime().map(|value| value.Duration).unwrap_or(0);
     let position = timeline.Position().map(|value| value.Duration).unwrap_or(0);
-    let position_ms = ((position - start).max(0) / TICKS_PER_MS) as u64;
-    let duration_ms = ((end - start).max(0) / TICKS_PER_MS) as u64;
-    (position_ms, duration_ms)
+    let updated_ms = timeline
+        .LastUpdatedTime()
+        .map(|value| (value.UniversalTime - UNIX_EPOCH_TICKS) / TICKS_PER_MS)
+        .ok()
+        .filter(|value| *value > 0 && *value <= now)
+        .unwrap_or(now);
+    Timeline {
+        position_ms: ((position - start).max(0) / TICKS_PER_MS) as u64,
+        duration_ms: ((end - start).max(0) / TICKS_PER_MS) as u64,
+        updated_ms,
+    }
 }
 
 fn thumbnail(session: &Session) -> Option<Vec<u8>> {
@@ -150,12 +169,12 @@ impl MediaSource for WindowsMedia {
             .and_then(|value| value.IsShuffleActive().ok())
             .and_then(|reference| reference.Value().ok())
             .unwrap_or(false);
-        let (position_ms, _) = timeline(&session);
+        let timeline = timeline(&session);
         Ok(NowPlaying {
             track: Some(track),
             is_playing: playing,
-            position_ms,
-            updated_at: now_ms(),
+            position_ms: timeline.position_ms,
+            updated_at: timeline.updated_ms,
             shuffle,
             repeat: RepeatMode::Off,
             volume: 0.7,
