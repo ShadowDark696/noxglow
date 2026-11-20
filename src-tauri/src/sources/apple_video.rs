@@ -23,12 +23,19 @@ struct Item {
     #[serde(default)]
     artist_id: Option<u64>,
     #[serde(default)]
+    collection_id: Option<u64>,
+    #[serde(default)]
+    artwork_url100: Option<String>,
+    #[serde(default)]
     preview_url: Option<String>,
 }
 
-pub struct AppleVideo {
-    pub url: String,
-    pub is_own: bool,
+#[derive(Default)]
+pub struct AppleMatch {
+    pub own_video: Option<String>,
+    pub artist_video: Option<String>,
+    pub album_id: Option<String>,
+    pub artist_id: Option<String>,
 }
 
 fn without_brackets(text: &str) -> String {
@@ -156,14 +163,25 @@ async fn artist_id(client: &reqwest::Client, artist: &str, found: &[Item]) -> Op
         .map(|id| id.to_string())
 }
 
-fn own_video(items: &[Item], artist: &str, song: &str) -> Option<AppleVideo> {
-    let own = items.iter().find(|item| {
-        is_by(item, artist) && is_same_song(item.track_name.as_deref().unwrap_or_default(), song)
-    })?;
-    Some(AppleVideo {
-        url: own.preview_url.clone()?,
-        is_own: true,
-    })
+fn own_video(items: &[Item], artist: &str, song: &str) -> Option<String> {
+    items
+        .iter()
+        .find(|item| {
+            is_by(item, artist)
+                && is_same_song(item.track_name.as_deref().unwrap_or_default(), song)
+        })?
+        .preview_url
+        .clone()
+}
+
+async fn album_id(client: &reqwest::Client, artist: &str, song: &str) -> Option<String> {
+    search(client, &format!("{song} {artist}"), "song")
+        .await
+        .iter()
+        .filter(|item| item.kind.as_deref() == Some("song") && is_by(item, artist))
+        .find(|item| is_same_song(item.track_name.as_deref().unwrap_or_default(), song))?
+        .collection_id
+        .map(|id| id.to_string())
 }
 
 fn pick_artist_video(videos: &[Item], wanted: &str) -> Option<String> {
@@ -176,11 +194,14 @@ fn pick_artist_video(videos: &[Item], wanted: &str) -> Option<String> {
     videos[seed as usize % videos.len()].preview_url.clone()
 }
 
-pub async fn find(client: &reqwest::Client, track: &Track) -> Option<AppleVideo> {
+pub async fn find(client: &reqwest::Client, track: &Track) -> Option<AppleMatch> {
     for (artist, song) in song_parts(track) {
         let found = videos(search(client, &format!("{song} {artist}"), "musicVideo").await);
-        if let Some(own) = own_video(&found, &artist, &song) {
-            return Some(own);
+        if let Some(url) = own_video(&found, &artist, &song) {
+            return Some(AppleMatch {
+                own_video: Some(url),
+                ..AppleMatch::default()
+            });
         }
         let Some(id) = artist_id(client, &artist, &found).await else {
             continue;
@@ -198,11 +219,31 @@ pub async fn find(client: &reqwest::Client, track: &Track) -> Option<AppleVideo>
             )
             .await,
         );
-        if let Some(own) = own_video(&catalog, &artist, &song) {
-            return Some(own);
+        if let Some(url) = own_video(&catalog, &artist, &song) {
+            return Some(AppleMatch {
+                own_video: Some(url),
+                ..AppleMatch::default()
+            });
         }
-        if let Some(url) = pick_artist_video(&catalog, &song) {
-            return Some(AppleVideo { url, is_own: false });
+        return Some(AppleMatch {
+            own_video: None,
+            artist_video: pick_artist_video(&catalog, &song),
+            album_id: album_id(client, &artist, &song).await,
+            artist_id: Some(id),
+        });
+    }
+    None
+}
+
+pub async fn artwork(client: &reqwest::Client, track: &Track) -> Option<String> {
+    for (artist, song) in song_parts(track) {
+        let found = search(client, &format!("{song} {artist}"), "song").await;
+        let matched = found
+            .iter()
+            .filter(|item| item.kind.as_deref() == Some("song") && is_by(item, &artist))
+            .find(|item| is_same_song(item.track_name.as_deref().unwrap_or_default(), &song));
+        if let Some(url) = matched.and_then(|item| item.artwork_url100.as_deref()) {
+            return Some(url.replace("100x100bb", "600x600bb"));
         }
     }
     None

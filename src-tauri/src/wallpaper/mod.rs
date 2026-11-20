@@ -1,3 +1,4 @@
+pub mod motion;
 pub mod proxy;
 pub mod resolver;
 

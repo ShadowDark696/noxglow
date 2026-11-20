@@ -17,13 +17,46 @@ pub fn video_id(track: &Track) -> Option<String> {
     Some(video_id.to_string())
 }
 
+fn video_media(url: String) -> WallpaperMedia {
+    WallpaperMedia {
+        kind: WallpaperKind::Video,
+        url,
+    }
+}
+
+async fn motion_media(
+    state: &AppState,
+    master: Option<String>,
+    kind: &str,
+) -> Option<WallpaperMedia> {
+    let path = super::motion::download(&state.http, &master?, super::proxy::file_dir()?).await?;
+    tracing::info!(kind, "apple motion artwork");
+    Some(video_media(super::proxy::file_url(&path)?))
+}
+
 pub async fn video(state: &AppState, track: &Track) -> Option<WallpaperMedia> {
-    if let Some(found) = apple_video::find(&state.http, track).await {
-        tracing::info!(url = found.url, is_own = found.is_own, "apple music video");
-        return Some(WallpaperMedia {
-            kind: WallpaperKind::Video,
-            url: found.url,
-        });
+    let Some(found) = apple_video::find(&state.http, track).await else {
+        return youtube(state, track).await;
+    };
+    if let Some(url) = found.own_video {
+        tracing::info!(url, "apple music video");
+        return Some(video_media(url));
+    }
+    if let Some(id) = found.album_id.as_deref() {
+        let master = super::motion::album(&state.http, id).await;
+        if let Some(media) = motion_media(state, master, "album").await {
+            return Some(media);
+        }
+    }
+    if let Some(id) = found.artist_id.as_deref() {
+        let master = super::motion::artist(&state.http, id).await;
+        if let Some(media) = motion_media(state, master, "artist").await {
+            return Some(media);
+        }
+    }
+    if let Some(url) = found.artist_video {
+        tracing::info!(url, "apple artist video");
+        return Some(video_media(url));
     }
     youtube(state, track).await
 }

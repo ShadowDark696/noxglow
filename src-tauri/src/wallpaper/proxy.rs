@@ -6,8 +6,9 @@ use axum::routing::get;
 use axum::Router;
 use percent_encoding::{utf8_percent_encode, NON_ALPHANUMERIC};
 use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU16, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use tauri::{AppHandle, Manager};
 
 const CHUNK_SIZES: [u64; 4] = [4 * 1024 * 1024, 1024 * 1024, 256 * 1024, 64 * 1024];
@@ -16,6 +17,60 @@ const RETRY_WAIT_MS: u64 = 600;
 const ALLOWED_SUFFIX: &str = ".googlevideo.com";
 
 static PORT: AtomicU16 = AtomicU16::new(0);
+static FILE_DIR: OnceLock<PathBuf> = OnceLock::new();
+
+pub fn file_dir() -> Option<&'static Path> {
+    FILE_DIR.get().map(PathBuf::as_path)
+}
+
+pub fn file_url(path: &Path) -> Option<String> {
+    let port = PORT.load(Ordering::SeqCst);
+    let name = path.file_name()?.to_str()?;
+    (port != 0).then(|| format!("http://127.0.0.1:{port}/file?n={name}"))
+}
+
+fn is_safe_name(name: &str) -> bool {
+    !name.is_empty()
+        && !name.starts_with('.')
+        && name
+            .chars()
+            .all(|character| character.is_ascii_alphanumeric() || character == '.')
+}
+
+async fn file(Query(query): Query<HashMap<String, String>>, headers: HeaderMap) -> Response {
+    let (Some(name), Some(folder)) = (query.get("n").filter(|name| is_safe_name(name)), file_dir())
+    else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let Ok(bytes) = tokio::fs::read(folder.join(name)).await else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let total = bytes.len() as u64;
+    if total == 0 {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    let (start, end) = requested_range(&headers);
+    let end = end.unwrap_or(total - 1).min(total - 1);
+    if start > end {
+        return StatusCode::RANGE_NOT_SATISFIABLE.into_response();
+    }
+    let body = bytes[start as usize..=end as usize].to_vec();
+    let mut builder = Response::builder()
+        .header(header::CONTENT_TYPE, "video/mp4")
+        .header(header::ACCEPT_RANGES, "bytes")
+        .header(header::CONTENT_LENGTH, body.len());
+    builder = if headers.contains_key(header::RANGE) {
+        builder.status(StatusCode::PARTIAL_CONTENT).header(
+            header::CONTENT_RANGE,
+            format!("bytes {start}-{end}/{total}"),
+        )
+    } else {
+        builder.status(StatusCode::OK)
+    };
+    builder
+        .body(axum::body::Body::from(body))
+        .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
+}
 
 pub fn wrap(upstream: &str) -> Option<String> {
     let port = PORT.load(Ordering::SeqCst);
@@ -65,9 +120,13 @@ async fn embed_page(Query(query): Query<HashMap<String, String>>) -> Response {
 pub fn spawn(app: AppHandle) {
     tokio::spawn(async move {
         let client = app.state::<Arc<AppState>>().http.clone();
+        if let Ok(cache) = app.path().app_cache_dir() {
+            let _ = FILE_DIR.set(cache.join("motion"));
+        }
         let router = Router::new()
             .route("/v", get(video))
             .route("/embed", get(embed_page))
+            .route("/file", get(file))
             .with_state(client);
         let Ok(listener) = tokio::net::TcpListener::bind(("127.0.0.1", 0)).await else {
             tracing::warn!("video proxy port unavailable");

@@ -1,5 +1,5 @@
 use crate::art::{cache, palette};
-use crate::contract::{NowPlaying, Track};
+use crate::contract::{NowPlaying, SourceId, Track};
 use crate::events::{self, Event};
 use crate::state::AppState;
 use std::path::PathBuf;
@@ -42,16 +42,32 @@ async fn resolve_artwork_bytes(
     track: &Track,
     artwork: Option<Vec<u8>>,
 ) -> Option<Vec<u8>> {
-    if let Some(bytes) = artwork {
+    let from_browser = track.source == SourceId::Ytmusic;
+    if from_browser {
+        if let Some(url) = crate::sources::apple_video::artwork(&state.http, track).await {
+            if let Ok(bytes) = crate::art::download(&state.http, &url).await {
+                tracing::info!(url, "artwork from apple catalog");
+                return Some(bytes);
+            }
+        }
+    }
+    if let Some(bytes) = artwork.filter(|bytes| !(from_browser && is_square(bytes))) {
         tracing::info!(size = bytes.len(), "artwork from media session");
         return Some(bytes);
     }
     let url = match track.artwork_url.clone() {
         Some(url) => url,
-        None => match crate::sources::itunes_search::artwork_url(&state.http, track).await {
-            Some(url) => url,
-            None => youtube_thumbnail(&state.http, track).await?,
-        },
+        None => {
+            let guessed = if from_browser {
+                None
+            } else {
+                crate::sources::itunes_search::artwork_url(&state.http, track).await
+            };
+            match guessed {
+                Some(url) => url,
+                None => youtube_thumbnail(&state.http, track).await?,
+            }
+        }
     };
     let url = &url;
     tracing::info!(url, "artwork url resolved");
@@ -67,6 +83,14 @@ async fn resolve_artwork_bytes(
     }
 }
 
+fn is_square(bytes: &[u8]) -> bool {
+    image::ImageReader::new(std::io::Cursor::new(bytes))
+        .with_guessed_format()
+        .ok()
+        .and_then(|reader| reader.into_dimensions().ok())
+        .is_some_and(|(width, height)| width == height)
+}
+
 async fn youtube_thumbnail(client: &reqwest::Client, track: &Track) -> Option<String> {
     let id = crate::sources::youtube_video::search_id(client, track).await?;
     Some(format!("https://i.ytimg.com/vi/{id}/hqdefault.jpg"))
@@ -80,7 +104,8 @@ fn apply_artwork(
     generation: u64,
 ) -> Option<PathBuf> {
     let bytes = bytes?;
-    let path = cache::store(&state.cache_dir, &cache::cache_key(&track.id), &bytes).ok()?;
+    let key = cache::cache_key(&format!("{}|{}", track.id, bytes.len()));
+    let path = cache::store(&state.cache_dir, &key, &bytes).ok()?;
     if !state.is_current(generation) {
         return Some(path);
     }
