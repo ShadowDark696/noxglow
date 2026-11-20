@@ -7,24 +7,25 @@
   import { scaled } from "@/lib/stores/viewport.svelte";
   import Cover from "@/lib/ui/Cover.svelte";
   import Icon from "@/lib/ui/Icon.svelte";
+  import { sourceName } from "./sources";
 
   const entries = $derived(nowPlaying.track ? [nowPlaying.track, ...library.upNext] : library.upNext);
-  const subtitle = $derived(settingsState.current?.source ?? "auto");
-  const covers = $derived(entries.slice(0, 2));
+  const source = $derived(sourceName(settingsState.current?.source ?? "auto"));
+  const mosaic = $derived(entries.slice(0, 4));
 </script>
 
 <aside class="up-next">
   <header>
-    <div class="stack">
-      {#each covers as track, index (track.id)}
-        <span style:--shift={index * 7}>
-          <Cover url={track.artworkUrl} title={track.title} size={scaled(30)} radius={scaled(6)} />
-        </span>
+    <div class="mosaic">
+      {#each mosaic as track (track.id)}
+        <Cover url={track.artworkUrl} title={track.title} size={scaled(19)} radius={0} />
       {/each}
     </div>
     <div class="titles">
-      <strong>{t("continuePlaying")} <Icon name="chevron" size={scaled(10)} /></strong>
-      <span>Up next on {subtitle}</span>
+      <strong>
+        {t("continuePlaying")} <span class="chevron"><Icon name="chevron" size={scaled(11)} /></span>
+      </strong>
+      <span>{source ? `Up next on ${source}` : "Up next"}</span>
     </div>
   </header>
   {#if entries.length === 0}
@@ -33,12 +34,15 @@
   <ul>
     {#each entries as track, index (track.id)}
       <li>
-        <button class:active={index === 0} onclick={() => playTrack(track)}>
-          <Cover url={track.artworkUrl} title={track.title} size={scaled(34)} radius={scaled(7)} />
+        <button class:active={index === 0 && nowPlaying.track !== null} onclick={() => playTrack(track)}>
+          <Cover url={track.artworkUrl} title={track.title} size={scaled(32)} radius={scaled(5)} />
           <span class="text">
             <b>{track.title}</b>
             <i>{track.artist}</i>
           </span>
+          {#if index === 0 && nowPlaying.track}
+            <span class="bars" class:playing={nowPlaying.isPlaying}><s></s><s></s><s></s></span>
+          {/if}
         </button>
       </li>
     {/each}
@@ -48,37 +52,30 @@
 <style>
   .up-next {
     display: grid;
-    gap: calc(12 * var(--u, 1px));
-    width: calc(215 * var(--u, 1px));
-    transform: perspective(calc(800 * var(--u, 1px))) rotateY(18deg) rotateZ(-2.5deg);
-    transform-origin: right center;
-    -webkit-mask-image: linear-gradient(to bottom, #000 58%, transparent 100%);
-    mask-image: linear-gradient(to bottom, #000 58%, transparent 100%);
-    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.55);
-  }
-
-  .hint {
-    font-size: calc(12 * var(--u, 1px));
-    line-height: 1.4;
-    color: var(--nx-lavender);
+    gap: calc(10 * var(--u, 1px));
+    width: calc(222 * var(--u, 1px));
+    transform: perspective(calc(700 * var(--u, 1px))) rotateY(17deg) rotateZ(-1.5deg);
+    transform-origin: left center;
+    -webkit-mask-image: linear-gradient(to bottom, #000 62%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 62%, transparent 100%);
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
   }
 
   header {
     display: flex;
     align-items: center;
-    gap: calc(9 * var(--u, 1px));
+    gap: calc(10 * var(--u, 1px));
+    padding-left: calc(4 * var(--u, 1px));
   }
 
-  .stack {
-    position: relative;
+  .mosaic {
+    display: grid;
+    grid-template-columns: repeat(2, calc(19 * var(--u, 1px)));
     width: calc(38 * var(--u, 1px));
     height: calc(38 * var(--u, 1px));
-  }
-
-  .stack span {
-    position: absolute;
-    top: calc(var(--shift) * 0.6 * var(--u, 1px));
-    left: calc(var(--shift) * var(--u, 1px));
+    overflow: hidden;
+    border-radius: calc(7 * var(--u, 1px));
+    background: rgba(255, 255, 255, 0.12);
   }
 
   .titles {
@@ -88,36 +85,49 @@
   .titles strong {
     display: flex;
     align-items: center;
-    gap: calc(3 * var(--u, 1px));
-    font-size: calc(15 * var(--u, 1px));
+    gap: calc(4 * var(--u, 1px));
+    font-size: calc(17 * var(--u, 1px));
     font-weight: 700;
-    letter-spacing: -0.015em;
+    letter-spacing: -0.02em;
   }
 
-  .titles span {
-    font-size: calc(10.5 * var(--u, 1px));
+  .chevron {
+    display: grid;
+    transform: rotate(90deg);
     opacity: 0.7;
   }
 
+  .titles span {
+    font-size: calc(11.5 * var(--u, 1px));
+    color: rgba(255, 255, 255, 0.62);
+  }
+
+  .hint {
+    font-size: calc(12 * var(--u, 1px));
+    line-height: 1.4;
+    color: var(--nx-lavender);
+  }
+
   ul {
+    display: grid;
+    gap: calc(4 * var(--u, 1px));
     max-height: calc(560 * var(--u, 1px));
+    margin: 0;
+    padding: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: none;
-    display: grid;
-    gap: calc(2 * var(--u, 1px));
-    margin: 0;
-    padding: 0;
     list-style: none;
   }
 
   button {
     display: flex;
     align-items: center;
-    gap: calc(9 * var(--u, 1px));
+    gap: calc(10 * var(--u, 1px));
     width: 100%;
-    padding: calc(5 * var(--u, 1px)) calc(8 * var(--u, 1px));
-    border: 1px solid transparent;
+    height: calc(48 * var(--u, 1px));
+    padding: 0 calc(10 * var(--u, 1px)) 0 calc(4 * var(--u, 1px));
+    border: 0;
     border-radius: calc(12 * var(--u, 1px));
     background: transparent;
     color: inherit;
@@ -127,13 +137,19 @@
   }
 
   button:hover {
-    background: rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.07);
   }
 
   button.active {
-    border-color: rgba(255, 255, 255, 0.3);
-    background: rgba(255, 255, 255, 0.16);
-    box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.4);
+    height: calc(56 * var(--u, 1px));
+    margin: calc(2 * var(--u, 1px)) 0;
+    padding-left: calc(10 * var(--u, 1px));
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.12));
+    box-shadow:
+      inset 0 1px 1px rgba(255, 255, 255, 0.55),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.14),
+      inset 0 calc(-2 * var(--u, 1px)) calc(2 * var(--u, 1px))
+        color-mix(in srgb, var(--np-accent) 70%, transparent);
   }
 
   .text {
@@ -150,18 +166,57 @@
   }
 
   b {
-    font-size: calc(13.5 * var(--u, 1px));
+    font-size: calc(14 * var(--u, 1px));
     font-weight: 600;
     letter-spacing: -0.02em;
   }
 
   i {
-    font-size: calc(11 * var(--u, 1px));
+    font-size: calc(11.5 * var(--u, 1px));
     font-style: normal;
-    opacity: 0.6;
+    color: rgba(255, 255, 255, 0.58);
   }
 
   .active b {
-    color: var(--nx-lavender);
+    color: var(--np-accent);
+  }
+
+  .bars {
+    display: flex;
+    align-items: flex-end;
+    gap: calc(2 * var(--u, 1px));
+    height: calc(12 * var(--u, 1px));
+    color: var(--np-accent);
+  }
+
+  .bars s {
+    width: calc(2.5 * var(--u, 1px));
+    height: 100%;
+    border-radius: 1px;
+    background: currentColor;
+    transform: scaleY(0.4);
+    transform-origin: bottom;
+  }
+
+  .bars.playing s {
+    animation: bounce 0.9s ease-in-out infinite alternate;
+  }
+
+  .bars.playing s:nth-child(2) {
+    animation-delay: -0.3s;
+  }
+
+  .bars.playing s:nth-child(3) {
+    animation-delay: -0.6s;
+  }
+
+  @keyframes bounce {
+    from {
+      transform: scaleY(0.25);
+    }
+
+    to {
+      transform: scaleY(1);
+    }
   }
 </style>

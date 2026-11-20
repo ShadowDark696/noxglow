@@ -6,6 +6,7 @@ import type {
   Playlist,
   RepeatMode,
   Settings,
+  SourceId,
 } from "@shared/contract";
 import {
   initialNowPlaying,
@@ -24,6 +25,7 @@ interface MockInput {
   volume?: number;
   value?: boolean | RepeatMode;
   patch?: Partial<Settings>;
+  source?: SourceId;
   playlist?: Playlist;
   id?: string;
   [key: string]: unknown;
@@ -130,6 +132,7 @@ export async function mockInvoke<K extends keyof CommandMap>(
     search: () => ({ top: mockTracks, artists: [], albums: mockAlbums }),
     get_settings: () => settings,
     set_settings: () => mergeSettings(input.patch ?? {}),
+    set_source: () => mergeSettings(input.source ? { source: input.source } : {}),
     lyrics_search: () => [mockLyrics],
     playlists_list: () => playlists,
     playlist_save: () => {

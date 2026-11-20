@@ -89,7 +89,7 @@ export const mockSettings: Settings = {
     colorMode: "artwork",
     customColors: [],
   },
-  clock: { enabled: false, format24h: true, font: "Bebas Neue" },
+  clock: { enabled: true, format24h: true, font: "Bebas Neue" },
   player: { enabled: true, design: requestedDesign(), position: { x: 0.5, y: 0.7 } },
   wallpaper: {
     enabled: new URLSearchParams(location.search).get("wall") !== "off",

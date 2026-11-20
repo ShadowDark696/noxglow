@@ -8,7 +8,15 @@
   import Search from "./Search.svelte";
   import UpNext from "./UpNext.svelte";
 
-  const hosted = ["queue", "equalizer", "search", "playlists", "lyrics"];
+  interface Props {
+    inline?: string[];
+  }
+
+  let { inline = [] }: Props = $props();
+
+  const hosted = $derived(
+    ["queue", "equalizer", "search", "playlists", "lyrics"].filter((name) => !inline.includes(name)),
+  );
 </script>
 
 {#key ui.panel}

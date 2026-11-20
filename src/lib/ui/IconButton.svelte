@@ -37,8 +37,8 @@
   .icon-button {
     display: grid;
     place-items: center;
-    width: calc(32 * var(--u, 1px));
-    height: calc(32 * var(--u, 1px));
+    width: calc(var(--button-box, 32) * var(--u, 1px));
+    height: calc(var(--button-box, 32) * var(--u, 1px));
     flex: none;
     border: 0;
     border-radius: var(--radius-pill);

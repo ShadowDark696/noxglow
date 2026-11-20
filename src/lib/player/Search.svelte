@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { SearchResult } from "@shared/contract";
+  import { fly } from "svelte/transition";
   import { glass } from "@/lib/glass/glassAction";
   import { playAlbum, playTrack, search } from "@/lib/ipc/client";
   import { t } from "@/lib/i18n/index.svelte";
@@ -7,12 +8,21 @@
   import { scaled } from "@/lib/stores/viewport.svelte";
   import Cover from "@/lib/ui/Cover.svelte";
   import Icon from "@/lib/ui/Icon.svelte";
+  import { albumSubtitle } from "./coverFlowLayout";
+  import { sourceName } from "./sources";
+
+  interface Props {
+    shouldFocus?: boolean;
+  }
+
+  let { shouldFocus = false }: Props = $props();
 
   let query = $state("");
   let result = $state<SearchResult | null>(null);
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const source = $derived(settingsState.current?.source ?? "auto");
+  const placeholder = $derived(sourceName(source) ? `Search ${sourceName(source)}` : t("search"));
 
   function onInput(): void {
     clearTimeout(timer);
@@ -24,23 +34,34 @@
       result = await search(query.trim(), source);
     }, 260);
   }
+
+  function focusOnMount(element: HTMLInputElement): void {
+    if (shouldFocus) element.focus();
+  }
 </script>
 
 <div class="search">
   <label class="field" use:glass={{ radius: 999, variant: "menu" }}>
-    <Icon name="search" size={scaled(18)} />
-    <input bind:value={query} oninput={onInput} placeholder={t("search")} />
+    <Icon name="search" size={scaled(15)} />
+    <input bind:value={query} oninput={onInput} {placeholder} use:focusOnMount />
   </label>
   {#if result}
-    <div class="results" use:glass={{ radius: 22, variant: "menu" }}>
+    <div
+      class="results"
+      use:glass={{ radius: scaled(26), variant: "menu" }}
+      transition:fly={{ y: 12, duration: 220 }}
+    >
       {#if result.top.length > 0}
         <h4>{t("topResults")}</h4>
         <div class="row">
-          {#each result.top.slice(0, 6) as track (track.id)}
+          {#each result.top.slice(0, 10) as track (track.id)}
             <button class="card" onclick={() => playTrack(track)}>
-              <Cover url={track.artworkUrl} title={track.title} radius={scaled(10)} />
+              <span class="art">
+                <Cover url={track.artworkUrl} title={track.title} radius={scaled(12)} />
+                <span class="play"><Icon name="play" size={scaled(16)} filled /></span>
+              </span>
               <b>{track.title}</b>
-              <i>{track.artist}</i>
+              <i>Song · {track.artist}</i>
             </button>
           {/each}
         </div>
@@ -48,10 +69,9 @@
       {#if result.artists.length > 0}
         <h4>{t("artists")}</h4>
         <div class="row">
-          {#each result.artists.slice(0, 6) as artist (artist.id)}
-            <div class="card">
+          {#each result.artists.slice(0, 10) as artist (artist.id)}
+            <div class="card artist" title={artist.name}>
               <Cover url={artist.imageUrl || null} title={artist.name} radius={999} />
-              <b>{artist.name}</b>
             </div>
           {/each}
         </div>
@@ -59,11 +79,11 @@
       {#if result.albums.length > 0}
         <h4>{t("albums")}</h4>
         <div class="row">
-          {#each result.albums.slice(0, 6) as album (album.id)}
+          {#each result.albums.slice(0, 10) as album (album.id)}
             <button class="card" onclick={() => playAlbum(album.id, source)}>
-              <Cover url={album.artworkUrl || null} title={album.title} radius={scaled(10)} />
+              <Cover url={album.artworkUrl || null} title={album.title} radius={scaled(12)} />
               <b>{album.title}</b>
-              <i>{album.year ?? ""}</i>
+              <i>{albumSubtitle(album.year, album.kind)}</i>
             </button>
           {/each}
         </div>
@@ -81,16 +101,9 @@
     display: flex;
     align-items: center;
     gap: calc(9 * var(--u, 1px));
-    height: calc(46 * var(--u, 1px));
-    padding: 0 calc(18 * var(--u, 1px));
-    transition: box-shadow var(--duration-base) var(--ease-out);
-    color: var(--np-light);
-  }
-
-  .field:focus-within {
-    box-shadow:
-      var(--nx-ring),
-      0 0 20px rgba(255, 255, 255, 0.18);
+    height: calc(34 * var(--u, 1px));
+    padding: 0 calc(14 * var(--u, 1px));
+    color: rgba(255, 255, 255, 0.85);
   }
 
   input {
@@ -98,46 +111,50 @@
     border: 0;
     outline: none;
     background: transparent;
-    color: inherit;
+    color: #fff;
     font: inherit;
-    font-size: calc(15 * var(--u, 1px));
+    font-size: calc(13.5 * var(--u, 1px));
+    font-weight: 500;
   }
 
   input::placeholder {
-    color: var(--nx-lavender);
-    opacity: 0.85;
+    color: rgba(255, 255, 255, 0.6);
   }
 
   .results {
     position: absolute;
     right: 0;
-    bottom: calc(100% + 8 * var(--u, 1px));
+    bottom: calc(100% + 12 * var(--u, 1px));
     left: 0;
-    display: grid;
-    gap: calc(6 * var(--u, 1px));
-    max-height: calc(360 * var(--u, 1px));
-    padding: calc(14 * var(--u, 1px));
-    overflow-y: auto;
     z-index: 30;
+    display: grid;
+    gap: calc(8 * var(--u, 1px));
+    max-height: calc(420 * var(--u, 1px));
+    padding: calc(16 * var(--u, 1px)) calc(18 * var(--u, 1px)) calc(18 * var(--u, 1px));
+    overflow-y: auto;
+    scrollbar-width: none;
   }
 
   h4 {
-    margin: calc(4 * var(--u, 1px)) 0 0;
-    font-size: calc(11 * var(--u, 1px));
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    opacity: 0.7;
+    font-size: calc(15 * var(--u, 1px));
+    font-weight: 700;
+    letter-spacing: -0.01em;
   }
 
   .row {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(calc(80 * var(--u, 1px)), 1fr));
-    gap: calc(10 * var(--u, 1px));
+    grid-auto-columns: calc(118 * var(--u, 1px));
+    grid-auto-flow: column;
+    gap: calc(14 * var(--u, 1px));
+    overflow-x: auto;
+    scrollbar-width: none;
   }
 
   .card {
     display: grid;
-    gap: 2px;
+    align-content: start;
+    gap: calc(3 * var(--u, 1px));
+    min-width: 0;
     padding: 0;
     border: 0;
     background: none;
@@ -147,16 +164,52 @@
     cursor: pointer;
   }
 
+  .art {
+    position: relative;
+    margin-bottom: calc(4 * var(--u, 1px));
+  }
+
+  .play {
+    position: absolute;
+    right: calc(8 * var(--u, 1px));
+    bottom: calc(8 * var(--u, 1px));
+    display: grid;
+    place-items: center;
+    width: calc(32 * var(--u, 1px));
+    height: calc(32 * var(--u, 1px));
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.5);
+    opacity: 0;
+    transform: scale(0.8);
+    transition:
+      opacity var(--duration-fast) var(--ease-out),
+      transform var(--duration-fast) var(--ease-out);
+  }
+
+  .card:hover .play {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  .artist {
+    cursor: default;
+  }
+
   b,
   i {
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
-    font-size: calc(11 * var(--u, 1px));
+  }
+
+  b {
+    font-size: calc(12.5 * var(--u, 1px));
+    font-weight: 650;
   }
 
   i {
+    font-size: calc(11.5 * var(--u, 1px));
     font-style: normal;
-    opacity: 0.6;
+    color: rgba(255, 255, 255, 0.62);
   }
 </style>

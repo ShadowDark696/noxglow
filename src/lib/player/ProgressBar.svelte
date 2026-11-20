@@ -6,9 +6,10 @@
 
   interface Props {
     showTimes?: boolean;
+    isThin?: boolean;
   }
 
-  let { showTimes = true }: Props = $props();
+  let { showTimes = true, isThin = false }: Props = $props();
 
   let track: HTMLDivElement;
   let dragRatio = $state<number | null>(null);
@@ -37,7 +38,7 @@
   }
 </script>
 
-<div class="progress">
+<div class="progress" class:thin={isThin}>
   {#if showTimes}<span class="time">{formatDuration(ratio * duration)}</span>{/if}
   <div
     class="track"
@@ -88,6 +89,17 @@
     transform-origin: left;
     background: #fff;
     border-radius: inherit;
+  }
+
+  .thin .track {
+    height: calc(2.5 * var(--u, 1px));
+    background: rgba(255, 255, 255, 0.2);
+  }
+
+  .thin .track::before {
+    content: "";
+    position: absolute;
+    inset: calc(-6 * var(--u, 1px)) 0;
   }
 
   .track:hover .fill {
