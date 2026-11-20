@@ -45,15 +45,21 @@ pub fn show(app: &AppHandle) {
 mod z_order {
     use std::time::Duration;
     use tauri::WebviewWindow;
-    use windows::core::GUID;
+    use windows::core::{BOOL, GUID};
     use windows::Win32::Foundation::HWND;
+    use windows::Win32::Foundation::{LPARAM, RECT};
     use windows::Win32::System::Com::{
         CoCreateInstance, CoInitializeEx, CLSCTX_ALL, COINIT_APARTMENTTHREADED,
     };
     use windows::Win32::UI::Shell::{IVirtualDesktopManager, VirtualDesktopManager};
     use windows::Win32::UI::WindowsAndMessaging::{
-        GetAncestor, GetClassNameW, GetForegroundWindow, SetWindowPos, GA_ROOT, HWND_BOTTOM,
-        HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+        EnumWindows, GetSystemMetrics, GetWindowLongPtrW, GetWindowRect, GetWindowTextLengthW,
+        GetWindowThreadProcessId, IsIconic, IsWindowVisible, GWL_EXSTYLE, SM_CXSCREEN, SM_CYSCREEN,
+        WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetClassNameW, SetWindowPos, HWND_BOTTOM, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE,
+        SWP_NOSIZE,
     };
 
     const POLL: Duration = Duration::from_millis(200);
@@ -78,22 +84,88 @@ mod z_order {
         }
     }
 
-    fn is_desktop_in_front(window: &WebviewWindow) -> Option<bool> {
-        let own = HWND(window.hwnd().ok()?.0);
-        unsafe {
-            let foreground = GetForegroundWindow();
-            if foreground.is_invalid() {
-                return None;
-            }
-            let root = GetAncestor(foreground, GA_ROOT);
-            if root == own {
-                return None;
-            }
-            let mut name = [0u16; 64];
-            let length = GetClassNameW(root, &mut name) as usize;
-            let class = String::from_utf16_lossy(&name[..length]);
-            Some(class == "Progman" || class == "WorkerW")
+    const SHELL_CLASSES: [&str; 8] = [
+        "Progman",
+        "WorkerW",
+        "Shell_TrayWnd",
+        "Shell_SecondaryTrayWnd",
+        "ApplicationFrameWindow",
+        "Windows.UI.Core.CoreWindow",
+        "CEF-OSC-WIDGET",
+        "XamlExplorerHostIslandWindow",
+    ];
+    const MIN_AREA_PERCENT: i64 = 15;
+
+    struct Probe<'a> {
+        manager: Option<&'a IVirtualDesktopManager>,
+        own_process: u32,
+        screen_area: i64,
+        found: bool,
+    }
+
+    unsafe fn is_app_window(hwnd: HWND, probe: &Probe) -> bool {
+        if !IsWindowVisible(hwnd).as_bool() || IsIconic(hwnd).as_bool() {
+            return false;
         }
+        if GetWindowTextLengthW(hwnd) == 0 {
+            return false;
+        }
+        let extended = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32;
+        if extended & (WS_EX_TOOLWINDOW.0 | WS_EX_NOACTIVATE.0) != 0 {
+            return false;
+        }
+        let mut process = 0u32;
+        GetWindowThreadProcessId(hwnd, Some(&mut process));
+        if process == probe.own_process {
+            return false;
+        }
+        let mut name = [0u16; 64];
+        let length = GetClassNameW(hwnd, &mut name) as usize;
+        let class = String::from_utf16_lossy(&name[..length]);
+        if SHELL_CLASSES.contains(&class.as_str()) {
+            return false;
+        }
+        let mut rect = RECT::default();
+        if GetWindowRect(hwnd, &mut rect).is_err() {
+            return false;
+        }
+        let area = i64::from(rect.right - rect.left) * i64::from(rect.bottom - rect.top);
+        if area * 100 < probe.screen_area * MIN_AREA_PERCENT {
+            return false;
+        }
+        probe
+            .manager
+            .map(|manager| {
+                manager
+                    .IsWindowOnCurrentVirtualDesktop(hwnd)
+                    .map(|value| value.as_bool())
+                    .unwrap_or(true)
+            })
+            .unwrap_or(true)
+    }
+
+    unsafe extern "system" fn visit(hwnd: HWND, lparam: LPARAM) -> BOOL {
+        let probe = &mut *(lparam.0 as *mut Probe);
+        if is_app_window(hwnd, probe) {
+            probe.found = true;
+            return BOOL(0);
+        }
+        BOOL(1)
+    }
+
+    fn is_desktop_showing(manager: Option<&IVirtualDesktopManager>) -> bool {
+        let mut probe = Probe {
+            manager,
+            own_process: std::process::id(),
+            screen_area: unsafe {
+                i64::from(GetSystemMetrics(SM_CXSCREEN)) * i64::from(GetSystemMetrics(SM_CYSCREEN))
+            },
+            found: false,
+        };
+        unsafe {
+            let _ = EnumWindows(Some(visit), LPARAM(&mut probe as *mut Probe as isize));
+        }
+        !probe.found
     }
 
     fn current_desktop_id() -> Option<GUID> {
@@ -159,9 +231,7 @@ mod z_order {
                 if let Some(manager) = manager.as_ref() {
                     follow_virtual_desktop(manager, &window);
                 }
-                let Some(wanted) = is_desktop_in_front(&window) else {
-                    continue;
-                };
+                let wanted = is_desktop_showing(manager.as_ref());
                 if wanted != raised {
                     raised = wanted;
                     if wanted {
