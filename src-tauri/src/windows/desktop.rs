@@ -29,7 +29,13 @@ pub fn create(app: &AppHandle) -> Result<()> {
         let handle = window.clone();
         window.on_window_event(move |event| {
             if matches!(event, tauri::WindowEvent::Focused(false)) {
-                sink(&handle);
+                let handle = handle.clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_millis(200));
+                    if !owns_foreground(&handle) {
+                        sink(&handle);
+                    }
+                });
             }
         });
         tracing::info!(
@@ -66,5 +72,18 @@ fn sink(window: &tauri::WebviewWindow) {
                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
             );
         }
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn owns_foreground(window: &tauri::WebviewWindow) -> bool {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::WindowsAndMessaging::{GetAncestor, GetForegroundWindow, GA_ROOT};
+    let Ok(hwnd) = window.hwnd() else {
+        return false;
+    };
+    unsafe {
+        let foreground = GetForegroundWindow();
+        GetAncestor(foreground, GA_ROOT) == HWND(hwnd.0)
     }
 }

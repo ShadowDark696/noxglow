@@ -43,6 +43,7 @@
 
   $effect(() => {
     if (mediaElement instanceof HTMLVideoElement) {
+      void media?.url;
       if (nowPlaying.isPlaying) mediaElement.play().catch(() => undefined);
       else mediaElement.pause();
     }
@@ -85,6 +86,7 @@
       class="media"
       class:hidden={!isDirect}
       src={media.url}
+      autoplay
       muted
       loop
       playsinline

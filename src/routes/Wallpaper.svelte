@@ -16,6 +16,7 @@
 
   $effect(() => {
     if (!video) return;
+    void media?.url;
     if (nowPlaying.isPlaying && isVideoAllowed) video.play().catch(() => undefined);
     else video.pause();
   });
@@ -31,7 +32,7 @@
 {#if settings?.enabled}
   <div class="wallpaper">
     {#if media?.kind === "video" && isVideoAllowed}
-      <video bind:this={video} src={media.url} muted loop playsinline></video>
+      <video bind:this={video} src={media.url} autoplay muted loop playsinline></video>
     {:else if media?.kind === "image"}
       <img src={media.url} alt="" />
     {:else if fallback === "aurora"}
