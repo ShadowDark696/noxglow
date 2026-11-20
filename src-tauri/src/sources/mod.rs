@@ -5,6 +5,7 @@ pub mod play;
 pub mod soundcloud;
 pub mod spotify;
 pub mod spotify_auth;
+pub mod youtube_video;
 pub mod ytmusic;
 
 use crate::contract::{Album, SearchResult, SourceId, Track};

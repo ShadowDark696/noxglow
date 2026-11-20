@@ -28,7 +28,7 @@ pub fn create(app: &AppHandle) -> Result<()> {
         sink(&window);
         let handle = window.clone();
         window.on_window_event(move |event| {
-            if matches!(event, tauri::WindowEvent::Focused(_)) {
+            if matches!(event, tauri::WindowEvent::Focused(false)) {
                 sink(&handle);
             }
         });

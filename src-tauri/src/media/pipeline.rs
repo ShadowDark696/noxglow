@@ -68,37 +68,7 @@ async fn resolve_artwork_bytes(
 }
 
 async fn youtube_thumbnail(client: &reqwest::Client, track: &Track) -> Option<String> {
-    let term = format!("{} {}", track.artist, track.title);
-    let response = client
-        .get("https://www.youtube.com/results")
-        .query(&[("search_query", term.trim()), ("sp", "EgIQAQ==")])
-        .header("User-Agent", "Mozilla/5.0")
-        .header("Accept-Language", "en-US,en;q=0.9")
-        .header("Cookie", "CONSENT=YES+1")
-        .send()
-        .await
-        .map_err(|error| tracing::warn!(%error, "youtube search failed"))
-        .ok()?;
-    let status = response.status();
-    let page = response
-        .text()
-        .await
-        .map_err(|error| tracing::warn!(%error, "youtube body failed"))
-        .ok()?;
-    let marker = "\"videoId\":\"";
-    let Some(position) = page.find(marker) else {
-        tracing::warn!(%status, length = page.len(), "youtube search had no video id");
-        return None;
-    };
-    let start = position + marker.len();
-    let id = page.get(start..start + 11)?;
-    if !id
-        .chars()
-        .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
-    {
-        return None;
-    }
-    tracing::info!(id, "youtube thumbnail found");
+    let id = crate::sources::youtube_video::search_id(client, track).await?;
     Some(format!("https://i.ytimg.com/vi/{id}/hqdefault.jpg"))
 }
 

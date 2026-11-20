@@ -14,7 +14,7 @@ pub async fn publish(app: &AppHandle, state: &AppState, track: &Track, generatio
         return;
     }
     let media = if settings.wallpaper.use_music_video {
-        resolver::video(track)
+        resolver::video(state, track).await
     } else {
         None
     };
