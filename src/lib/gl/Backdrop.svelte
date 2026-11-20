@@ -86,6 +86,8 @@
   {/if}
   {#if media?.kind === "image"}
     <img bind:this={mediaElement} class="media" class:hidden={!isDirect} src={media.url} alt="" />
+  {:else if media?.kind === "video" && media.url.includes("/embed?v=")}
+    <YoutubeFrame url={media.url} hidden={!isDirect} />
   {:else if media?.kind === "video"}
     <video
       bind:this={mediaElement}
