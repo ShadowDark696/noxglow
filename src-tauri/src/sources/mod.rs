@@ -66,6 +66,7 @@ pub async fn up_next(state: &AppState, track: &Track) -> Vec<Track> {
         SourceId::Apple | SourceId::Auto => itunes_search::up_next(&state.http, track).await,
         SourceId::Spotify => spotify::up_next(state, track).await,
         SourceId::Local => Ok(local::up_next(state, track)),
+        SourceId::Ytmusic => ytmusic_related(state, track).await,
         _ => Ok(Vec::new()),
     };
     let queue = result.unwrap_or_else(|error| {
@@ -107,4 +108,42 @@ pub fn open_external(url: &str) -> Result<()> {
         .spawn()
         .map(|_| ())
         .map_err(|error| crate::error::AppError::Message(format!("cannot open {url}: {error}")))
+}
+
+fn bracket_text(title: &str) -> Option<&str> {
+    let start = title.find(['(', '['])? + 1;
+    let end = title[start..].find([')', ']'])? + start;
+    let inner = title[start..end].trim();
+    let inner = inner
+        .strip_prefix("from ")
+        .or_else(|| inner.strip_prefix("From "))
+        .unwrap_or(inner);
+    (inner.len() > 3).then_some(inner)
+}
+
+async fn ytmusic_related(state: &AppState, track: &Track) -> Result<Vec<Track>> {
+    let term = bracket_text(&track.title)
+        .unwrap_or_else(|| apple_video::primary_artist(&track.artist))
+        .to_string();
+    let found = ytmusic::search(&state.http, &term).await?;
+    Ok(found
+        .top
+        .into_iter()
+        .filter(|song| song.title != track.title)
+        .take(12)
+        .collect())
+}
+
+pub async fn ytmusic_video_id(state: &AppState, track: &Track) -> Option<String> {
+    let term = format!(
+        "{} {}",
+        apple_video::primary_artist(&track.artist),
+        track.title
+    );
+    let found = ytmusic::search(&state.http, &term).await.ok()?;
+    found
+        .top
+        .into_iter()
+        .find(|song| song.title == track.title)
+        .and_then(|song| song.id.strip_prefix("ytmusic:").map(str::to_string))
 }

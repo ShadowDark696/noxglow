@@ -67,7 +67,10 @@ pub async fn video(state: &AppState, track: &Track) -> Option<WallpaperMedia> {
 async fn youtube(state: &AppState, track: &Track) -> Option<WallpaperMedia> {
     let id = match video_id(track) {
         Some(id) => id,
-        None => youtube_video::search_id(&state.http, track).await?,
+        None => match crate::sources::ytmusic_video_id(state, track).await {
+            Some(id) => id,
+            None => youtube_video::search_id(&state.http, track).await?,
+        },
     };
     if let Some(url) = super::proxy::embed(&id) {
         tracing::info!(id, "music video embedded");
