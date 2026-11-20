@@ -1,5 +1,5 @@
 use crate::contract::{SourceId, Track, WallpaperKind, WallpaperMedia};
-use crate::sources::youtube_video;
+use crate::sources::{apple_video, youtube_video};
 use crate::state::AppState;
 
 pub fn video_id(track: &Track) -> Option<String> {
@@ -18,6 +18,17 @@ pub fn video_id(track: &Track) -> Option<String> {
 }
 
 pub async fn video(state: &AppState, track: &Track) -> Option<WallpaperMedia> {
+    if let Some(found) = apple_video::find(&state.http, track).await {
+        tracing::info!(url = found.url, is_own = found.is_own, "apple music video");
+        return Some(WallpaperMedia {
+            kind: WallpaperKind::Video,
+            url: found.url,
+        });
+    }
+    youtube(state, track).await
+}
+
+async fn youtube(state: &AppState, track: &Track) -> Option<WallpaperMedia> {
     let id = match video_id(track) {
         Some(id) => id,
         None => youtube_video::search_id(&state.http, track).await?,
