@@ -75,14 +75,25 @@ fn lead_artist(artist: &str) -> String {
     simple(&lower[..cut])
 }
 
-fn song_title(track: &Track) -> String {
+fn song_parts(track: &Track) -> Vec<(String, String)> {
+    let mut parts = Vec::new();
+    for separator in [" - ", " \u{2013} ", " \u{2014} "] {
+        if let Some((left, right)) = track.title.split_once(separator) {
+            parts.push((lead_artist(left), simple(right)));
+            break;
+        }
+    }
     let artist = simple(&track.artist);
     let title = simple(&track.title);
-    title
+    let song = title
         .strip_prefix(&artist)
         .map(|rest| rest.trim().to_string())
         .filter(|rest| !rest.is_empty())
-        .unwrap_or(title)
+        .unwrap_or(title);
+    parts.push((lead_artist(&track.artist), song));
+    parts.retain(|(artist, song)| !artist.is_empty() && !song.is_empty());
+    parts.dedup();
+    parts
 }
 
 fn is_same_song(item_title: &str, wanted: &str) -> bool {
@@ -91,6 +102,10 @@ fn is_same_song(item_title: &str, wanted: &str) -> bool {
         && (candidate == wanted
             || wanted.starts_with(&format!("{candidate} "))
             || candidate.starts_with(&format!("{wanted} ")))
+}
+
+fn is_by(item: &Item, artist: &str) -> bool {
+    simple(item.artist_name.as_deref().unwrap_or_default()).contains(artist)
 }
 
 async fn fetch(client: &reqwest::Client, url: &str, query: &[(&str, &str)]) -> Vec<Item> {
@@ -102,9 +117,53 @@ async fn fetch(client: &reqwest::Client, url: &str, query: &[(&str, &str)]) -> V
         .await
         .map(|body| body.results)
         .unwrap_or_default()
+}
+
+fn videos(items: Vec<Item>) -> Vec<Item> {
+    items
         .into_iter()
         .filter(|item| item.kind.as_deref() == Some("music-video") && item.preview_url.is_some())
         .collect()
+}
+
+async fn search(client: &reqwest::Client, term: &str, entity: &str) -> Vec<Item> {
+    fetch(
+        client,
+        SEARCH_URL,
+        &[
+            ("term", term),
+            ("entity", entity),
+            ("limit", "15"),
+            ("country", COUNTRY),
+        ],
+    )
+    .await
+}
+
+async fn artist_id(client: &reqwest::Client, artist: &str, found: &[Item]) -> Option<String> {
+    if let Some(id) = found
+        .iter()
+        .filter(|item| is_by(item, artist))
+        .find_map(|item| item.artist_id)
+    {
+        return Some(id.to_string());
+    }
+    search(client, artist, "musicArtist")
+        .await
+        .iter()
+        .filter(|item| simple(item.artist_name.as_deref().unwrap_or_default()) == artist)
+        .find_map(|item| item.artist_id)
+        .map(|id| id.to_string())
+}
+
+fn own_video(items: &[Item], artist: &str, song: &str) -> Option<AppleVideo> {
+    let own = items.iter().find(|item| {
+        is_by(item, artist) && is_same_song(item.track_name.as_deref().unwrap_or_default(), song)
+    })?;
+    Some(AppleVideo {
+        url: own.preview_url.clone()?,
+        is_own: true,
+    })
 }
 
 fn pick_artist_video(videos: &[Item], wanted: &str) -> Option<String> {
@@ -118,62 +177,33 @@ fn pick_artist_video(videos: &[Item], wanted: &str) -> Option<String> {
 }
 
 pub async fn find(client: &reqwest::Client, track: &Track) -> Option<AppleVideo> {
-    let wanted = song_title(track);
-    let artist = lead_artist(&track.artist);
-    if wanted.is_empty() || artist.is_empty() {
-        return None;
+    for (artist, song) in song_parts(track) {
+        let found = videos(search(client, &format!("{song} {artist}"), "musicVideo").await);
+        if let Some(own) = own_video(&found, &artist, &song) {
+            return Some(own);
+        }
+        let Some(id) = artist_id(client, &artist, &found).await else {
+            continue;
+        };
+        let catalog = videos(
+            fetch(
+                client,
+                LOOKUP_URL,
+                &[
+                    ("id", id.as_str()),
+                    ("entity", "musicVideo"),
+                    ("limit", "50"),
+                    ("country", COUNTRY),
+                ],
+            )
+            .await,
+        );
+        if let Some(own) = own_video(&catalog, &artist, &song) {
+            return Some(own);
+        }
+        if let Some(url) = pick_artist_video(&catalog, &song) {
+            return Some(AppleVideo { url, is_own: false });
+        }
     }
-    let term = format!("{wanted} {artist}");
-    let results = fetch(
-        client,
-        SEARCH_URL,
-        &[
-            ("term", term.as_str()),
-            ("entity", "musicVideo"),
-            ("limit", "15"),
-            ("country", COUNTRY),
-        ],
-    )
-    .await;
-    let by_artist: Vec<&Item> = results
-        .iter()
-        .filter(|item| simple(item.artist_name.as_deref().unwrap_or_default()).contains(&artist))
-        .collect();
-    if let Some(own) = by_artist
-        .iter()
-        .find(|item| is_same_song(item.track_name.as_deref().unwrap_or_default(), &wanted))
-    {
-        return Some(AppleVideo {
-            url: own.preview_url.clone()?,
-            is_own: true,
-        });
-    }
-    let artist_id = by_artist
-        .iter()
-        .find_map(|item| item.artist_id)?
-        .to_string();
-    let catalog = fetch(
-        client,
-        LOOKUP_URL,
-        &[
-            ("id", artist_id.as_str()),
-            ("entity", "musicVideo"),
-            ("limit", "50"),
-            ("country", COUNTRY),
-        ],
-    )
-    .await;
-    if let Some(own) = catalog
-        .iter()
-        .find(|item| is_same_song(item.track_name.as_deref().unwrap_or_default(), &wanted))
-    {
-        return Some(AppleVideo {
-            url: own.preview_url.clone()?,
-            is_own: true,
-        });
-    }
-    Some(AppleVideo {
-        url: pick_artist_video(&catalog, &wanted)?,
-        is_own: false,
-    })
+    None
 }
