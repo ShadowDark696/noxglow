@@ -94,7 +94,15 @@ fn set_volume_impl(app: &AppHandle, state: &AppState, volume: f64) -> Result<()>
     let mut current = state.now_playing();
     current.volume = volume.clamp(0.0, 1.0);
     current.updated_at = now_ms();
-    state.local_player.set_volume(current.volume)?;
+    if state.browser_is_active() {
+        crate::media::browser_bridge::send_action(
+            state,
+            "volume",
+            serde_json::json!({ "volume": current.volume }),
+        )?;
+    } else {
+        state.local_player.set_volume(current.volume)?;
+    }
     write(app, state, current);
     Ok(())
 }
@@ -159,10 +167,20 @@ pub async fn set_repeat(app: AppHandle, value: RepeatMode) -> Result<()> {
     current.repeat = value;
     current.updated_at = now_ms();
     write(&app, &state, current);
+    if state.browser_is_active() {
+        return crate::media::browser_bridge::send_action(
+            &state,
+            "repeat",
+            serde_json::json!({ "mode": value }),
+        );
+    }
     media::current().set_repeat(value).or(Ok(()))
 }
 
 #[tauri::command]
 pub async fn like(state: State<'_, Arc<AppState>>, track_id: String) -> Result<()> {
+    if state.browser_is_active() {
+        crate::media::browser_bridge::send_action(state.inner(), "like", serde_json::json!({}))?;
+    }
     crate::playlists::like(state.inner(), &track_id)
 }

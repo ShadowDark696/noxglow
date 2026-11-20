@@ -51,6 +51,7 @@
       },
       playing,
       positionMs: position,
+      repeat: readRepeat() || undefined,
     };
   };
 
@@ -82,6 +83,41 @@
     return Boolean(target);
   };
 
+  const REPEAT_MODES = { NONE: "off", ALL: "all", ONE: "one" };
+
+  const readRepeat = () => {
+    const bar = document.querySelector("ytmusic-player-bar");
+    const mode = bar && bar.getAttribute("repeat-mode");
+    if (mode && REPEAT_MODES[mode]) return REPEAT_MODES[mode];
+    const button = document.querySelector("ytmusic-player-bar .repeat");
+    if (!button) return null;
+    const label =
+      `${button.getAttribute("aria-label") || ""} ${button.getAttribute("title") || ""}`.toLowerCase();
+    if (/one|una|uno/.test(label)) return "one";
+    if (/all|todo|todas/.test(label)) return "all";
+    return "off";
+  };
+
+  const setRepeat = (mode) => {
+    const button = document.querySelector("ytmusic-player-bar .repeat");
+    if (!button) return;
+    let clicks = 0;
+    const step = () => {
+      if (readRepeat() === mode || clicks >= 3) return;
+      clicks += 1;
+      button.click();
+      setTimeout(step, 150);
+    };
+    step();
+  };
+
+  const toggleLike = () => {
+    const like = document.querySelector(
+      "ytmusic-player-bar ytmusic-like-button-renderer #button-shape-like button, ytmusic-player-bar ytmusic-like-button-renderer .like",
+    );
+    if (like) like.click();
+  };
+
   chrome.runtime.onMessage.addListener((message) => {
     if (!message || message.type !== "command") return;
     const element = mediaElement();
@@ -104,6 +140,23 @@
       case "seek":
         if (element && typeof message.positionMs === "number") {
           element.currentTime = message.positionMs / 1000;
+        }
+        break;
+      case "repeat":
+        setRepeat(message.mode);
+        break;
+      case "shuffle-on":
+      case "shuffle-off": {
+        const shuffle = document.querySelector("ytmusic-player-bar .shuffle");
+        if (shuffle) shuffle.click();
+        break;
+      }
+      case "like":
+        toggleLike();
+        break;
+      case "volume":
+        if (element && typeof message.volume === "number") {
+          element.volume = Math.min(1, Math.max(0, message.volume));
         }
         break;
       default:

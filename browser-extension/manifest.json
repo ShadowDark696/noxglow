@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Noxglow Bridge",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "Sends now playing from browser players to Noxglow.",
   "permissions": ["storage", "tabs", "alarms"],
   "host_permissions": [

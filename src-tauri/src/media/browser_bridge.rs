@@ -1,4 +1,4 @@
-use crate::contract::{NowPlaying, Track};
+use crate::contract::{NowPlaying, RepeatMode, Track};
 use crate::error::{AppError, Result};
 use crate::state::{now_ms, AppState};
 use futures_util::{SinkExt, StreamExt};
@@ -48,8 +48,10 @@ struct Inbound {
     track: Option<Track>,
     #[serde(default)]
     playing: Option<bool>,
-    #[serde(default)]
+    #[serde(default, alias = "positionMs")]
     position_ms: Option<u64>,
+    #[serde(default)]
+    repeat: Option<RepeatMode>,
 }
 
 pub fn spawn(app: AppHandle) {
@@ -123,8 +125,8 @@ async fn handle(stream: tokio::net::TcpStream, app: AppHandle, token: String) ->
                 if !authorized || payload.kind != "state" {
                     continue;
                 }
-                if let Some(track) = payload.track {
-                    publish(&app, &state, track, payload.playing.unwrap_or(false), payload.position_ms.unwrap_or(0));
+                if let Some(track) = payload.track.clone() {
+                    publish(&app, &state, track, &payload);
                 }
             }
             command = commands.recv() => {
@@ -140,7 +142,9 @@ async fn handle(stream: tokio::net::TcpStream, app: AppHandle, token: String) ->
     Ok(())
 }
 
-fn publish(app: &AppHandle, state: &AppState, mut track: Track, playing: bool, position_ms: u64) {
+fn publish(app: &AppHandle, state: &AppState, mut track: Track, payload: &Inbound) {
+    let playing = payload.playing.unwrap_or(false);
+    let position_ms = payload.position_ms.unwrap_or(0);
     state.mark_browser_active();
     let previous = state.now_playing();
     let changed = previous.track.as_ref().map(|active| active.id.clone()) != Some(track.id.clone());
@@ -168,7 +172,7 @@ fn publish(app: &AppHandle, state: &AppState, mut track: Track, playing: bool, p
         position_ms,
         updated_at: now_ms(),
         shuffle: previous.shuffle,
-        repeat: previous.repeat,
+        repeat: payload.repeat.unwrap_or(previous.repeat),
         volume: previous.volume,
     };
     if let Ok(mut slot) = state.now_playing.write() {
@@ -202,6 +206,14 @@ pub fn send_open(state: &AppState, url: &str) -> Result<()> {
         state,
         serde_json::json!({ "type": "command", "action": "open", "url": url }),
     )
+}
+
+pub fn send_action(state: &AppState, action: &str, extra: serde_json::Value) -> Result<()> {
+    let mut payload = serde_json::json!({ "type": "command", "action": action });
+    if let (Some(target), Some(fields)) = (payload.as_object_mut(), extra.as_object()) {
+        target.extend(fields.clone());
+    }
+    broadcast(state, payload)
 }
 
 pub fn send_seek(state: &AppState, position_ms: u64) -> Result<()> {
