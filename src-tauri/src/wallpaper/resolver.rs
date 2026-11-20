@@ -1,6 +1,10 @@
 use crate::contract::{SourceId, Track, WallpaperKind, WallpaperMedia};
 use crate::sources::{apple_video, youtube_video};
 use crate::state::AppState;
+use std::collections::HashMap;
+use std::sync::{LazyLock, Mutex};
+
+static CHOSEN: LazyLock<Mutex<HashMap<String, String>>> = LazyLock::new(Mutex::default);
 
 pub fn video_id(track: &Track) -> Option<String> {
     let video_id = match track.source {
@@ -67,7 +71,23 @@ pub async fn video(state: &AppState, track: &Track) -> Option<WallpaperMedia> {
 async fn youtube(state: &AppState, track: &Track) -> Option<WallpaperMedia> {
     let id = match video_id(track) {
         Some(id) => id,
-        None => youtube_video::search_id(&state.http, track).await?,
+        None => {
+            let key = track.title.to_lowercase();
+            let known = CHOSEN
+                .lock()
+                .ok()
+                .and_then(|chosen| chosen.get(&key).cloned());
+            match known {
+                Some(id) => id,
+                None => {
+                    let id = youtube_video::search_id(&state.http, track).await?;
+                    if let Ok(mut chosen) = CHOSEN.lock() {
+                        chosen.insert(key, id.clone());
+                    }
+                    id
+                }
+            }
+        }
     };
     if let Some(url) = super::proxy::embed(&id) {
         tracing::info!(id, "music video embedded");

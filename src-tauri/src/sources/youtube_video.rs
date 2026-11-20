@@ -123,6 +123,29 @@ fn candidates(page: &str) -> Vec<Candidate> {
     }
 }
 
+async fn is_official_channel(client: &reqwest::Client, id: &str) -> bool {
+    let Ok(response) = client
+        .get("https://www.youtube.com/oembed")
+        .query(&[
+            ("url", format!("https://www.youtube.com/watch?v={id}")),
+            ("format", "json".to_string()),
+        ])
+        .header("User-Agent", "Mozilla/5.0")
+        .send()
+        .await
+    else {
+        return false;
+    };
+    let Ok(body) = response.json::<serde_json::Value>().await else {
+        return false;
+    };
+    let author = body
+        .get("author_name")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_default();
+    is_official(author) || author.ends_with(" - Topic")
+}
+
 pub async fn search_id(client: &reqwest::Client, track: &Track) -> Option<String> {
     let term = format!("{} {}", track.artist, track.title);
     let response = client
@@ -155,13 +178,34 @@ pub async fn search_id(client: &reqwest::Client, track: &Track) -> Option<String
         return None;
     }
     let wanted = track.duration_ms / 1000;
-    let matched = if wanted > 0 {
-        found
-            .iter()
-            .find(|candidate| candidate.seconds.abs_diff(wanted) <= DURATION_TOLERANCE)
-    } else {
-        found.iter().find(|candidate| candidate.seconds >= 90)
-    };
+    let fits: Vec<&Candidate> = found
+        .iter()
+        .filter(|candidate| {
+            let slack = if candidate.text.contains(&song) {
+                u64::MAX
+            } else {
+                DURATION_TOLERANCE
+            };
+            if wanted > 0 {
+                candidate.seconds.abs_diff(wanted) <= slack
+            } else {
+                candidate.seconds >= 90
+            }
+        })
+        .collect();
+    let named: Vec<&Candidate> = fits
+        .iter()
+        .copied()
+        .filter(|candidate| candidate.text.contains(&song))
+        .collect();
+    let fits = if named.is_empty() { fits } else { named };
+    let mut matched = fits.first().copied();
+    for candidate in fits.iter().take(5) {
+        if is_official_channel(client, &candidate.id).await {
+            matched = Some(candidate);
+            break;
+        }
+    }
     if matched.is_none() {
         tracing::warn!(wanted, "no youtube result matched the track length");
     }
