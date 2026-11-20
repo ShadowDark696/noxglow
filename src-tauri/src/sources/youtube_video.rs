@@ -111,9 +111,10 @@ pub async fn stream_url(client: &reqwest::Client, id: &str) -> Option<String> {
         .map_err(|error| tracing::warn!(%error, "youtube player body failed"))
         .ok()?;
     let streaming = value.pointer("/streamingData")?;
-    let formats = ["formats", "adaptiveFormats"]
-        .iter()
-        .filter_map(|key| streaming.get(*key)?.as_array())
+    let formats = streaming
+        .get("formats")
+        .and_then(|list| list.as_array())
+        .into_iter()
         .flatten();
     let best = formats
         .filter(|format| {
