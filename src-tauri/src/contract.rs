@@ -340,7 +340,7 @@ impl Default for Settings {
                 custom_colors: vec!["#7c5cff".into(), "#40e0d0".into()],
             },
             clock: ClockSettings {
-                enabled: true,
+                enabled: false,
                 format24h: true,
                 font: "bebas".into(),
             },
