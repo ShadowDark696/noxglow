@@ -61,6 +61,7 @@ pub fn run() {
             crate::integrations::spawn(app.handle().clone());
             crate::remote::spawn(app.handle().clone());
             crate::wallpaper::proxy::spawn(app.handle().clone());
+            crate::wallpaper::spawn_replay(app.handle().clone());
             crate::media::browser_bridge::spawn(app.handle().clone());
             crate::hotkeys::install(app.handle())?;
             tracing::info!("noxglow backend ready");

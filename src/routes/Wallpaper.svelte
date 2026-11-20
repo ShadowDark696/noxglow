@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import Aurora from "@/lib/gl/Backdrop.svelte";
+  import YoutubeFrame from "@/lib/gl/YoutubeFrame.svelte";
   import { syncVideo } from "@/lib/gl/videoSync";
   import { startStores } from "@/lib/stores/bootstrap";
   import { nowPlaying } from "@/lib/stores/nowPlaying.svelte";
@@ -36,7 +37,9 @@
 
 {#if settings?.enabled}
   <div class="wallpaper">
-    {#if media?.kind === "video" && isVideoAllowed}
+    {#if media?.kind === "video" && isVideoAllowed && media.url.includes("/embed?v=")}
+      <YoutubeFrame url={media.url} />
+    {:else if media?.kind === "video" && isVideoAllowed}
       <video bind:this={video} src={media.url} autoplay muted loop playsinline></video>
     {:else if media?.kind === "image"}
       <img src={media.url} alt="" />

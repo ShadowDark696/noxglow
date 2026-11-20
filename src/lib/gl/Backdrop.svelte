@@ -8,6 +8,7 @@
   import { settingsState } from "@/lib/stores/settings.svelte";
   import { wallpaperState } from "@/lib/stores/wallpaper.svelte";
   import { Aurora } from "./aurora";
+  import YoutubeFrame from "./YoutubeFrame.svelte";
   import { MediaSurface } from "./mediaSurface";
   import { syncVideo } from "./videoSync";
   import { mountCanvas } from "./mountCanvas";
