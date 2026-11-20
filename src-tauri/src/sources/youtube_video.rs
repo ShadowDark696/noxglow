@@ -63,14 +63,20 @@ fn is_lyric_video(block: &str) -> bool {
 
 fn renderer_candidates(page: &str) -> Vec<Candidate> {
     let marker = "\"videoRenderer\":{\"videoId\":\"";
-    page.match_indices(marker)
-        .filter_map(|(index, _)| {
-            let start = index + marker.len();
+    let starts: Vec<usize> = page
+        .match_indices(marker)
+        .map(|(index, _)| index + marker.len())
+        .collect();
+    starts
+        .iter()
+        .enumerate()
+        .filter_map(|(position, &start)| {
             let id = page.get(start..start + 11)?;
             if !is_video_id(id) {
                 return None;
             }
-            let tail = window(page, start, 4000);
+            let limit = starts.get(position + 1).map_or(30_000, |next| next - start);
+            let tail = window(page, start, limit.min(30_000));
             if is_lyric_video(window(tail, 0, 1500)) {
                 return None;
             }

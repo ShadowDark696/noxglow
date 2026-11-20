@@ -16,21 +16,36 @@ function hostOf(url) {
   }
 }
 
-async function openInPlayerTab(url) {
-  const host = hostOf(url);
-  const isYouTube = (tabHost) => tabHost === "youtube.com" || tabHost.endsWith(".youtube.com");
+const PLAYER_HOSTS = chrome.runtime
+  .getManifest()
+  .content_scripts[0].matches.map((pattern) => pattern.replace("*://", "").replace("/*", ""));
+
+function isYouTube(tabHost) {
+  return tabHost === "youtube.com" || tabHost.endsWith(".youtube.com");
+}
+
+async function findPlayerTab(matches) {
   const tabs = await chrome.tabs.query({});
-  const players = tabs.filter((tab) => {
-    const tabHost = hostOf(tab.url || "");
-    return tabHost === host || (isYouTube(host) && isYouTube(tabHost));
-  });
+  const players = tabs.filter((tab) => matches(hostOf(tab.url || "")));
   players.sort(
     (left, right) =>
       Number(Boolean(right.audible)) - Number(Boolean(left.audible)) ||
       (right.lastAccessed || 0) - (left.lastAccessed || 0),
   );
-  const target = players[0];
-  if (target && target.id) chrome.tabs.update(target.id, { url });
+  return players[0];
+}
+
+async function sendToPlayerTab(payload) {
+  const target = await findPlayerTab((tabHost) => PLAYER_HOSTS.includes(tabHost));
+  if (target && target.id) chrome.tabs.sendMessage(target.id, payload).catch(() => {});
+}
+
+async function openInPlayerTab(url) {
+  const host = hostOf(url);
+  const target = await findPlayerTab(
+    (tabHost) => tabHost === host || (isYouTube(host) && isYouTube(tabHost)),
+  );
+  if (target && target.id) chrome.tabs.update(target.id, { url, active: false });
   else chrome.tabs.create({ url });
 }
 
@@ -55,10 +70,7 @@ async function connect() {
       openInPlayerTab(payload.url);
       return;
     }
-    chrome.tabs.query({ active: true, lastFocusedWindow: true }, (tabs) => {
-      const tab = tabs[0];
-      if (tab && tab.id) chrome.tabs.sendMessage(tab.id, payload).catch(() => {});
-    });
+    sendToPlayerTab(payload);
   });
   socket.addEventListener("close", () => {
     chrome.action.setBadgeText({ text: "off" });
