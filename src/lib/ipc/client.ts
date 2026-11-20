@@ -53,7 +53,8 @@ export const playAlbum = (albumId: string, source: CommandMap["play_album"]["arg
   invoke("play_album", { albumId, source });
 export const setSource = (source: CommandMap["set_source"]["args"]["source"]) =>
   invoke("set_source", { source });
-export const like = (trackId: string) => invoke("like", { trackId });
+export const like = (track: CommandMap["like"]["args"]["track"]) => invoke("like", { track });
+export const likedTracks = () => invoke("liked_tracks");
 export const sleepTimer = (minutes: number | null) => invoke("sleep_timer", { minutes });
 export const listPlaylists = () => invoke("playlists_list");
 export const savePlaylist = (playlist: CommandMap["playlist_save"]["args"]["playlist"]) =>

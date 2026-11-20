@@ -68,7 +68,14 @@
         <span>{subtitle}</span>
       </div>
       <span class="small">
-        <IconButton name="heart" label="Like" size={scaled(17)} onclick={() => track && like(track.id)} />
+        <IconButton
+          name="heart"
+          label="Like"
+          size={scaled(17)}
+          isActive={nowPlaying.liked}
+          isFilled={nowPlaying.liked}
+          onclick={() => track && like(track)}
+        />
         <IconButton
           name="more"
           label="More"

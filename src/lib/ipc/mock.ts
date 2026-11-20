@@ -7,6 +7,7 @@ import type {
   RepeatMode,
   Settings,
   SourceId,
+  Track,
 } from "@shared/contract";
 import {
   initialNowPlaying,
@@ -28,6 +29,7 @@ interface MockInput {
   source?: SourceId;
   playlist?: Playlist;
   id?: string;
+  track?: Track;
   [key: string]: unknown;
 }
 
@@ -35,6 +37,7 @@ const handlers = new Map<keyof EventMap, Set<Handler>>();
 let nowPlaying: NowPlaying = initialNowPlaying();
 let settings: Settings = structuredClone(mockSettings);
 let playlists: Playlist[] = [];
+let likedMock: Track[] = [];
 let isRunning = false;
 let startedAt = 0;
 
@@ -129,6 +132,15 @@ export async function mockInvoke<K extends keyof CommandMap>(
     set_volume: () => publishNowPlaying({ volume: input.volume ?? 1 }),
     set_shuffle: () => publishNowPlaying({ shuffle: input.value === true }),
     set_repeat: () => publishNowPlaying({ repeat: typeof input.value === "string" ? input.value : "off" }),
+    like: () => {
+      const track = input.track;
+      if (!track) return false;
+      const liked = !likedMock.some((entry) => entry.id === track.id);
+      likedMock = liked ? [track, ...likedMock] : likedMock.filter((entry) => entry.id !== track.id);
+      if (nowPlaying.track?.id === track.id) publishNowPlaying({ liked });
+      return liked;
+    },
+    liked_tracks: () => likedMock,
     search: () => ({ top: mockTracks, artists: [], albums: mockAlbums }),
     get_settings: () => settings,
     set_settings: () => mergeSettings(input.patch ?? {}),

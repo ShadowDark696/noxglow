@@ -86,6 +86,7 @@ impl MediaSource for AppleScriptMedia {
             shuffle: tell(app, "shuffle enabled as string") == Some("true".into()),
             repeat: RepeatMode::Off,
             volume: 0.7,
+            liked: false,
         })
     }
 

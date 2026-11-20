@@ -37,6 +37,12 @@ fn init_schema(connection: &Connection) -> Result<()> {
              added_at INTEGER NOT NULL
          );",
     )?;
+    let has_payload = connection
+        .prepare("SELECT payload FROM likes LIMIT 0")
+        .is_ok();
+    if !has_payload {
+        connection.execute_batch("ALTER TABLE likes ADD COLUMN payload TEXT")?;
+    }
     Ok(())
 }
 
@@ -107,13 +113,44 @@ fn delete_in(connection: &Connection, id: &str) -> Result<()> {
     Ok(())
 }
 
-pub fn like(state: &AppState, track_id: &str) -> Result<()> {
+pub fn set_liked(state: &AppState, track: &Track, liked: bool) -> Result<()> {
     let connection = state.db()?;
-    connection.execute(
-        "INSERT OR IGNORE INTO likes (track_id, created_at) VALUES (?1, ?2)",
-        rusqlite::params![track_id, now_ms()],
-    )?;
+    if liked {
+        connection.execute(
+            "INSERT INTO likes (track_id, created_at, payload) VALUES (?1, ?2, ?3)
+             ON CONFLICT(track_id) DO UPDATE SET payload = excluded.payload",
+            rusqlite::params![track.id, now_ms(), serde_json::to_string(track)?],
+        )?;
+    } else {
+        connection.execute("DELETE FROM likes WHERE track_id = ?1", [&track.id])?;
+    }
     Ok(())
+}
+
+pub fn is_liked(state: &AppState, track_id: &str) -> bool {
+    state.db().is_ok_and(|connection| {
+        connection
+            .query_row(
+                "SELECT 1 FROM likes WHERE track_id = ?1",
+                [track_id],
+                |_| Ok(()),
+            )
+            .is_ok()
+    })
+}
+
+pub fn liked_tracks(state: &AppState) -> Result<Vec<Track>> {
+    let connection = state.db()?;
+    let mut statement = connection
+        .prepare("SELECT payload FROM likes WHERE payload IS NOT NULL ORDER BY created_at DESC")?;
+    let rows = statement.query_map([], |row| row.get::<_, String>(0))?;
+    let mut tracks = Vec::new();
+    for row in rows {
+        if let Ok(track) = serde_json::from_str::<Track>(&row?) {
+            tracks.push(track);
+        }
+    }
+    Ok(tracks)
 }
 
 fn tracks_in(connection: &Connection, playlist_id: &str) -> Result<Vec<Track>> {

@@ -1,5 +1,7 @@
 <script lang="ts">
+  import type { Track } from "@shared/contract";
   import { onMount } from "svelte";
+  import { likedTracks, playTrack } from "@/lib/ipc/client";
   import { glass } from "@/lib/glass/glassAction";
   import { t } from "@/lib/i18n/index.svelte";
   import { nowPlaying } from "@/lib/stores/nowPlaying.svelte";
@@ -35,6 +37,16 @@
     await updatePlaylist({ ...playlist, tracks: [...playlist.tracks, track] });
   }
 
+  let favorites = $state<Track[]>([]);
+
+  $effect(() => {
+    void nowPlaying.liked;
+    void nowPlaying.track?.id;
+    likedTracks()
+      .then((tracks) => (favorites = tracks))
+      .catch(() => {});
+  });
+
   onMount(loadPlaylists);
 </script>
 
@@ -47,6 +59,23 @@
     <input bind:value={url} placeholder={t("importPlaylist")} />
     <button type="submit">{t("import")}</button>
   </form>
+  {#if favorites.length > 0}
+    <h3><Icon name="heart" size={14} /> {t("favorites")} <i>{favorites.length}</i></h3>
+    <ul class="favorites">
+      {#each favorites as track (track.id)}
+        <li>
+          <button
+            class="song"
+            class:active={track.id === nowPlaying.track?.id}
+            onclick={() => playTrack(track)}
+          >
+            <strong>{track.title}</strong>
+            <small>{track.artist}</small>
+          </button>
+        </li>
+      {/each}
+    </ul>
+  {/if}
   {#if playlistsState.items.length === 0}
     <p>{t("empty")}</p>
   {/if}
@@ -123,6 +152,46 @@
   i {
     font-size: 12px;
     font-style: normal;
+    opacity: 0.6;
+  }
+
+  h3 {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .favorites {
+    max-height: 220px;
+    overflow-y: auto;
+  }
+
+  .song {
+    display: grid;
+    flex: 1;
+    justify-items: start;
+    gap: 2px;
+    min-width: 0;
+    background: transparent;
+    text-align: left;
+  }
+
+  .song.active strong {
+    color: var(--np-accent, inherit);
+  }
+
+  .song strong,
+  .song small {
+    overflow: hidden;
+    max-width: 100%;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .song small {
     opacity: 0.6;
   }
 

@@ -76,6 +76,7 @@ pub fn run() {
             commands::media::set_shuffle,
             commands::media::set_repeat,
             commands::media::like,
+            commands::media::liked_tracks,
             commands::search::search,
             commands::search::play_track,
             commands::search::play_album,

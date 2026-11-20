@@ -91,6 +91,8 @@ pub struct NowPlaying {
     pub shuffle: bool,
     pub repeat: RepeatMode,
     pub volume: f64,
+    #[serde(default)]
+    pub liked: bool,
 }
 
 impl Default for NowPlaying {
@@ -103,6 +105,7 @@ impl Default for NowPlaying {
             shuffle: false,
             repeat: RepeatMode::Off,
             volume: 0.7,
+            liked: false,
         }
     }
 }

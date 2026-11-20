@@ -52,6 +52,7 @@
       playing,
       positionMs: position,
       repeat: readRepeat() || undefined,
+      liked: readLiked(),
     };
   };
 
@@ -111,11 +112,19 @@
     step();
   };
 
-  const toggleLike = () => {
-    const like = document.querySelector(
-      "ytmusic-player-bar ytmusic-like-button-renderer #button-shape-like button, ytmusic-player-bar ytmusic-like-button-renderer .like",
-    );
-    if (like) like.click();
+  const likeRenderer = () => document.querySelector("ytmusic-player-bar ytmusic-like-button-renderer");
+
+  const readLiked = () => {
+    const renderer = likeRenderer();
+    const status = renderer && renderer.getAttribute("like-status");
+    return status ? status === "LIKE" : undefined;
+  };
+
+  const setLiked = (liked) => {
+    const renderer = likeRenderer();
+    if (!renderer || readLiked() === liked) return;
+    const button = renderer.querySelector("#button-shape-like button, .like");
+    if (button) button.click();
   };
 
   chrome.runtime.onMessage.addListener((message) => {
@@ -152,7 +161,7 @@
         break;
       }
       case "like":
-        toggleLike();
+        setLiked(message.liked !== false);
         break;
       case "volume":
         if (element && typeof message.volume === "number") {

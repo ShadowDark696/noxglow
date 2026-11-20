@@ -1,12 +1,5 @@
 export type SourceId =
-  | "apple"
-  | "spotify"
-  | "spotify-web"
-  | "ytmusic"
-  | "soundcloud"
-  | "amazon"
-  | "local"
-  | "auto";
+  "apple" | "spotify" | "spotify-web" | "ytmusic" | "soundcloud" | "amazon" | "local" | "auto";
 
 export interface Track {
   id: string;
@@ -29,6 +22,7 @@ export interface NowPlaying {
   shuffle: boolean;
   repeat: RepeatMode;
   volume: number;
+  liked: boolean;
 }
 
 export interface Palette {
@@ -214,7 +208,8 @@ export interface CommandMap {
   set_volume: { args: { volume: number }; result: void };
   set_shuffle: { args: { value: boolean }; result: void };
   set_repeat: { args: { value: RepeatMode }; result: void };
-  like: { args: { trackId: string }; result: void };
+  like: { args: { track: Track }; result: boolean };
+  liked_tracks: { args: void; result: Track[] };
   search: { args: { query: string; source: SourceId }; result: SearchResult };
   play_track: { args: { track: Track }; result: void };
   play_album: { args: { albumId: string; source: SourceId }; result: void };

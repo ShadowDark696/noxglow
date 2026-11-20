@@ -9,6 +9,7 @@ export const nowPlaying = $state<NowPlaying>({
   shuffle: false,
   repeat: "off",
   volume: 1,
+  liked: false,
 });
 
 export function startNowPlaying() {

@@ -116,6 +116,9 @@ fn handle_change(app: &AppHandle, playing: &mut NowPlaying, artwork: Option<Vec<
     if let Some(track) = playing.track.clone() {
         tracing::info!(title = %track.title, artist = %track.artist, source = track.source.as_str(), "track changed");
         if let Ok(mut current) = state.now_playing.write() {
+            if let Some(track) = playing.track.as_ref() {
+                playing.liked = crate::playlists::is_liked(&state, &track.id);
+            }
             *current = playing.clone();
         }
         pipeline::spawn(app.clone(), track, artwork, generation, token);

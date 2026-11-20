@@ -52,6 +52,8 @@ struct Inbound {
     position_ms: Option<u64>,
     #[serde(default)]
     repeat: Option<RepeatMode>,
+    #[serde(default)]
+    liked: Option<bool>,
 }
 
 pub fn spawn(app: AppHandle) {
@@ -166,6 +168,13 @@ fn publish(app: &AppHandle, state: &AppState, mut track: Track, payload: &Inboun
     state
         .local_active
         .store(false, std::sync::atomic::Ordering::SeqCst);
+    let stored = crate::playlists::is_liked(state, &track.id);
+    let liked = payload.liked.unwrap_or(stored);
+    if liked != stored {
+        if let Err(error) = crate::playlists::set_liked(state, &track, liked) {
+            tracing::warn!(%error, "like sync failed");
+        }
+    }
     let playing_now = NowPlaying {
         track: Some(track),
         is_playing: playing,
@@ -174,6 +183,7 @@ fn publish(app: &AppHandle, state: &AppState, mut track: Track, payload: &Inboun
         shuffle: previous.shuffle,
         repeat: payload.repeat.unwrap_or(previous.repeat),
         volume: previous.volume,
+        liked,
     };
     if let Ok(mut slot) = state.now_playing.write() {
         *slot = playing_now.clone();

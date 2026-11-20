@@ -119,5 +119,6 @@ export function initialNowPlaying(): NowPlaying {
     shuffle: false,
     repeat: "off",
     volume: 0.7,
+    liked: false,
   };
 }

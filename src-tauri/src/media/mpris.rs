@@ -65,6 +65,7 @@ impl MediaSource for MprisMedia {
                 _ => RepeatMode::Off,
             },
             volume: 0.7,
+            liked: false,
         })
     }
 

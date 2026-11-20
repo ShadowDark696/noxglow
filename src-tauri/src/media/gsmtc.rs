@@ -178,6 +178,7 @@ impl MediaSource for WindowsMedia {
             shuffle,
             repeat: RepeatMode::Off,
             volume: 0.7,
+            liked: false,
         })
     }
 

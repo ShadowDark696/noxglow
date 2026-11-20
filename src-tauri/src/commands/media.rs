@@ -1,4 +1,4 @@
-use crate::contract::{NowPlaying, RepeatMode, SourceId};
+use crate::contract::{NowPlaying, RepeatMode, SourceId, Track};
 use crate::error::Result;
 use crate::events::{self, Event};
 use crate::media;
@@ -178,9 +178,35 @@ pub async fn set_repeat(app: AppHandle, value: RepeatMode) -> Result<()> {
 }
 
 #[tauri::command]
-pub async fn like(state: State<'_, Arc<AppState>>, track_id: String) -> Result<()> {
-    if state.browser_is_active() {
-        crate::media::browser_bridge::send_action(state.inner(), "like", serde_json::json!({}))?;
+pub async fn like(app: AppHandle, track: Track) -> Result<bool> {
+    let state = state_of(&app);
+    let mut current = state.now_playing();
+    let is_current = current
+        .track
+        .as_ref()
+        .is_some_and(|active| active.id == track.id);
+    let liked = if is_current {
+        !current.liked
+    } else {
+        !crate::playlists::is_liked(&state, &track.id)
+    };
+    crate::playlists::set_liked(&state, &track, liked)?;
+    if is_current {
+        if state.browser_is_active() {
+            crate::media::browser_bridge::send_action(
+                &state,
+                "like",
+                serde_json::json!({ "liked": liked }),
+            )?;
+        }
+        current.liked = liked;
+        current.updated_at = now_ms();
+        write(&app, &state, current);
     }
-    crate::playlists::like(state.inner(), &track_id)
+    Ok(liked)
+}
+
+#[tauri::command]
+pub async fn liked_tracks(state: State<'_, Arc<AppState>>) -> Result<Vec<Track>> {
+    crate::playlists::liked_tracks(state.inner())
 }

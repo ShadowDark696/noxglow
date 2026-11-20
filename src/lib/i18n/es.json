@@ -44,6 +44,7 @@
   "save": "Guardar",
   "delete": "Borrar",
   "addToPlaylist": "Agregar canción actual",
+  "favorites": "Favoritos",
   "empty": "Nada por aqui",
   "openSettings": "Abrir ajustes",
   "quit": "Salir"

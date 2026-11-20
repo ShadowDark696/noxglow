@@ -26,6 +26,7 @@ pub fn play(app: &AppHandle, state: &AppState, track: &Track) -> Result<()> {
                     shuffle: slot.shuffle,
                     repeat: slot.repeat,
                     volume: slot.volume,
+                    liked: crate::playlists::is_liked(state, &track.id),
                 };
             }
             events::emit(app, Event::NowPlaying(state.now_playing()));
