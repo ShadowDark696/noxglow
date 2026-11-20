@@ -80,9 +80,16 @@ async fn video(
         .header(header::RANGE, format!("bytes={start}-{last}"))
         .send()
         .await;
-    let Ok(upstream) = upstream else {
-        return StatusCode::BAD_GATEWAY.into_response();
+    let upstream = match upstream {
+        Ok(upstream) => upstream,
+        Err(error) => {
+            tracing::warn!(%error, start, last, "video proxy request failed");
+            return StatusCode::BAD_GATEWAY.into_response();
+        }
     };
+    if !upstream.status().is_success() {
+        tracing::warn!(status = %upstream.status(), start, last, "video proxy upstream refused");
+    }
     let status =
         StatusCode::from_u16(upstream.status().as_u16()).unwrap_or(StatusCode::BAD_GATEWAY);
     let content_range = upstream
@@ -90,8 +97,12 @@ async fn video(
         .get(header::CONTENT_RANGE)
         .and_then(|value| value.to_str().ok())
         .map(str::to_owned);
-    let Ok(body) = upstream.bytes().await else {
-        return StatusCode::BAD_GATEWAY.into_response();
+    let body = match upstream.bytes().await {
+        Ok(body) => body,
+        Err(error) => {
+            tracing::warn!(%error, start, last, "video proxy body failed");
+            return StatusCode::BAD_GATEWAY.into_response();
+        }
     };
     let mut response = Response::builder()
         .status(status)
