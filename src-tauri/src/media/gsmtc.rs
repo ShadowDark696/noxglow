@@ -77,9 +77,13 @@ fn read_track(session: &Session) -> Option<Track> {
         .unwrap_or_default();
     let (position_ms, duration_ms) = timeline(session);
     let _ = position_ms;
+    let source = SourceId::from_app_id(&app_id);
+    if source == SourceId::Auto {
+        tracing::debug!(app_id, "media app not recognized");
+    }
     Some(Track {
         id: crate::art::cache::cache_key(&format!("gsmtc|{app_id}|{title}|{artist}|{album}")),
-        source: SourceId::from_app_id(&app_id),
+        source,
         title,
         artist,
         album,

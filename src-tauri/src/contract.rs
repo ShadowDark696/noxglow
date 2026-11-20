@@ -40,13 +40,19 @@ impl SourceId {
         if lower.contains("spotify") {
             return Self::Spotify;
         }
-        if lower.contains("applemusic") || lower.contains("itunes") || lower.contains("music") {
-            return Self::Apple;
-        }
         if lower.contains("amazon") {
             return Self::Amazon;
         }
-        if lower.contains("youtube") || lower.contains("chrome") || lower.contains("edge") {
+        if lower.contains("soundcloud") {
+            return Self::Soundcloud;
+        }
+        if lower.contains("applemusic") || lower.contains("itunes") || lower.contains("zunemusic") {
+            return Self::Apple;
+        }
+        const BROWSERS: [&str; 8] = [
+            "youtube", "chrome", "edge", "opera", "brave", "firefox", "vivaldi", "browser",
+        ];
+        if BROWSERS.iter().any(|name| lower.contains(name)) {
             return Self::Ytmusic;
         }
         Self::Auto

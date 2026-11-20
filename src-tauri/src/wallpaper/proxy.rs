@@ -28,10 +28,10 @@ pub fn wrap(upstream: &str) -> Option<String> {
 
 const EMBED_PAGE: &str = r#"<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;height:100%;background:#000;overflow:hidden}#p{position:fixed;top:50%;left:50%;width:max(125vw,222.2vh);height:max(70.3vw,125vh);transform:translate(-50%,-50%);pointer-events:none}</style></head><body><div id="p"></div><script>
 var want={pos:0,playing:true},player=null,ready=false;
-function apply(){if(!ready)return;var t=player.getCurrentTime();if(want.pos>0&&Math.abs(t-want.pos)>1.5)player.seekTo(want.pos,true);var s=player.getPlayerState();if(want.playing&&s!==1&&s!==3)player.playVideo();if(!want.playing&&s===1)player.pauseVideo()}
+function apply(){if(!ready)return;var t=player.getCurrentTime();if(want.pos>0&&Math.abs(t-want.pos)>1.5)player.seekTo(want.pos,true);var s=player.getPlayerState();if(want.playing&&s!==1&&s!==3)player.playVideo();if(!want.playing&&s===1)player.pauseVideo();if(s===1||s===2)parent.postMessage({t:"playing"},"*")}
 window.addEventListener("message",function(e){if(e.data&&e.data.t==="sync"){want=e.data;apply()}});
 setInterval(apply,500);
-function onYouTubeIframeAPIReady(){player=new YT.Player("p",{videoId:"__ID__",playerVars:{autoplay:1,mute:1,controls:0,disablekb:1,fs:0,modestbranding:1,rel:0,playsinline:1,iv_load_policy:3,cc_load_policy:0,loop:1,playlist:"__ID__",enablejsapi:1,origin:"__ORIGIN__"},events:{onReady:function(){ready=true;player.mute();try{player.unloadModule("captions")}catch(x){}player.setPlaybackQuality("hd1080");player.playVideo()},onStateChange:function(e){if(e.data===1)parent.postMessage({t:"playing"},"*");if(e.data===0)player.playVideo()},onError:function(e){parent.postMessage({t:"error",code:e.data},"*")}}})}
+function onYouTubeIframeAPIReady(){player=new YT.Player("p",{videoId:"__ID__",playerVars:{autoplay:1,mute:1,controls:0,disablekb:1,fs:0,modestbranding:1,rel:0,playsinline:1,iv_load_policy:3,cc_load_policy:0,loop:1,playlist:"__ID__",enablejsapi:1,origin:"__ORIGIN__"},events:{onReady:function(){ready=true;player.mute();try{player.unloadModule("captions")}catch(x){}player.setPlaybackQuality("hd1080");player.playVideo()},onStateChange:function(e){if(e.data===1||e.data===2)parent.postMessage({t:"playing"},"*");if(e.data===0)player.playVideo()},onError:function(e){parent.postMessage({t:"error",code:e.data},"*")}}})}
 var tag=document.createElement("script");tag.src="https://www.youtube.com/iframe_api";document.head.appendChild(tag);
 </script></body></html>"#;
 
@@ -40,7 +40,7 @@ pub fn embed(id: &str) -> Option<String> {
     if port == 0 {
         return None;
     }
-    Some(format!("http://127.0.0.1:{port}/embed?v={id}"))
+    Some(format!("http://localhost:{port}/embed?v={id}"))
 }
 
 async fn embed_page(Query(query): Query<HashMap<String, String>>) -> Response {
@@ -52,7 +52,7 @@ async fn embed_page(Query(query): Query<HashMap<String, String>>) -> Response {
     if !valid {
         return StatusCode::BAD_REQUEST.into_response();
     }
-    let origin = format!("http://127.0.0.1:{}", PORT.load(Ordering::SeqCst));
+    let origin = format!("http://localhost:{}", PORT.load(Ordering::SeqCst));
     Html(
         EMBED_PAGE
             .replace("__ID__", &id)
