@@ -56,7 +56,7 @@ pub async fn artist_albums(state: &AppState, track: &Track) -> Vec<Album> {
     if !albums.is_empty() || track.source == SourceId::Local {
         return albums;
     }
-    itunes_search::artist_albums(&state.http, &track.artist)
+    itunes_search::artist_albums(&state.http, apple_video::primary_artist(&track.artist))
         .await
         .unwrap_or_default()
 }
@@ -75,7 +75,11 @@ pub async fn up_next(state: &AppState, track: &Track) -> Vec<Track> {
     if !queue.is_empty() || track.source == SourceId::Local {
         return queue;
     }
-    itunes_search::up_next(&state.http, track)
+    let lead = Track {
+        artist: apple_video::primary_artist(&track.artist).to_string(),
+        ..track.clone()
+    };
+    itunes_search::up_next(&state.http, &lead)
         .await
         .unwrap_or_default()
 }

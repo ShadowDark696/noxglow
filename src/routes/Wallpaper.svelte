@@ -40,6 +40,11 @@
 
 {#if settings?.enabled}
   <div class="wallpaper">
+    <div class="base">
+      {#if artwork}
+        <img class="blurred" src={artwork} alt="" />
+      {/if}
+    </div>
     {#if media?.kind === "video" && isVideoAllowed && media.url.includes("/embed?v=")}
       <YoutubeFrame url={media.url} onfail={(url) => (failedUrl = url)} />
     {:else if media?.kind === "video" && isVideoAllowed}
@@ -59,6 +64,14 @@
     position: fixed;
     inset: 0;
     overflow: hidden;
+  }
+
+  .base {
+    position: fixed;
+    inset: 0;
+    z-index: -3;
+    overflow: hidden;
+    background: #0b0912;
   }
 
   video,

@@ -72,14 +72,18 @@ fn simple(text: &str) -> String {
         .join(" ")
 }
 
-fn lead_artist(artist: &str) -> String {
-    let lower = artist.to_lowercase();
-    let cut = [",", " & ", " feat.", " ft.", " x ", " with "]
+pub fn primary_artist(artist: &str) -> &str {
+    let lower = artist.to_ascii_lowercase();
+    let cut = [",", " & ", " feat.", " ft.", " x ", " with ", " y "]
         .iter()
         .filter_map(|separator| lower.find(separator))
         .min()
         .unwrap_or(lower.len());
-    simple(&lower[..cut])
+    artist[..cut].trim()
+}
+
+fn lead_artist(artist: &str) -> String {
+    simple(primary_artist(artist))
 }
 
 fn song_parts(track: &Track) -> Vec<(String, String)> {
