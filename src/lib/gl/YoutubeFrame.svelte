@@ -45,6 +45,7 @@
   bind:this={frame}
   class:hidden
   class:waiting={!isShowing}
+  class:fill={url.includes("&fill=1")}
   src={url}
   title=""
   allow="autoplay; encrypted-media"
@@ -60,6 +61,10 @@
     height: 100%;
     border: 0;
     pointer-events: none;
+  }
+
+  .fill {
+    transform: scale(1.45);
   }
 
   .waiting {
