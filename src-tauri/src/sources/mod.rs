@@ -13,12 +13,22 @@ use crate::contract::{Album, SearchResult, SourceId, Track};
 use crate::error::Result;
 use crate::state::AppState;
 
+fn effective_source(state: &AppState, source: SourceId) -> SourceId {
+    if source != SourceId::Auto {
+        return source;
+    }
+    match state.now_playing().track.map(|track| track.source) {
+        Some(SourceId::SpotifyWeb | SourceId::Amazon) | None => SourceId::Auto,
+        Some(playing) => playing,
+    }
+}
+
 pub async fn search(state: &AppState, query: &str, source: SourceId) -> Result<SearchResult> {
     let trimmed = query.trim();
     if trimmed.is_empty() {
         return Ok(SearchResult::default());
     }
-    match source {
+    match effective_source(state, source) {
         SourceId::Apple | SourceId::Auto => itunes_search::search(&state.http, trimmed).await,
         SourceId::Spotify => spotify::search(state, trimmed).await,
         SourceId::Ytmusic => ytmusic::search(&state.http, trimmed).await,

@@ -8,6 +8,32 @@ async function readToken() {
   return String(stored.noxglowToken || "").trim();
 }
 
+function hostOf(url) {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return "";
+  }
+}
+
+async function openInPlayerTab(url) {
+  const host = hostOf(url);
+  const isYouTube = (tabHost) => tabHost === "youtube.com" || tabHost.endsWith(".youtube.com");
+  const tabs = await chrome.tabs.query({});
+  const players = tabs.filter((tab) => {
+    const tabHost = hostOf(tab.url || "");
+    return tabHost === host || (isYouTube(host) && isYouTube(tabHost));
+  });
+  players.sort(
+    (left, right) =>
+      Number(Boolean(right.audible)) - Number(Boolean(left.audible)) ||
+      (right.lastAccessed || 0) - (left.lastAccessed || 0),
+  );
+  const target = players[0];
+  if (target && target.id) chrome.tabs.update(target.id, { url });
+  else chrome.tabs.create({ url });
+}
+
 async function connect() {
   if (socket && (socket.readyState === 0 || socket.readyState === 1)) return;
   const token = await readToken();
@@ -29,6 +55,10 @@ async function connect() {
       return;
     }
     if (!payload || payload.type !== "command") return;
+    if (payload.action === "open" && payload.url) {
+      openInPlayerTab(payload.url);
+      return;
+    }
     chrome.tabs.query({ active: true, lastFocusedWindow: true }, (tabs) => {
       const tab = tabs[0];
       if (tab && tab.id) chrome.tabs.sendMessage(tab.id, payload).catch(() => {});

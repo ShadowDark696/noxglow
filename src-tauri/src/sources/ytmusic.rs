@@ -77,6 +77,12 @@ pub async fn playlist(client: &reqwest::Client, list_id: &str) -> Result<Vec<Tra
 fn collect_tracks(value: &Value, out: &mut Vec<Track>) {
     match value {
         Value::Object(map) => {
+            if let Some(item) = map.get("musicResponsiveListItemRenderer") {
+                if let Some(track) = read_list_item(item) {
+                    out.push(track);
+                }
+                return;
+            }
             if let Some(track) = read_track(map) {
                 out.push(track);
             }
@@ -91,6 +97,64 @@ fn collect_tracks(value: &Value, out: &mut Vec<Track>) {
         }
         _ => {}
     }
+}
+
+fn column_text(item: &Value, index: usize) -> Option<String> {
+    item.get("flexColumns")?
+        .get(index)?
+        .pointer("/musicResponsiveListItemFlexColumnRenderer/text")
+        .and_then(text_of)
+}
+
+fn read_list_item(item: &Value) -> Option<Track> {
+    let video_id = item
+        .pointer("/playlistItemData/videoId")
+        .or_else(|| {
+            item.pointer("/overlay/musicItemThumbnailOverlayRenderer/content/musicPlayButtonRenderer/playNavigationEndpoint/watchEndpoint/videoId")
+        })?
+        .as_str()?;
+    let title = column_text(item, 0)?;
+    let line = column_text(item, 1).unwrap_or_default();
+    let mut parts: Vec<&str> = line.split(" \u{2022} ").map(str::trim).collect();
+    if parts
+        .first()
+        .is_some_and(|first| matches!(*first, "Song" | "Video"))
+    {
+        parts.remove(0);
+    }
+    let duration_ms = parts
+        .last()
+        .and_then(|last| parse_duration(last))
+        .unwrap_or(0);
+    if duration_ms > 0 {
+        parts.pop();
+    }
+    let artwork_url = item
+        .pointer("/thumbnail/musicThumbnailRenderer/thumbnail/thumbnails")
+        .and_then(Value::as_array)
+        .and_then(|list| list.last())
+        .and_then(|thumbnail| thumbnail.get("url"))
+        .and_then(Value::as_str)
+        .map(|url| match url.split_once("=w") {
+            Some((base, _)) => format!("{base}=w544-h544"),
+            None => url.to_string(),
+        });
+    Some(Track {
+        id: format!("ytmusic:{video_id}"),
+        source: SourceId::Ytmusic,
+        title,
+        artist: parts
+            .first()
+            .map(|artist| artist.to_string())
+            .unwrap_or_default(),
+        album: parts
+            .get(1)
+            .map(|album| album.to_string())
+            .unwrap_or_default(),
+        artwork_url,
+        duration_ms,
+        explicit: false,
+    })
 }
 
 fn read_track(map: &serde_json::Map<String, Value>) -> Option<Track> {

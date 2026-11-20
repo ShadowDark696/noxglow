@@ -45,12 +45,16 @@ pub fn play(app: &AppHandle, state: &AppState, track: &Track) -> Result<()> {
                 .id
                 .trim_start_matches("ytmusic:")
                 .trim_start_matches("youtube:");
-            open_source(&format!("https://music.youtube.com/watch?v={id}"), track)
+            open_in_browser(
+                state,
+                &format!("https://music.youtube.com/watch?v={id}"),
+                track,
+            )
         }
         SourceId::Soundcloud => {
             let url = track.id.trim_start_matches("soundcloud:");
             if url.starts_with("http") {
-                open_source(url, track)
+                open_in_browser(state, url, track)
             } else {
                 open_source("https://soundcloud.com", track)
             }
@@ -94,6 +98,14 @@ pub fn play_album(
         }
     };
     crate::sources::open_external(&url)
+}
+
+fn open_in_browser(state: &AppState, url: &str, track: &Track) -> Result<()> {
+    if crate::media::browser_bridge::send_open(state, url).is_ok() {
+        tracing::info!(title = %track.title, url, "sent to the browser player tab");
+        return Ok(());
+    }
+    open_source(url, track)
 }
 
 fn open_source(url: &str, track: &Track) -> Result<()> {

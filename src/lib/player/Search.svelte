@@ -4,6 +4,7 @@
   import { glass } from "@/lib/glass/glassAction";
   import { playAlbum, playTrack, search } from "@/lib/ipc/client";
   import { t } from "@/lib/i18n/index.svelte";
+  import { nowPlaying } from "@/lib/stores/nowPlaying.svelte";
   import { settingsState } from "@/lib/stores/settings.svelte";
   import { scaled } from "@/lib/stores/viewport.svelte";
   import Cover from "@/lib/ui/Cover.svelte";
@@ -22,7 +23,8 @@
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const source = $derived(settingsState.current?.source ?? "auto");
-  const placeholder = $derived(sourceName(source) ? `Search ${sourceName(source)}` : t("search"));
+  const shownSource = $derived(source === "auto" ? (nowPlaying.track?.source ?? "auto") : source);
+  const placeholder = $derived(sourceName(shownSource) ? `Search ${sourceName(shownSource)}` : t("search"));
 
   function onInput(): void {
     clearTimeout(timer);

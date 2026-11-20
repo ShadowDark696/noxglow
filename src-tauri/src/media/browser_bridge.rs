@@ -128,6 +128,16 @@ pub fn send_command(state: &AppState, action: &str) -> Result<()> {
         .map_err(|_| AppError::Message("browser extension is not connected".into()))
 }
 
+pub fn send_open(state: &AppState, url: &str) -> Result<()> {
+    let payload =
+        serde_json::json!({ "type": "command", "action": "open", "url": url }).to_string();
+    state
+        .bridge_tx
+        .send(payload)
+        .map(|_| ())
+        .map_err(|_| AppError::Message("browser extension is not connected".into()))
+}
+
 pub fn send_seek(state: &AppState, position_ms: u64) -> Result<()> {
     let payload = serde_json::json!({
         "type": "command",
