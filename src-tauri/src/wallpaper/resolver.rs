@@ -22,7 +22,8 @@ pub async fn video(state: &AppState, track: &Track) -> Option<WallpaperMedia> {
         Some(id) => id,
         None => youtube_video::search_id(&state.http, track).await?,
     };
-    let url = youtube_video::stream_url(&state.http, &id).await?;
+    let upstream = youtube_video::stream_url(&state.http, &id).await?;
+    let url = super::proxy::wrap(&upstream)?;
     tracing::info!(id, "music video resolved");
     Some(WallpaperMedia {
         kind: WallpaperKind::Video,

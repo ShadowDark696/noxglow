@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import Aurora from "@/lib/gl/Backdrop.svelte";
+  import { syncVideo } from "@/lib/gl/videoSync";
   import { startStores } from "@/lib/stores/bootstrap";
   import { nowPlaying } from "@/lib/stores/nowPlaying.svelte";
   import { settingsState } from "@/lib/stores/settings.svelte";
@@ -19,6 +20,10 @@
     void media?.url;
     if (nowPlaying.isPlaying && isVideoAllowed) video.play().catch(() => undefined);
     else video.pause();
+  });
+
+  $effect(() => {
+    if (video) return syncVideo(video);
   });
 
   onMount(() => {

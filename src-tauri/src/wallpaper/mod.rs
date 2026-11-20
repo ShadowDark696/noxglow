@@ -1,3 +1,4 @@
+pub mod proxy;
 pub mod resolver;
 
 use crate::contract::Track;

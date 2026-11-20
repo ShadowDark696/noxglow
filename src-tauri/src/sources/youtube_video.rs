@@ -2,6 +2,7 @@ use crate::contract::Track;
 
 const SEARCH_URL: &str = "https://www.youtube.com/results";
 const PLAYER_URL: &str = "https://www.youtube.com/youtubei/v1/player?prettyPrint=false";
+const MAX_HEIGHT: u64 = 1080;
 const PLAYER_AGENT: &str = "com.google.android.youtube/20.10.38 (Linux; U; Android 11) gzip";
 
 pub async fn search_id(client: &reqwest::Client, track: &Track) -> Option<String> {
@@ -66,13 +67,17 @@ pub async fn stream_url(client: &reqwest::Client, id: &str) -> Option<String> {
         .await
         .map_err(|error| tracing::warn!(%error, "youtube player body failed"))
         .ok()?;
-    let formats = value.pointer("/streamingData/formats")?.as_array()?;
-    let best = formats
+    let streaming = value.pointer("/streamingData")?;
+    let formats = ["formats", "adaptiveFormats"]
         .iter()
+        .filter_map(|key| streaming.get(*key)?.as_array())
+        .flatten();
+    let best = formats
         .filter(|format| {
             format["mimeType"]
                 .as_str()
-                .is_some_and(|mime| mime.starts_with("video/mp4"))
+                .is_some_and(|mime| mime.starts_with("video/mp4") && mime.contains("avc1"))
+                && format["height"].as_u64().unwrap_or(0) <= MAX_HEIGHT
         })
         .filter_map(|format| {
             Some((

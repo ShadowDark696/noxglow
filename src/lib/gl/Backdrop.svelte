@@ -9,6 +9,7 @@
   import { wallpaperState } from "@/lib/stores/wallpaper.svelte";
   import { Aurora } from "./aurora";
   import { MediaSurface } from "./mediaSurface";
+  import { syncVideo } from "./videoSync";
   import { mountCanvas } from "./mountCanvas";
 
   const aurora = new Aurora();
@@ -47,6 +48,10 @@
       if (nowPlaying.isPlaying) mediaElement.play().catch(() => undefined);
       else mediaElement.pause();
     }
+  });
+
+  $effect(() => {
+    if (mediaElement instanceof HTMLVideoElement) return syncVideo(mediaElement);
   });
 
   onMount(() => {
