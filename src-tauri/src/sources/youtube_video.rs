@@ -90,7 +90,11 @@ fn candidates(page: &str) -> Vec<Candidate> {
 }
 
 pub async fn search_id(client: &reqwest::Client, track: &Track) -> Option<String> {
-    let term = format!("{} {}", track.artist, track.title);
+    let term = format!(
+        "{} {} official video",
+        crate::sources::apple_video::primary_artist(&track.artist),
+        track.title
+    );
     let response = client
         .get(SEARCH_URL)
         .query(&[("search_query", term.trim()), ("sp", "EgIQAQ==")])

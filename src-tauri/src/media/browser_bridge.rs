@@ -140,13 +140,15 @@ async fn handle(stream: tokio::net::TcpStream, app: AppHandle, token: String) ->
     Ok(())
 }
 
-fn publish(app: &AppHandle, state: &AppState, track: Track, playing: bool, position_ms: u64) {
+fn publish(app: &AppHandle, state: &AppState, mut track: Track, playing: bool, position_ms: u64) {
     state.mark_browser_active();
     let previous = state.now_playing();
     let changed = previous.track.as_ref().map(|active| active.id.clone()) != Some(track.id.clone());
     if changed {
         let (generation, token) = state.begin_song();
         crate::media::pipeline::spawn(app.clone(), track.clone(), None, generation, token);
+    } else if track.artwork_url.is_none() {
+        track.artwork_url = previous.track.and_then(|active| active.artwork_url);
     }
     state
         .local_active

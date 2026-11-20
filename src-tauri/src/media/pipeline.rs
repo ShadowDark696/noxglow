@@ -59,7 +59,7 @@ async fn resolve_artwork_bytes(
         Some(url) => url,
         None => {
             let guessed = if from_browser {
-                None
+                ytmusic_artwork(&state.http, track).await
             } else {
                 crate::sources::itunes_search::artwork_url(&state.http, track).await
             };
@@ -89,6 +89,16 @@ fn is_square(bytes: &[u8]) -> bool {
         .ok()
         .and_then(|reader| reader.into_dimensions().ok())
         .is_some_and(|(width, height)| width == height)
+}
+
+async fn ytmusic_artwork(client: &reqwest::Client, track: &Track) -> Option<String> {
+    let term = format!(
+        "{} {}",
+        crate::sources::apple_video::primary_artist(&track.artist),
+        track.title
+    );
+    let found = crate::sources::ytmusic::search(client, &term).await.ok()?;
+    found.top.into_iter().find_map(|song| song.artwork_url)
 }
 
 async fn youtube_thumbnail(client: &reqwest::Client, track: &Track) -> Option<String> {
