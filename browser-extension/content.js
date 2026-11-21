@@ -123,7 +123,14 @@
   const setLiked = (liked) => {
     const renderer = likeRenderer();
     if (!renderer || readLiked() === liked) return;
-    const button = renderer.querySelector("#button-shape-like button, .like");
+    const direct = renderer.querySelector(
+      "#button-shape-like button, yt-button-shape#button-shape-like button, .like button, button.like, .like",
+    );
+    const labelled = Array.from(renderer.querySelectorAll("button")).find((candidate) => {
+      const label = (candidate.getAttribute("aria-label") || "").toLowerCase();
+      return /like|gusta/.test(label) && !/dislike|no me gusta/.test(label);
+    });
+    const button = direct || labelled;
     if (button) button.click();
   };
 

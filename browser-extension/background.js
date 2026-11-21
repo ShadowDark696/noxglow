@@ -40,11 +40,52 @@ async function sendToPlayerTab(payload) {
   if (target && target.id) chrome.tabs.sendMessage(target.id, payload).catch(() => {});
 }
 
+function navigateInApp(url) {
+  const videoId = new URL(url).searchParams.get("v");
+  const app = document.querySelector("ytmusic-app");
+  if (!videoId || !app) return false;
+  app.dispatchEvent(
+    new CustomEvent("yt-navigate", {
+      bubbles: true,
+      composed: true,
+      detail: { endpoint: { watchEndpoint: { videoId } } },
+    }),
+  );
+  return true;
+}
+
+async function softNavigate(tabId, url) {
+  try {
+    const [injection] = await chrome.scripting.executeScript({
+      target: { tabId },
+      world: "MAIN",
+      func: navigateInApp,
+      args: [url],
+    });
+    if (!injection || !injection.result) return false;
+  } catch {
+    return false;
+  }
+  const videoId = new URL(url).searchParams.get("v");
+  for (let wait = 0; wait < 10; wait += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const tab = await chrome.tabs.get(tabId).catch(() => null);
+    if (tab && tab.url && new URL(tab.url).searchParams.get("v") === videoId) return true;
+  }
+  return false;
+}
+
 async function openInPlayerTab(url) {
   const host = hostOf(url);
   const target = await findPlayerTab(
     (tabHost) => tabHost === host || (isYouTube(host) && isYouTube(tabHost)),
   );
+  if (target && target.id && hostOf(target.url || "") === host && (await softNavigate(target.id, url))) {
+    setTimeout(() => {
+      chrome.tabs.sendMessage(target.id, { type: "command", action: "ensure-play" }).catch(() => {});
+    }, 1200);
+    return;
+  }
   const tab =
     target && target.id
       ? await chrome.tabs.update(target.id, { url, active: false })
