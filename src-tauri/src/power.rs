@@ -59,8 +59,10 @@ fn snapshot() -> PowerState {
         GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST,
     };
     use windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
+    use windows::Win32::System::Threading::GetCurrentProcessId;
     use windows::Win32::UI::WindowsAndMessaging::{
-        GetForegroundWindow, GetWindowLongW, GetWindowRect, GWL_STYLE, WS_CAPTION,
+        GetForegroundWindow, GetWindowLongW, GetWindowRect, GetWindowThreadProcessId, GWL_STYLE,
+        WS_CAPTION,
     };
 
     unsafe {
@@ -68,7 +70,12 @@ fn snapshot() -> PowerState {
         let on_battery = GetSystemPowerStatus(&mut status).is_ok() && status.ACLineStatus == 0;
         let foreground = GetForegroundWindow();
         let mut fullscreen = false;
-        if !foreground.0.is_null() && !is_shell_window(foreground) {
+        let mut owner = 0u32;
+        if !foreground.0.is_null() {
+            GetWindowThreadProcessId(foreground, Some(&mut owner));
+        }
+        let is_own = owner == GetCurrentProcessId();
+        if !foreground.0.is_null() && !is_own && !is_shell_window(foreground) {
             let style = GetWindowLongW(foreground, GWL_STYLE) as u32;
             let has_caption = style & WS_CAPTION.0 == WS_CAPTION.0;
             let mut rect = RECT::default();
