@@ -56,10 +56,16 @@
     };
   };
 
-  setInterval(() => {
+  const pushState = () => {
     const state = readState();
     if (state) sendState(state);
-  }, 1000);
+  };
+
+  setInterval(pushState, 500);
+
+  ["play", "pause", "seeked", "ratechange", "loadedmetadata"].forEach((name) => {
+    document.addEventListener(name, pushState, true);
+  });
 
   const clickButton = (kind) => {
     const selector = {

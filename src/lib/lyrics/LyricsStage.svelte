@@ -6,6 +6,7 @@
   import { settingsState } from "@/lib/stores/settings.svelte";
   import { estimateWords, findActiveLineIndex, wordProgress } from "./engine";
   import { findLook } from "./looks/catalog";
+  import { createClock, resetClock, stepClock } from "./clock";
   import LiquidLyrics from "./LiquidLyrics.svelte";
   import "./looks.css";
   import "./looks-video.css";
@@ -41,8 +42,18 @@
   }
 
   onMount(() => {
-    let frame = requestAnimationFrame(function tick() {
-      positionMs = interpolatedPositionMs() + (nowPlaying.isPlaying ? LEAD_MS : 0);
+    const clock = createClock();
+    let trackId: string | null = null;
+    let frame = requestAnimationFrame(function tick(now) {
+      const id = nowPlaying.track?.id ?? null;
+      if (id !== trackId) {
+        trackId = id;
+        resetClock(clock);
+      }
+      clock.durationMs = nowPlaying.track?.durationMs ?? 0;
+      const playing = nowPlaying.isPlaying;
+      const ms = stepClock(clock, interpolatedPositionMs(), !playing, now);
+      positionMs = ms + (playing ? LEAD_MS : 0);
       frame = requestAnimationFrame(tick);
     });
     return () => cancelAnimationFrame(frame);
