@@ -4,6 +4,7 @@
   import { playAlbum, playTrack } from "@/lib/ipc/client";
   import { t } from "@/lib/i18n/index.svelte";
   import { library } from "@/lib/stores/library.svelte";
+  import type { Track } from "@shared/contract";
   import { nowPlaying } from "@/lib/stores/nowPlaying.svelte";
   import { scaled, viewport } from "@/lib/stores/viewport.svelte";
   import { clamp } from "@/lib/time";
@@ -66,6 +67,13 @@
     const track = nowPlaying.track;
     if (!track) return [];
     return [
+      ...played.map((song) => ({
+        id: `played:${song.id}`,
+        artworkUrl: song.artworkUrl,
+        title: song.title,
+        subtitle: song.artist,
+        play: () => playTrack(song),
+      })),
       { id: track.id, artworkUrl: track.artworkUrl, title: track.title, subtitle: track.artist, play: null },
       ...songs.map((song) => ({
         id: song.id,
@@ -80,17 +88,22 @@
   const activeIndex = $derived(clamp(Math.round(position), 0, lastIndex));
   const geometry = $derived({ half: Math.floor(visibleCount / 2), cardPx: cardSize * viewport.unit });
   const ghosts = [0, 1, 2, 3, 4];
-  const leading = [-2, -1];
+  const leading = $derived([-2, -1].filter((offset) => offset + played.length < 0));
 
-  let lastTrackId: string | undefined;
+  let played = $state<Track[]>([]);
+  let previousTrack: Track | null = null;
 
   $effect(() => {
-    const id = nowPlaying.track?.id;
-    if (!isSongMode || id === lastTrackId) return;
-    lastTrackId = id;
+    const track = nowPlaying.track;
+    if (!isSongMode || track?.id === previousTrack?.id) return;
+    const before = previousTrack;
+    previousTrack = track;
+    if (before && track) {
+      played = [...played.filter((song) => song.id !== before.id && song.id !== track.id), before].slice(-6);
+    }
     stopSpring?.stop();
-    position = 0;
-    target = 0;
+    position = played.length;
+    target = position;
   });
 
   $effect(() => {

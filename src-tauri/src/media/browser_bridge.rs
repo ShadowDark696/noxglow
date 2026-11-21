@@ -15,6 +15,10 @@ const EXTENSION_ORIGINS: [&str; 3] = ["chrome-extension://", "moz-extension://",
 
 static CONNECTED: AtomicUsize = AtomicUsize::new(0);
 
+pub fn is_connected() -> bool {
+    CONNECTED.load(Ordering::SeqCst) > 0
+}
+
 struct Connection {
     is_counted: bool,
 }

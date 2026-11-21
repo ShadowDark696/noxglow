@@ -91,6 +91,7 @@ pub fn run() {
             commands::local::local_add_folder,
             commands::system::sleep_timer,
             commands::system::monitors,
+            commands::system::open_settings,
         ])
         .run(tauri::generate_context!())
         .expect("noxglow failed to start");

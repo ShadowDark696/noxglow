@@ -37,7 +37,7 @@ export const baseLooks: LyricLook[] = [
   look("slide", "Slide", "slideLeft", "slideOut"),
   look("flip", "Flip", "flip", "drop", 640),
   look("bounce", "Bounce", "pop", "shrink", 560),
-  look("karaoke", "Karaoke", "fade", "fade", 300),
+  look("karaoke", "Liquid (default)", "fade", "fade", 300),
 ];
 
 export const extraLooks: LyricLook[] = [
@@ -72,6 +72,7 @@ export const extraLooks: LyricLook[] = [
 ];
 
 export const kineticLooks: LyricLook[] = [
+  look("liquid", "Liquid", "fade", "fade", 300),
   look("reveal", "Reveal", "rise", "fade", 520),
   look("glow-stack", "Glow Stack", "blurIn", "blur", 620),
   look("word-pop", "Word Pop", "pop", "shrink", 260),

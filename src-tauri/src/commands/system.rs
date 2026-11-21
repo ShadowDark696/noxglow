@@ -42,3 +42,8 @@ pub async fn sleep_timer(
     });
     Ok(())
 }
+
+#[tauri::command]
+pub fn open_settings(app: tauri::AppHandle) {
+    crate::windows::open_settings(&app);
+}

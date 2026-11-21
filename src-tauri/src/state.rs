@@ -112,7 +112,19 @@ impl AppState {
     }
 
     pub fn browser_is_active(&self) -> bool {
-        self.browser_active_until.load(Ordering::SeqCst) > now_ms()
+        if self.browser_active_until.load(Ordering::SeqCst) > now_ms() {
+            return true;
+        }
+        let from_browser = self.now_playing().track.is_some_and(|track| {
+            matches!(
+                track.source,
+                crate::contract::SourceId::Ytmusic
+                    | crate::contract::SourceId::Soundcloud
+                    | crate::contract::SourceId::SpotifyWeb
+                    | crate::contract::SourceId::Amazon
+            )
+        });
+        from_browser && crate::media::browser_bridge::is_connected()
     }
 
     pub fn db(&self) -> Result<rusqlite::Connection> {

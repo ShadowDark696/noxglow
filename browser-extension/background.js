@@ -35,9 +35,47 @@ async function findPlayerTab(matches) {
   return players[0];
 }
 
+function drivePlayer(action, value) {
+  const player = document.querySelector("#movie_player");
+  if (!player || typeof player.getPlayerState !== "function") return false;
+  switch (action) {
+    case "volume":
+      player.setVolume(Math.round(Math.min(1, Math.max(0, value)) * 100));
+      if (player.isMuted()) player.unMute();
+      return true;
+    case "play-pause":
+      if (player.getPlayerState() === 1) player.pauseVideo();
+      else player.playVideo();
+      return true;
+    case "pause":
+      player.pauseVideo();
+      return true;
+    case "seek":
+      player.seekTo(value / 1000, true);
+      return true;
+    default:
+      return false;
+  }
+}
+
+const DRIVEN = { volume: "volume", "play-pause": null, pause: null, seek: "positionMs" };
+
 async function sendToPlayerTab(payload) {
   const target = await findPlayerTab((tabHost) => PLAYER_HOSTS.includes(tabHost));
-  if (target && target.id) chrome.tabs.sendMessage(target.id, payload).catch(() => {});
+  if (!target || !target.id) return;
+  if (payload.action in DRIVEN && hostOf(target.url || "") === "music.youtube.com") {
+    const field = DRIVEN[payload.action];
+    try {
+      const [injection] = await chrome.scripting.executeScript({
+        target: { tabId: target.id },
+        world: "MAIN",
+        func: drivePlayer,
+        args: [payload.action, field ? Number(payload[field]) : 0],
+      });
+      if (injection && injection.result) return;
+    } catch {}
+  }
+  chrome.tabs.sendMessage(target.id, payload).catch(() => {});
 }
 
 function navigateInApp(url) {

@@ -6,6 +6,7 @@
   import { settingsState } from "@/lib/stores/settings.svelte";
   import { estimateWords, findActiveLineIndex, wordProgress } from "./engine";
   import { findLook } from "./looks/catalog";
+  import LiquidLyrics from "./LiquidLyrics.svelte";
   import "./looks.css";
 
   const LEAD_MS = 220;
@@ -20,6 +21,7 @@
   const upcoming = $derived(activeIndex >= 0 ? lines[activeIndex + 1] : lines[0]);
   const words = $derived(activeLine ? estimateWords(activeLine) : []);
   const isSingleWord = $derived(look.id === "word-pop");
+  const isLiquid = $derived(look.id === "liquid" || look.id === "karaoke");
   const currentWord = $derived([...words].reverse().find((word) => word.startMs <= positionMs) ?? words[0]);
   const shownWords = $derived(isSingleWord ? (currentWord ? [currentWord] : []) : words);
 
@@ -50,6 +52,8 @@
 <section class="stage" class:paused={!nowPlaying.isPlaying} style:--size={size}>
   {#if lines.length === 0}
     <p class="empty">{t("noLyrics")}</p>
+  {:else if isLiquid}
+    <LiquidLyrics {lines} {activeIndex} {positionMs} />
   {:else}
     {#key isSingleWord ? `${activeIndex}:${currentWord?.startMs}` : activeIndex}
       <div class="lyric-line look-{look.id}" use:playIn out:playOut>

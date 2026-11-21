@@ -13,6 +13,10 @@ struct Candidate {
     text: String,
 }
 
+fn is_art_track(text: &str) -> bool {
+    text.contains("provided to youtube by") || text.contains(" - topic")
+}
+
 fn looks_like_music_video(text: &str) -> bool {
     const MARKERS: [&str; 8] = [
         "official video",
@@ -24,11 +28,7 @@ fn looks_like_music_video(text: &str) -> bool {
         "[video]",
         " mv",
     ];
-    let lower = text.to_lowercase();
-    if lower.contains("provided to youtube by") {
-        return false;
-    }
-    MARKERS.iter().any(|marker| lower.contains(marker))
+    MARKERS.iter().any(|marker| text.contains(marker))
 }
 
 fn is_official(block: &str) -> bool {
@@ -223,14 +223,16 @@ pub async fn search_id(client: &reqwest::Client, track: &Track) -> Option<String
         .filter(|candidate| candidate.text.contains(&song))
         .collect();
     let fits = if named.is_empty() { fits } else { named };
+    let fits: Vec<&Candidate> = fits
+        .into_iter()
+        .filter(|candidate| !is_art_track(&candidate.text))
+        .collect();
     let mut matched = fits
         .iter()
         .copied()
-        .find(|candidate| looks_like_music_video(&candidate.text));
+        .find(|candidate| candidate.is_official || looks_like_music_video(&candidate.text));
     for candidate in fits.iter().take(5) {
-        if looks_like_music_video(&candidate.text)
-            && is_official_channel(client, &candidate.id).await
-        {
+        if is_official_channel(client, &candidate.id).await {
             matched = Some(candidate);
             break;
         }
