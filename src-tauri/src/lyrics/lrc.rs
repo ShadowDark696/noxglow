@@ -142,61 +142,8 @@ fn finish_lines(lines: &mut [LyricLine]) {
                 words[word_index].start_ms = word_start;
                 words[word_index].end_ms = word_end;
             }
-        } else if end.saturating_sub(start) >= 500 {
-            line.words = estimate_words(&line.text, start, end);
         }
     }
-}
-
-fn estimate_words(text: &str, start: u64, end: u64) -> Option<Vec<LyricWord>> {
-    let tokens: Vec<&str> = text
-        .split_whitespace()
-        .filter(|token| !token.is_empty())
-        .collect();
-    if tokens.len() < 2 {
-        return None;
-    }
-    let weights: Vec<f64> = tokens.iter().map(|token| vocal_weight(token)).collect();
-    let total_weight: f64 = weights.iter().sum();
-    if total_weight <= 0.0 {
-        return None;
-    }
-    let window = end.saturating_sub(start);
-    let minimum = 120u64.min(window / tokens.len() as u64);
-    let mut cursor = start;
-    let mut words = Vec::with_capacity(tokens.len());
-    for (index, token) in tokens.iter().enumerate() {
-        let is_last = index + 1 == tokens.len();
-        let share = window as f64 * weights[index] / total_weight;
-        let duration = if is_last {
-            end.saturating_sub(cursor).max(minimum.min(window))
-        } else {
-            (share as u64).max(minimum)
-        };
-        let word_end = (cursor + duration).min(end);
-        words.push(LyricWord {
-            start_ms: cursor,
-            end_ms: word_end.max(cursor + 60),
-            text: token.to_string(),
-        });
-        cursor = word_end;
-    }
-    Some(words)
-}
-
-fn vocal_weight(token: &str) -> f64 {
-    let letters = token
-        .chars()
-        .filter(|value| value.is_alphanumeric())
-        .count();
-    if letters == 0 {
-        return 0.08;
-    }
-    let vowels = token
-        .chars()
-        .filter(|value| matches!(value.to_ascii_lowercase(), 'a' | 'e' | 'i' | 'o' | 'u'))
-        .count();
-    (letters as f64 + vowels as f64 * 0.35).max(1.0)
 }
 
 #[cfg(test)]
@@ -243,17 +190,5 @@ mod tests {
         let lyrics = parse("[00:01.00][00:05.00]Chorus");
         assert_eq!(lyrics.lines.len(), 2);
         assert_eq!(lyrics.lines[1].start_ms, 5_000);
-    }
-
-    #[test]
-    fn estimates_words_for_line_synced() {
-        let lyrics = parse("[00:10.00]hold the night inside your glow\n[00:20.00]done");
-        let words = lyrics.lines[0].words.as_ref().unwrap();
-        assert_eq!(words.len(), 6);
-        assert_eq!(words[0].start_ms, 10_000);
-        assert!(words[5].end_ms <= 20_000);
-        assert!(words
-            .windows(2)
-            .all(|pair| pair[0].end_ms <= pair[1].start_ms));
     }
 }
