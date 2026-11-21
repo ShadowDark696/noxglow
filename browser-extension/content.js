@@ -127,6 +127,15 @@
     if (button) button.click();
   };
 
+  const ensurePlay = (tries) => {
+    const element = mediaElement();
+    if (element && !element.paused) return;
+    if (element && element.readyState >= 2) {
+      if (!clickButton("play-pause")) element.play().catch(() => {});
+    }
+    if (tries > 0) setTimeout(() => ensurePlay(tries - 1), 700);
+  };
+
   chrome.runtime.onMessage.addListener((message) => {
     if (!message || message.type !== "command") return;
     const element = mediaElement();
@@ -136,6 +145,9 @@
           if (element.paused) element.play().catch(() => {});
           else element.pause();
         }
+        break;
+      case "ensure-play":
+        ensurePlay(15);
         break;
       case "pause":
         if (element) element.pause();

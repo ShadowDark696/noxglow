@@ -45,8 +45,21 @@ async function openInPlayerTab(url) {
   const target = await findPlayerTab(
     (tabHost) => tabHost === host || (isYouTube(host) && isYouTube(tabHost)),
   );
-  if (target && target.id) chrome.tabs.update(target.id, { url, active: false });
-  else chrome.tabs.create({ url });
+  const tab =
+    target && target.id
+      ? await chrome.tabs.update(target.id, { url, active: false })
+      : await chrome.tabs.create({ url });
+  if (tab && tab.id) startWhenLoaded(tab.id);
+}
+
+function startWhenLoaded(tabId) {
+  const onUpdated = (updatedId, info) => {
+    if (updatedId !== tabId || info.status !== "complete") return;
+    chrome.tabs.onUpdated.removeListener(onUpdated);
+    chrome.tabs.sendMessage(tabId, { type: "command", action: "ensure-play" }).catch(() => {});
+  };
+  chrome.tabs.onUpdated.addListener(onUpdated);
+  setTimeout(() => chrome.tabs.onUpdated.removeListener(onUpdated), 30000);
 }
 
 async function connect() {
