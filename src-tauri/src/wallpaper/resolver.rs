@@ -90,6 +90,10 @@ async fn youtube(state: &AppState, track: &Track) -> Option<WallpaperMedia> {
             }
         }
     };
+    if is_pillarboxed(&state.http, &id).await {
+        tracing::info!(id, "music video is a still cover, using artwork");
+        return None;
+    }
     if let Some(url) = super::proxy::embed(&id) {
         tracing::info!(id, "music video embedded");
         return Some(WallpaperMedia {
@@ -104,4 +108,59 @@ async fn youtube(state: &AppState, track: &Track) -> Option<WallpaperMedia> {
         kind: WallpaperKind::Video,
         url,
     })
+}
+
+async fn is_pillarboxed(client: &reqwest::Client, id: &str) -> bool {
+    let url = format!("https://i.ytimg.com/vi/{id}/hqdefault.jpg");
+    let Ok(response) = client.get(url).send().await else {
+        return false;
+    };
+    let Ok(bytes) = response.bytes().await else {
+        return false;
+    };
+    let Ok(picture) = image::load_from_memory(&bytes) else {
+        return false;
+    };
+    has_side_bars(&picture.to_luma8())
+}
+
+fn has_side_bars(gray: &image::GrayImage) -> bool {
+    let (width, height) = gray.dimensions();
+    if width < 100 || height < 100 {
+        return false;
+    }
+    let band_top = height / 8;
+    let band_bottom = height - height / 8;
+    let side = width * 12 / 100;
+    let mean = |from: u32, to: u32| -> f64 {
+        let mut total = 0u64;
+        let mut count = 0u64;
+        for y in band_top..band_bottom {
+            for x in from..to {
+                total += gray.get_pixel(x, y)[0] as u64;
+                count += 1;
+            }
+        }
+        total as f64 / count.max(1) as f64
+    };
+    let left = mean(0, side);
+    let right = mean(width - side, width);
+    let center = mean(width * 35 / 100, width * 65 / 100);
+    left < 14.0 && right < 14.0 && center > 30.0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::has_side_bars;
+
+    #[test]
+    fn spots_black_side_bars() {
+        let mut picture = image::GrayImage::new(480, 360);
+        for (x, _, pixel) in picture.enumerate_pixels_mut() {
+            pixel[0] = if (120..360).contains(&x) { 160 } else { 4 };
+        }
+        assert!(has_side_bars(&picture));
+        let full = image::GrayImage::from_pixel(480, 360, image::Luma([120]));
+        assert!(!has_side_bars(&full));
+    }
 }

@@ -24,8 +24,11 @@
   const focus = $derived(Math.max(0, activeIndex));
   const activeLine = $derived(activeIndex >= 0 ? lines[activeIndex] : undefined);
   const activeVocal = $derived(activeIndex >= 0 ? vocals[activeIndex] : undefined);
-  const leadWords = $derived(activeVocal ? estimateWords(activeVocal.lead) : []);
-  const backgroundWords = $derived(activeVocal?.background ? estimateWords(activeVocal.background) : []);
+  const isWordSynced = $derived(Boolean(activeVocal?.lead.words?.length));
+  const leadWords = $derived(activeVocal && isWordSynced ? estimateWords(activeVocal.lead) : []);
+  const backgroundWords = $derived(
+    activeVocal?.background?.words?.length ? estimateWords(activeVocal.background) : [],
+  );
   const gapStart = $derived(activeLine ? sungEndMs(activeLine) : 0);
   const gapEnd = $derived(lines[activeIndex + 1]?.startMs ?? 0);
   const firstStart = $derived(lines[0]?.startMs ?? 0);
@@ -44,6 +47,8 @@
   const lineProgress = $derived(
     activeLine ? clamp01((positionMs - activeLine.startMs) / Math.max(1, gapStart - activeLine.startMs)) : 0,
   );
+
+  const sweepUnit = $derived(Math.round(lineProgress * 200) / 2);
 
   function clamp01(value: number): number {
     return Math.min(1, Math.max(0, value));
@@ -153,10 +158,17 @@
         class:glow={isActive && lineProgress > GLOW_AT}
         style:--distance={synced ? Math.min(4, Math.abs(index - focus)) : 0}
       >
-        {#if isActive}
+        {#if isActive && isWordSynced}
           <p class="vocal lead">{@render words(leadWords, "")}</p>
           {#if backgroundWords.length > 0}
             <p class="vocal background">{@render words(backgroundWords, "bg")}</p>
+          {:else if vocal.background}
+            <p class="vocal background sweep" style:--line-progress={sweepUnit}>{vocal.background.text}</p>
+          {/if}
+        {:else if isActive}
+          <p class="vocal lead sweep" style:--line-progress={sweepUnit}>{vocal.lead.text}</p>
+          {#if vocal.background}
+            <p class="vocal background sweep" style:--line-progress={sweepUnit}>{vocal.background.text}</p>
           {/if}
         {:else}
           <p class="vocal lead">{vocal.lead.text}</p>
@@ -199,7 +211,7 @@
     position: relative;
     width: 100%;
     height: 100%;
-    min-height: calc(260 * var(--u, 1px));
+    min-height: 0;
     overflow: hidden;
     padding-inline: var(--space-2);
     mask-image: linear-gradient(to bottom, transparent, #000 14%, #000 82%, transparent);
@@ -300,7 +312,7 @@
     transform: translate3d(0, -2px, 0) scale(1.06);
   }
 
-  .line.active .vocal {
+  .line.active .vocal:not(.sweep) {
     background: none;
     -webkit-text-fill-color: currentColor;
     color: transparent;

@@ -26,7 +26,8 @@
   {#if hosted.includes(ui.panel)}
     <div
       class="host"
-      class:below={ui.panel !== "lyrics" && ui.panel !== "settings"}
+      class:below={ui.panel !== "settings"}
+      class:fill={ui.panel === "lyrics"}
       class:center={ui.panel === "settings"}
       in:fly={{ y: 16, duration: 240 }}
       out:fly={{ y: 16, duration: 120 }}
@@ -78,7 +79,14 @@
     pointer-events: auto;
   }
 
+  .host.below.fill {
+    bottom: 2vh;
+  }
+
   .lyrics {
     width: min(900px, 92vw);
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
   }
 </style>

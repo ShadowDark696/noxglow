@@ -80,7 +80,8 @@
     align-content: center;
     justify-items: center;
     gap: var(--space-4);
-    min-height: 260px;
+    height: 100%;
+    min-height: 160px;
     padding: var(--space-5) var(--space-3);
     overflow: visible;
   }
