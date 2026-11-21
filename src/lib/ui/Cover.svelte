@@ -8,13 +8,15 @@
 
   let { url, title = "", radius = 12, size = "100%" }: Props = $props();
 
+  let failedUrl = $state<string | null>(null);
+  const shown = $derived(url && url !== failedUrl ? url : null);
   const dimension = $derived(typeof size === "number" ? `${size}px` : size);
   const initial = $derived((Array.from(title.trim().replace(/^[^\p{L}\p{N}]+/u, ""))[0] ?? "").toUpperCase());
 </script>
 
 <div class="cover" style:width={dimension} style:height={dimension} style:border-radius="{radius}px">
-  {#if url}
-    <img src={url} alt={title} draggable="false" />
+  {#if shown}
+    <img src={shown} alt="" draggable="false" onerror={() => (failedUrl = shown)} />
   {:else}
     <span>{initial}</span>
   {/if}

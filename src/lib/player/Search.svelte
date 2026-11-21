@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { closePanel } from "@/lib/stores/ui.svelte";
   import type { SearchResult } from "@shared/contract";
   import { fly } from "svelte/transition";
   import { glass } from "@/lib/glass/glassAction";
@@ -50,6 +51,11 @@
   function focusOnMount(element: HTMLInputElement): void {
     if (shouldFocus) element.focus();
   }
+
+  function pick(play: () => unknown): void {
+    play();
+    closePanel();
+  }
 </script>
 
 <div class="search">
@@ -89,7 +95,7 @@
         <h4>{t("topResults")}</h4>
         <div class="row">
           {#each result.top.slice(0, 10) as track (track.id)}
-            <button class="card" onclick={() => playTrack(track)}>
+            <button class="card" onclick={() => pick(() => playTrack(track))}>
               <span class="art">
                 <Cover url={track.artworkUrl} title={track.title} radius={scaled(12)} />
                 <span class="play"><Icon name="play" size={scaled(16)} filled /></span>
@@ -114,7 +120,7 @@
         <h4>{t("albums")}</h4>
         <div class="row">
           {#each result.albums.slice(0, 10) as album (album.id)}
-            <button class="card" onclick={() => playAlbum(album.id, source)}>
+            <button class="card" onclick={() => pick(() => playAlbum(album.id, source))}>
               <Cover url={album.artworkUrl || null} title={album.title} radius={scaled(12)} />
               <b>{album.title}</b>
               <i>{albumSubtitle(album.year, album.kind)}</i>
