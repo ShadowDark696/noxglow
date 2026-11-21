@@ -227,6 +227,7 @@ pub enum PlayerDesign {
     Tile,
     Showcase,
     Pocket,
+    Stage,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]

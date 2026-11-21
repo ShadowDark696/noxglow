@@ -238,4 +238,92 @@
     transform: scaleY(1.35);
     font-size: 1.1em;
   }
+
+  .look-reveal {
+    font-family: var(--font-ui);
+    font-weight: 900;
+    line-height: 1.02;
+    text-align: left;
+    letter-spacing: -0.02em;
+    text-shadow: 0 4px 30px rgba(0, 0, 0, 0.35);
+  }
+
+  .look-reveal .lyric-word {
+    margin: 0 0.22em 0 0;
+    background: none;
+    -webkit-text-fill-color: currentColor;
+    color: #fff;
+    transition: opacity 260ms ease-out;
+  }
+
+  .look-reveal .lyric-word[data-state="future"] {
+    opacity: 0.35;
+  }
+
+  .look-glow-stack {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    font-family: var(--font-ui);
+    font-weight: 900;
+    line-height: 0.92;
+    text-transform: lowercase;
+    letter-spacing: -0.02em;
+  }
+
+  .look-glow-stack .lyric-word {
+    background: none;
+    -webkit-text-fill-color: currentColor;
+    color: #fff;
+    transform: rotate(calc((var(--i) - 2) * 2.5deg)) scale(calc(0.86 + var(--p) * 0.14));
+    filter: blur(calc((1 - var(--p)) * 2px));
+    opacity: calc(0.35 + var(--p) * 0.65);
+    text-shadow:
+      0 0 calc(var(--p) * 18px) rgba(255, 255, 255, 0.85),
+      0 0 calc(var(--p) * 42px) var(--np-accent, #fff);
+  }
+
+  .look-word-pop {
+    font-family: var(--font-ui);
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .look-word-pop .lyric-word {
+    background: none;
+    -webkit-text-fill-color: currentColor;
+    color: #fff;
+    font-size: 1.5em;
+    text-shadow:
+      0 0 18px rgba(255, 255, 255, 0.6),
+      0 6px 24px rgba(0, 0, 0, 0.5);
+  }
+
+  .look-kinetic {
+    font-family: var(--font-ui);
+    font-weight: 900;
+    letter-spacing: -0.01em;
+  }
+
+  .look-kinetic .lyric-word {
+    background: none;
+    -webkit-text-fill-color: currentColor;
+    color: #fff;
+    transition:
+      transform 380ms cubic-bezier(0.16, 1, 0.3, 1),
+      opacity 380ms ease-out,
+      filter 380ms ease-out;
+  }
+
+  .look-kinetic .lyric-word[data-state="future"] {
+    opacity: 0;
+    filter: blur(8px);
+    transform: translateY(0.5em) scale(0.9);
+  }
+
+  .look-kinetic .lyric-word[data-state="now"] {
+    color: var(--np-accent, #fff);
+    transform: translateY(-0.06em) scale(1.08);
+  }
 }

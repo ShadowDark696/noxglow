@@ -60,7 +60,26 @@
       <span class="spinner" aria-label={t("search")}></span>
     {/if}
   </label>
-  {#if result}
+  {#if loading && !result}
+    <div
+      class="results"
+      use:glass={{ radius: scaled(26), variant: "menu" }}
+      transition:fly={{ y: 12, duration: 220 }}
+    >
+      {#each [0, 1] as row (row)}
+        <span class="skeleton-title"></span>
+        <div class="row">
+          {#each [0, 1, 2, 3, 4] as cell (cell)}
+            <div class="card">
+              <span class="skeleton-art" class:round={row === 1}></span>
+              <span class="skeleton-line"></span>
+              <span class="skeleton-line short"></span>
+            </div>
+          {/each}
+        </div>
+      {/each}
+    </div>
+  {:else if result}
     <div
       class="results"
       use:glass={{ radius: scaled(26), variant: "menu" }}
@@ -219,6 +238,51 @@
   .card:hover .play {
     opacity: 1;
     transform: scale(1);
+  }
+
+  .skeleton-title,
+  .skeleton-art,
+  .skeleton-line {
+    display: block;
+    border-radius: calc(8 * var(--u, 1px));
+    background: linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.06) 0%,
+      rgba(255, 255, 255, 0.16) 50%,
+      rgba(255, 255, 255, 0.06) 100%
+    );
+    background-size: 200% 100%;
+    animation: shimmer 1.2s linear infinite;
+  }
+
+  .skeleton-title {
+    width: calc(110 * var(--u, 1px));
+    height: calc(15 * var(--u, 1px));
+  }
+
+  .skeleton-art {
+    aspect-ratio: 1;
+    margin-bottom: calc(6 * var(--u, 1px));
+    border-radius: calc(12 * var(--u, 1px));
+  }
+
+  .skeleton-art.round {
+    border-radius: 50%;
+  }
+
+  .skeleton-line {
+    height: calc(10 * var(--u, 1px));
+    margin-top: calc(4 * var(--u, 1px));
+  }
+
+  .skeleton-line.short {
+    width: 60%;
+  }
+
+  @keyframes shimmer {
+    to {
+      background-position: -200% 0;
+    }
   }
 
   .artist {

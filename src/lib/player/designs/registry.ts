@@ -15,6 +15,7 @@ export const designLoaders: Record<PlayerDesign, DesignLoader> = {
   tile: () => import("./Tile.svelte"),
   showcase: () => import("./Showcase.svelte"),
   pocket: () => import("./Pocket.svelte"),
+  stage: () => import("./Stage.svelte"),
 };
 
 export const floatingDesigns: PlayerDesign[] = ["tile", "pocket"];

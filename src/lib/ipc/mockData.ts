@@ -75,6 +75,7 @@ function requestedDesign(): PlayerDesign {
     "tile",
     "showcase",
     "pocket",
+    "stage",
   ];
   return designs.find((design) => design === requested) ?? "albums";
 }

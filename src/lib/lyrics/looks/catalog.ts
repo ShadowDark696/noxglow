@@ -71,7 +71,14 @@ export const extraLooks: LyricLook[] = [
   look("tall-white", "Tall White", "stretch", "shrink", 640),
 ];
 
-export const allLooks: LyricLook[] = [...baseLooks, ...extraLooks];
+export const kineticLooks: LyricLook[] = [
+  look("reveal", "Reveal", "rise", "fade", 520),
+  look("glow-stack", "Glow Stack", "blurIn", "blur", 620),
+  look("word-pop", "Word Pop", "pop", "shrink", 260),
+  look("kinetic", "Kinetic", "fade", "fade", 360),
+];
+
+export const allLooks: LyricLook[] = [...kineticLooks, ...baseLooks, ...extraLooks];
 
 export function findLook(id: string): LyricLook {
   return allLooks.find((entry) => entry.id === id) ?? baseLooks[0]!;

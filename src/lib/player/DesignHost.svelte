@@ -5,7 +5,7 @@
   const design = $derived(settingsState.current?.player.design ?? "albums");
   const position = $derived(settingsState.current?.player.position ?? { x: 0.5, y: 0.5 });
   const isFloating = $derived(floatingDesigns.includes(design));
-  const isFullBleed = $derived(design === "albums" || design === "albums-dark");
+  const isFullBleed = $derived(design === "albums" || design === "albums-dark" || design === "stage");
   const loading = $derived(designLoaders[design]());
 </script>
 

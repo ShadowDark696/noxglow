@@ -28,29 +28,73 @@
   let hasDragged = false;
   let hasCentered = false;
 
+  interface FlowItem {
+    id: string;
+    artworkUrl: string | null;
+    title: string;
+    subtitle: string;
+    play: (() => void) | null;
+  }
+
   const albums = $derived(library.albums);
-  const lastIndex = $derived(Math.max(0, albums.length - 1));
-  const activeIndex = $derived(clamp(Math.round(position), 0, lastIndex));
-  const geometry = $derived({ half: Math.floor(visibleCount / 2), cardPx: cardSize * viewport.unit });
-  const ghosts = [0, 1, 2, 3, 4];
-  const sideOrder = [2, 0, -1, 1, 3];
   const songs = $derived.by(() => {
+    const queue = library.upNext.filter((song) => song.id !== nowPlaying.track?.id);
     const seen: string[] = [nowPlaying.track?.artworkUrl ?? ""];
-    return library.upNext.filter((song) => {
+    const fresh = queue.filter((song) => {
       const key = song.artworkUrl ?? song.id;
-      if (song.id === nowPlaying.track?.id || seen.includes(key)) return false;
+      if (seen.includes(key)) return false;
       seen.push(key);
       return true;
     });
+    return [...fresh, ...queue.filter((song) => !fresh.includes(song))];
   });
   const isSongMode = $derived(
     albums.length === 0 ||
-      ((nowPlaying.track?.source === "ytmusic" || nowPlaying.track?.source === "soundcloud") &&
-        songs.length >= 4),
+      nowPlaying.track?.source === "ytmusic" ||
+      nowPlaying.track?.source === "soundcloud",
   );
+  const items = $derived.by((): FlowItem[] => {
+    if (!isSongMode) {
+      return albums.map((album) => ({
+        id: album.id,
+        artworkUrl: album.artworkUrl || null,
+        title: album.title,
+        subtitle: albumSubtitle(album.year, album.kind),
+        play: () => playAlbum(album.id, "auto"),
+      }));
+    }
+    const track = nowPlaying.track;
+    if (!track) return [];
+    return [
+      { id: track.id, artworkUrl: track.artworkUrl, title: track.title, subtitle: track.artist, play: null },
+      ...songs.map((song) => ({
+        id: song.id,
+        artworkUrl: song.artworkUrl,
+        title: song.title,
+        subtitle: song.artist,
+        play: () => playTrack(song),
+      })),
+    ];
+  });
+  const lastIndex = $derived(Math.max(0, items.length - 1));
+  const activeIndex = $derived(clamp(Math.round(position), 0, lastIndex));
+  const geometry = $derived({ half: Math.floor(visibleCount / 2), cardPx: cardSize * viewport.unit });
+  const ghosts = [0, 1, 2, 3, 4];
+  const leading = [-2, -1];
+
+  let lastTrackId: string | undefined;
 
   $effect(() => {
-    if (hasCentered || albums.length === 0) return;
+    const id = nowPlaying.track?.id;
+    if (!isSongMode || id === lastTrackId) return;
+    lastTrackId = id;
+    stopSpring?.stop();
+    position = 0;
+    target = 0;
+  });
+
+  $effect(() => {
+    if (hasCentered || isSongMode || albums.length === 0) return;
     hasCentered = true;
     position = Math.min(2, lastIndex);
     target = position;
@@ -104,8 +148,7 @@
   function activate(index: number): void {
     if (hasDragged) return;
     if (index !== activeIndex) return goTo(index);
-    const album = albums[index];
-    if (album) playAlbum(album.id, "auto");
+    items[index]?.play?.();
   }
 </script>
 
@@ -122,42 +165,35 @@
     onpointerup={onPointerUp}
     onpointerleave={onPointerUp}
   >
-    {#if isSongMode}
+    {#if items.length === 0}
       {#each ghosts as ghost (ghost)}
-        {@const song = ghost === 2 ? undefined : songs[sideOrder[ghost] ?? 0]}
         <div class="card ghost" class:center={ghost === 2} style={cardStyle(ghost - 2, geometry)}>
-          {#if song}
-            <button class="song" onclick={() => playTrack(song)} aria-label={song.title}>
-              <Cover url={song.artworkUrl} title={song.title} radius={scaled(13)} />
-            </button>
-          {:else if ghost === 2 && nowPlaying.track}
-            <Cover url={nowPlaying.track.artworkUrl} title={nowPlaying.track.title} radius={scaled(13)} />
-            <span class="caption">
-              <b>{nowPlaying.track.title}</b>
-              <i>{nowPlaying.track.artist}</i>
-            </span>
-          {:else}
-            <div class="ghost-art"><Icon name="music" size={scaled(ghost === 2 ? 44 : 34)} /></div>
-            <span class="caption">
-              <b>{ghost === 2 ? t("nothingPlaying") : ""}</b>
-              <i></i>
-            </span>
-          {/if}
+          <div class="ghost-art"><Icon name="music" size={scaled(ghost === 2 ? 44 : 34)} /></div>
+          <span class="caption">
+            <b>{ghost === 2 ? t("nothingPlaying") : ""}</b>
+            <i></i>
+          </span>
+        </div>
+      {/each}
+    {:else if isSongMode}
+      {#each leading as offset (offset)}
+        <div class="card ghost" style={cardStyle(offset - position, geometry)}>
+          <div class="ghost-art"><Icon name="music" size={scaled(34)} /></div>
         </div>
       {/each}
     {/if}
-    {#each isSongMode ? [] : albums as album, index (album.id)}
+    {#each items as item, index (item.id)}
       <button
         class="card"
         class:center={index === activeIndex}
-        style="{cardStyle(index - position, geometry)} --art: url('{album.artworkUrl}')"
+        style={cardStyle(index - position, geometry)}
         onclick={() => activate(index)}
-        aria-label={album.title}
+        aria-label={item.title}
       >
-        <Cover url={album.artworkUrl || null} title={album.title} radius={scaled(13)} />
+        <Cover url={item.artworkUrl} title={item.title} radius={scaled(13)} />
         <span class="caption">
-          <b>{album.title}</b>
-          <i>{albumSubtitle(album.year, album.kind)}</i>
+          <b>{item.title}</b>
+          <i>{item.subtitle}</i>
         </span>
       </button>
     {/each}
@@ -165,11 +201,11 @@
   {#if tools}
     <div class="strip">
       <div class="dots">
-        {#each albums.slice(0, 12) as album, index (album.id)}
+        {#each items.slice(0, 12) as item, index (item.id)}
           <button
             class="dot"
             class:on={index === Math.min(activeIndex, 11)}
-            aria-label={album.title}
+            aria-label={item.title}
             onclick={() => goTo(index)}
           ></button>
         {/each}
@@ -180,16 +216,6 @@
 </div>
 
 <style>
-  .song {
-    display: block;
-    pointer-events: auto;
-    width: 100%;
-    padding: 0;
-    border: 0;
-    background: none;
-    cursor: pointer;
-  }
-
   .flow {
     width: 100%;
     user-select: none;

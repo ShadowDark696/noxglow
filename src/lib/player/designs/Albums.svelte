@@ -2,6 +2,7 @@
   import { fade } from "svelte/transition";
   import { setSettings } from "@/lib/ipc/client";
   import LyricsStage from "@/lib/lyrics/LyricsStage.svelte";
+  import { lyricsState } from "@/lib/stores/lyrics.svelte";
   import { settingsState } from "@/lib/stores/settings.svelte";
   import { toggleCompact, togglePanel, ui } from "@/lib/stores/ui.svelte";
   import { scaled } from "@/lib/stores/viewport.svelte";
@@ -15,11 +16,13 @@
 
   interface Props {
     isDark?: boolean;
+    isStage?: boolean;
   }
 
-  let { isDark = false }: Props = $props();
+  let { isDark = false, isStage = false }: Props = $props();
 
-  const isLyrics = $derived(ui.panel === "lyrics");
+  const hasLyrics = $derived((lyricsState.current?.lines.length ?? 0) > 0);
+  const isLyrics = $derived(isStage ? hasLyrics && ui.panel !== "lyrics" : ui.panel === "lyrics");
   const isSearching = $derived(ui.panel === "search");
   const edge = $derived(settingsState.current?.edge);
 
@@ -43,7 +46,7 @@
   </div>
 {/snippet}
 
-<div class="design" class:dark={isDark}>
+<div class="design" class:dark={isDark} class:stage-layout={isStage}>
   {#if !ui.isCompact}
     <div class="list" transition:fade={{ duration: 200 }}><UpNext /></div>
   {/if}
@@ -137,6 +140,23 @@
 
   .stage {
     min-width: 0;
+  }
+
+  .stage-layout .lyrics-mode {
+    width: calc(860 * var(--u, 1px));
+    height: calc(330 * var(--u, 1px));
+    margin-left: calc(60 * var(--u, 1px));
+    padding-left: 0;
+    gap: calc(48 * var(--u, 1px));
+  }
+
+  .stage-layout .stage :global(.lyric-line) {
+    text-align: left;
+    justify-self: start;
+  }
+
+  .stage-layout .stage :global(.stage) {
+    justify-items: start;
   }
 
   .list {

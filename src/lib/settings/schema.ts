@@ -29,6 +29,7 @@ const designs = [
   "tile",
   "showcase",
   "pocket",
+  "stage",
 ];
 
 export const sections: { id: SectionId; label: Key; fields: Field[] }[] = [

@@ -101,7 +101,8 @@ export type PlayerDesign =
   | "vision"
   | "tile"
   | "showcase"
-  | "pocket";
+  | "pocket"
+  | "stage";
 
 export type EdgeColorMode = "artwork" | "custom";
 export type WallpaperFallback = "artwork-blur" | "aurora" | "system";

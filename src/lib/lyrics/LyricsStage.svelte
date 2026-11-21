@@ -1,12 +1,14 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { t } from "@/lib/i18n/index.svelte";
-  import { interpolatedPositionMs } from "@/lib/stores/nowPlaying.svelte";
+  import { interpolatedPositionMs, nowPlaying } from "@/lib/stores/nowPlaying.svelte";
   import { lyricsState } from "@/lib/stores/lyrics.svelte";
   import { settingsState } from "@/lib/stores/settings.svelte";
   import { estimateWords, findActiveLineIndex, wordProgress } from "./engine";
   import { findLook } from "./looks/catalog";
   import "./looks.css";
+
+  const LEAD_MS = 220;
 
   let positionMs = $state(0);
 
@@ -17,6 +19,15 @@
   const activeLine = $derived(activeIndex >= 0 ? lines[activeIndex] : undefined);
   const upcoming = $derived(activeIndex >= 0 ? lines[activeIndex + 1] : lines[0]);
   const words = $derived(activeLine ? estimateWords(activeLine) : []);
+  const isSingleWord = $derived(look.id === "word-pop");
+  const currentWord = $derived([...words].reverse().find((word) => word.startMs <= positionMs) ?? words[0]);
+  const shownWords = $derived(isSingleWord ? (currentWord ? [currentWord] : []) : words);
+
+  function wordState(startMs: number, endMs: number): string {
+    if (positionMs >= endMs) return "past";
+    if (positionMs >= startMs) return "now";
+    return "future";
+  }
 
   function playIn(element: HTMLElement) {
     look.enter(element);
@@ -29,21 +40,28 @@
 
   onMount(() => {
     let frame = requestAnimationFrame(function tick() {
-      positionMs = interpolatedPositionMs();
+      positionMs = interpolatedPositionMs() + (nowPlaying.isPlaying ? LEAD_MS : 0);
       frame = requestAnimationFrame(tick);
     });
     return () => cancelAnimationFrame(frame);
   });
 </script>
 
-<section class="stage" style:--size={size}>
+<section class="stage" class:paused={!nowPlaying.isPlaying} style:--size={size}>
   {#if lines.length === 0}
     <p class="empty">{t("noLyrics")}</p>
   {:else}
-    {#key activeIndex}
+    {#key isSingleWord ? `${activeIndex}:${currentWord?.startMs}` : activeIndex}
       <div class="lyric-line look-{look.id}" use:playIn out:playOut>
-        {#each words as word (word.startMs)}
-          <span class="lyric-word" style:--p={wordProgress(word, positionMs)}>{word.text}</span>
+        {#each shownWords as word, index (word.startMs)}
+          <span
+            class="lyric-word"
+            data-state={wordState(word.startMs, word.endMs)}
+            style:--p={wordProgress(word, positionMs)}
+            style:--i={index}
+          >
+            {word.text}
+          </span>
         {/each}
       </div>
     {/key}
@@ -56,25 +74,31 @@
 <style>
   .stage {
     position: relative;
+    container-type: inline-size;
     display: grid;
     align-content: center;
     justify-items: center;
     gap: var(--space-4);
     min-height: 220px;
     padding: var(--space-5);
-    overflow: hidden;
+    overflow: visible;
+  }
+
+  .paused :global(*) {
+    animation-play-state: paused !important;
   }
 
   .lyric-line {
     grid-area: 1 / 1;
-    font-size: calc(clamp(28px, 4vw, 64px) * var(--size));
-    max-width: 90%;
+    font-size: calc(clamp(20px, 8cqi, 64px) * var(--size));
+    max-width: 100%;
+    overflow-wrap: anywhere;
   }
 
   .next {
     grid-area: 2 / 1;
     align-self: start;
-    font-size: calc(clamp(14px, 1.5vw, 22px) * var(--size));
+    font-size: calc(clamp(12px, 3.2cqi, 22px) * var(--size));
     opacity: 0.45;
     text-align: center;
   }
