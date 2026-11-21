@@ -59,7 +59,7 @@ pub fn hide_all(app: &AppHandle) {
 
 fn set_window_visible(window: &WebviewWindow, visible: bool) {
     if visible {
-        let _ = window.show();
+        crate::windows::show_passive(window);
     } else {
         let _ = window.hide();
     }

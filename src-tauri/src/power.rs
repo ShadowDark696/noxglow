@@ -8,13 +8,22 @@ use tauri::{AppHandle, Manager};
 pub fn spawn(app: AppHandle) {
     tokio::spawn(async move {
         let mut last: Option<PowerState> = None;
+        let mut pending: Option<PowerState> = None;
         let mut interval = tokio::time::interval(Duration::from_millis(2000));
         loop {
             interval.tick().await;
             let current = snapshot();
             if last == Some(current) {
+                pending = None;
                 continue;
             }
+            let entering_fullscreen =
+                current.fullscreen_app && !last.map(|value| value.fullscreen_app).unwrap_or(false);
+            if entering_fullscreen && pending != Some(current) {
+                pending = Some(current);
+                continue;
+            }
+            pending = None;
             last = Some(current);
             tracing::debug!(
                 on_battery = current.on_battery,
@@ -39,14 +48,14 @@ fn apply(app: &AppHandle, state: PowerState) {
             if state.fullscreen_app {
                 let _ = window.hide();
             } else {
-                let _ = window.show();
+                crate::windows::show_passive(&window);
             }
         }
         if let Some(window) = app.get_webview_window(crate::windows::wallpaper::LABEL) {
             if state.fullscreen_app {
                 let _ = window.hide();
             } else {
-                let _ = window.show();
+                crate::windows::show_passive(&window);
             }
         }
     }

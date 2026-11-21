@@ -45,6 +45,24 @@ pub fn open_settings(app: &AppHandle) {
     });
 }
 
+#[cfg(target_os = "windows")]
+pub fn show_passive(window: &tauri::WebviewWindow) {
+    use windows::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_SHOWNOACTIVATE};
+    match window.hwnd() {
+        Ok(hwnd) => unsafe {
+            let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+        },
+        Err(_) => {
+            let _ = window.show();
+        }
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn show_passive(window: &tauri::WebviewWindow) {
+    let _ = window.show();
+}
+
 pub fn open_tray_popover(app: &AppHandle) {
     if let Some(window) = app.get_webview_window(tray::LABEL) {
         let _ = window.show();
