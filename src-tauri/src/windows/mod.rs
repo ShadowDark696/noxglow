@@ -28,17 +28,21 @@ pub fn open_settings(app: &AppHandle) {
         let _ = window.set_focus();
         return;
     }
-    let builder = WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("index.html".into()))
-        .title("Noxglow settings")
-        .inner_size(920.0, 640.0)
-        .resizable(true)
-        .center()
-        .focused(true)
-        .always_on_top(true)
-        .visible(true);
-    if let Err(error) = builder.build() {
-        tracing::warn!(%error, "settings window failed");
-    }
+    let handle = app.clone();
+    std::thread::spawn(move || {
+        let builder =
+            WebviewWindowBuilder::new(&handle, "settings", WebviewUrl::App("index.html".into()))
+                .title("Noxglow settings")
+                .inner_size(920.0, 640.0)
+                .resizable(true)
+                .center()
+                .focused(true)
+                .always_on_top(true)
+                .visible(true);
+        if let Err(error) = builder.build() {
+            tracing::warn!(%error, "settings window failed");
+        }
+    });
 }
 
 pub fn open_tray_popover(app: &AppHandle) {
