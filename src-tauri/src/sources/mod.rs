@@ -18,7 +18,8 @@ fn effective_source(state: &AppState, source: SourceId) -> SourceId {
         return source;
     }
     match state.now_playing().track.map(|track| track.source) {
-        Some(SourceId::SpotifyWeb | SourceId::Amazon) | None => SourceId::Auto,
+        Some(SourceId::SpotifyWeb | SourceId::Amazon) => SourceId::Auto,
+        Some(SourceId::Auto) | None => SourceId::Ytmusic,
         Some(playing) => playing,
     }
 }

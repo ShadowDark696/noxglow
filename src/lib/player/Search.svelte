@@ -21,20 +21,30 @@
   let query = $state("");
   let result = $state<SearchResult | null>(null);
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let loading = $state(false);
+  let ticket = 0;
 
   const source = $derived(settingsState.current?.source ?? "auto");
-  const shownSource = $derived(source === "auto" ? (nowPlaying.track?.source ?? "auto") : source);
+  const shownSource = $derived(source === "auto" ? (nowPlaying.track?.source ?? "ytmusic") : source);
   const placeholder = $derived(sourceName(shownSource) ? `Search ${sourceName(shownSource)}` : t("search"));
 
   function onInput(): void {
     clearTimeout(timer);
+    const current = ++ticket;
     if (query.trim().length < 2) {
       result = null;
+      loading = false;
       return;
     }
+    loading = true;
     timer = setTimeout(async () => {
-      result = await search(query.trim(), source);
-    }, 260);
+      try {
+        const found = await search(query.trim(), source);
+        if (current === ticket) result = found;
+      } finally {
+        if (current === ticket) loading = false;
+      }
+    }, 220);
   }
 
   function focusOnMount(element: HTMLInputElement): void {
@@ -46,6 +56,9 @@
   <label class="field" use:glass={{ radius: 999, variant: "menu" }}>
     <Icon name="search" size={scaled(15)} />
     <input bind:value={query} oninput={onInput} {placeholder} use:focusOnMount />
+    {#if loading}
+      <span class="spinner" aria-label={t("search")}></span>
+    {/if}
   </label>
   {#if result}
     <div
@@ -117,6 +130,21 @@
     font: inherit;
     font-size: calc(13.5 * var(--u, 1px));
     font-weight: 500;
+  }
+
+  .spinner {
+    width: calc(14 * var(--u, 1px));
+    height: calc(14 * var(--u, 1px));
+    border: calc(2 * var(--u, 1px)) solid rgba(255, 255, 255, 0.25);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+  }
+
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
   }
 
   input::placeholder {
