@@ -19,6 +19,10 @@ struct SearchResult {
 struct Song {
     #[serde(default)]
     id: i64,
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    duration: u64,
 }
 
 #[derive(Debug, Deserialize)]
@@ -50,7 +54,10 @@ pub async fn fetch(client: &reqwest::Client, track: &Track) -> Option<Lyrics> {
         .json()
         .await
         .ok()?;
-    let song = search.result?.songs.into_iter().next()?;
+    let song = search.result?.songs.into_iter().find(|song| {
+        crate::lyrics::providers::same_song(&track.title, &song.name)
+            && crate::lyrics::providers::close_duration(track, song.duration)
+    })?;
     let payload: LyricPayload = client
         .get("https://music.163.com/api/song/lyric")
         .header("Referer", HEADERS_REFERER)

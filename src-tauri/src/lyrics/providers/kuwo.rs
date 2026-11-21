@@ -11,6 +11,10 @@ struct SearchPayload {
 struct Entry {
     #[serde(default, rename = "MUSICRID")]
     music_id: String,
+    #[serde(default, rename = "SONGNAME")]
+    name: String,
+    #[serde(default, rename = "DURATION")]
+    duration: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -55,7 +59,12 @@ pub async fn fetch(client: &reqwest::Client, track: &Track) -> Option<Lyrics> {
         .ok()?;
     let id = search
         .abslist
-        .first()?
+        .iter()
+        .find(|entry| {
+            let found_ms = entry.duration.trim().parse::<u64>().unwrap_or(0) * 1000;
+            crate::lyrics::providers::same_song(&track.title, &entry.name)
+                && crate::lyrics::providers::close_duration(track, found_ms)
+        })?
         .music_id
         .trim_start_matches("MUSIC_")
         .to_string();

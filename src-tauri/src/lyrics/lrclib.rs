@@ -16,6 +16,8 @@ struct Record {
     #[serde(rename = "plainLyrics")]
     plain_lyrics: Option<String>,
     #[serde(default)]
+    duration: f64,
+    #[serde(default)]
     instrumental: bool,
 }
 
@@ -38,7 +40,26 @@ pub async fn fetch(client: &reqwest::Client, track: &Track) -> Option<Lyrics> {
             return Some(lyrics);
         }
     }
-    search_one(client, &track.artist, &track.title, track.duration_ms).await
+    let title = crate::lyrics::providers::clean_title(&track.title);
+    let artist = crate::lyrics::providers::main_artist(&track.artist);
+    if title != track.title || artist != track.artist {
+        let response = client
+            .get(format!("{BASE}/get"))
+            .query(&[
+                ("artist_name", artist.as_str()),
+                ("track_name", title.as_str()),
+                ("duration", &duration.to_string()),
+            ])
+            .send()
+            .await
+            .ok()?;
+        if response.status().is_success() {
+            if let Some(lyrics) = response.json::<Record>().await.ok().and_then(convert) {
+                return Some(lyrics);
+            }
+        }
+    }
+    search_one(client, &artist, &title, track.duration_ms).await
 }
 
 pub async fn search(client: &reqwest::Client, query: &str) -> Vec<Lyrics> {
@@ -73,14 +94,18 @@ async fn search_one(
         .await
         .ok()?;
     let mut records: Vec<Record> = response.json().await.ok()?;
-    let seconds = duration_ms / 1000;
+    records.retain(|record| {
+        let found_ms = (record.duration * 1000.0) as u64;
+        crate::lyrics::providers::same_song(title, &record.track_name)
+            && (duration_ms == 0 || found_ms == 0 || duration_ms.abs_diff(found_ms) <= 6_000)
+    });
     records.sort_by_key(|record| {
-        let text = record.track_name.to_ascii_lowercase();
-        let artist_text = record.artist_name.to_ascii_lowercase();
-        let title_match = text == title.to_ascii_lowercase();
-        let artist_match = artist_text.contains(&artist.to_ascii_lowercase());
-        let synced = record.synced_lyrics.is_some();
-        (!(title_match && artist_match && synced), !synced, seconds)
+        let artist_match = record
+            .artist_name
+            .to_lowercase()
+            .contains(&artist.to_lowercase());
+        let gap = ((record.duration * 1000.0) as u64).abs_diff(duration_ms);
+        (!artist_match, record.synced_lyrics.is_none(), gap)
     });
     records.into_iter().find_map(convert)
 }

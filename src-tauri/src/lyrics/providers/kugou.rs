@@ -21,7 +21,18 @@ pub async fn fetch(client: &reqwest::Client, track: &Track) -> Option<Lyrics> {
         .json()
         .await
         .ok()?;
-    let candidate = search.get("candidates")?.as_array()?.first()?;
+    let candidate = search.get("candidates")?.as_array()?.iter().find(|item| {
+        let name = item
+            .get("song")
+            .and_then(|value| value.as_str())
+            .unwrap_or_default();
+        let found_ms = item
+            .get("duration")
+            .and_then(|value| value.as_u64())
+            .unwrap_or(0);
+        crate::lyrics::providers::same_song(&track.title, name)
+            && crate::lyrics::providers::close_duration(track, found_ms)
+    })?;
     let id = value_text(candidate.get("id")?)?;
     let access_key = value_text(candidate.get("accesskey")?)?;
     let download: Value = client

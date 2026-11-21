@@ -17,7 +17,15 @@ pub async fn fetch(client: &reqwest::Client, track: &Track) -> Option<Lyrics> {
         .get("response")?
         .get("hits")?
         .as_array()?
-        .first()?
+        .iter()
+        .find(|hit| {
+            let title = hit
+                .get("result")
+                .and_then(|result| result.get("title"))
+                .and_then(|value| value.as_str())
+                .unwrap_or_default();
+            crate::lyrics::providers::same_song(&track.title, title)
+        })?
         .get("result")?
         .get("url")?
         .as_str()?;

@@ -66,9 +66,98 @@ pub fn from_plain(text: &str, source: &str) -> Option<Lyrics> {
 }
 
 pub fn query(track: &Track) -> String {
-    format!("{} {}", track.title.trim(), track.artist.trim())
-        .trim()
-        .to_string()
+    format!(
+        "{} {}",
+        clean_title(&track.title),
+        main_artist(&track.artist)
+    )
+    .trim()
+    .to_string()
+}
+
+pub fn clean_title(title: &str) -> String {
+    let mut text = title.to_string();
+    for (open, close) in [('(', ')'), ('[', ']')] {
+        while let (Some(start), Some(end)) = (text.find(open), text.find(close)) {
+            if end <= start {
+                break;
+            }
+            let inner = text[start + 1..end].to_ascii_lowercase();
+            let noise = [
+                "from", "feat", "ft.", "with", "remaster", "official", "video", "audio", "lyric",
+                "live", "version", "edit", "prod",
+            ]
+            .iter()
+            .any(|word| inner.contains(word));
+            if !noise {
+                break;
+            }
+            text.replace_range(start..=end, " ");
+        }
+    }
+    if let Some(index) = text.find(" - ") {
+        let tail = text[index..].to_ascii_lowercase();
+        if ["remaster", "live", "version", "edit", "mix"]
+            .iter()
+            .any(|word| tail.contains(word))
+        {
+            text.truncate(index);
+        }
+    }
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+pub fn main_artist(artist: &str) -> String {
+    let lower = artist.to_lowercase();
+    let mut end = artist.len();
+    for separator in [" y ", " & ", ", ", " feat", " ft.", " x ", " and ", " con "] {
+        if let Some(index) = lower.find(separator) {
+            end = end.min(index);
+        }
+    }
+    artist[..end].trim().to_string()
+}
+
+pub fn same_song(wanted: &str, found: &str) -> bool {
+    let normalize = |text: &str| {
+        clean_title(text)
+            .to_lowercase()
+            .chars()
+            .filter(|value| value.is_alphanumeric())
+            .collect::<String>()
+    };
+    let wanted = normalize(wanted);
+    let found = normalize(found);
+    !wanted.is_empty() && (found.contains(&wanted) || wanted.contains(&found)) && !found.is_empty()
+}
+
+pub fn close_duration(track: &Track, found_ms: u64) -> bool {
+    track.duration_ms == 0 || found_ms == 0 || track.duration_ms.abs_diff(found_ms) <= 6_000
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{clean_title, main_artist, same_song};
+
+    #[test]
+    fn cleans_youtube_music_names() {
+        assert_eq!(
+            clean_title("Blood In Your Eyes (from GTAVI: The Album)"),
+            "Blood In Your Eyes"
+        );
+        assert_eq!(
+            clean_title("Song (feat. Someone) [Remastered 2016]"),
+            "Song"
+        );
+        assert_eq!(clean_title("Un Beso Y Una Flor"), "Un Beso Y Una Flor");
+        assert_eq!(main_artist("Tove Lo y Grand Theft Auto VI"), "Tove Lo");
+        assert_eq!(main_artist("Nino Bravo"), "Nino Bravo");
+        assert!(same_song(
+            "Blood In Your Eyes (from GTAVI)",
+            "Blood in Your Eyes"
+        ));
+        assert!(!same_song("Blood In Your Eyes", "Bad Boy New Place"));
+    }
 }
 
 pub fn seconds(track: &Track) -> u64 {
