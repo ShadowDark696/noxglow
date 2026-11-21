@@ -88,9 +88,18 @@
   const activeIndex = $derived(clamp(Math.round(position), 0, lastIndex));
   const geometry = $derived({ half: Math.floor(visibleCount / 2), cardPx: cardSize * viewport.unit });
   const ghosts = [0, 1, 2, 3, 4];
-  const leading = $derived([-2, -1].filter((offset) => offset + played.length < 0));
+  const PLAYED_KEY = "noxglow.played";
 
-  let played = $state<Track[]>([]);
+  function loadPlayed(): Track[] {
+    try {
+      const stored = JSON.parse(localStorage.getItem(PLAYED_KEY) ?? "[]");
+      return Array.isArray(stored) ? stored.slice(-6) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  let played = $state<Track[]>(loadPlayed());
   let previousTrack: Track | null = null;
 
   $effect(() => {
@@ -100,6 +109,9 @@
     previousTrack = track;
     if (before && track) {
       played = [...played.filter((song) => song.id !== before.id && song.id !== track.id), before].slice(-6);
+      localStorage.setItem(PLAYED_KEY, JSON.stringify(played));
+    } else if (track) {
+      played = played.filter((song) => song.id !== track.id);
     }
     stopSpring?.stop();
     position = played.length;
@@ -114,7 +126,8 @@
   });
 
   function goTo(index: number): void {
-    target = clamp(index, 0, lastIndex);
+    const count = lastIndex + 1;
+    target = isSongMode && count > 1 ? ((index % count) + count) % count : clamp(index, 0, lastIndex);
     stopSpring?.stop();
     stopSpring = animate(position, target, {
       type: "spring",
@@ -186,12 +199,6 @@
             <b>{ghost === 2 ? t("nothingPlaying") : ""}</b>
             <i></i>
           </span>
-        </div>
-      {/each}
-    {:else if isSongMode}
-      {#each leading as offset (offset)}
-        <div class="card ghost" style={cardStyle(offset - position, geometry)}>
-          <div class="ghost-art"><Icon name="music" size={scaled(34)} /></div>
         </div>
       {/each}
     {/if}
