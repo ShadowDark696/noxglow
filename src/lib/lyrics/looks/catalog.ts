@@ -79,7 +79,22 @@ export const kineticLooks: LyricLook[] = [
   look("kinetic", "Kinetic", "fade", "fade", 360),
 ];
 
-export const allLooks: LyricLook[] = [...kineticLooks, ...baseLooks, ...extraLooks];
+export const videoLooks: LyricLook[] = [
+  look("neon-tube", "Neon Tube", "flicker", "blur", 700),
+  look("chalk-slant", "Chalk Slant", "rotateIn", "fade", 520),
+  look("poster-bold", "Poster Bold", "pop", "shrink", 420),
+  look("pink-neon", "Pink Neon", "flicker", "blur", 760),
+  look("ember-serif", "Ember Serif", "blurIn", "blur", 820),
+  look("warp-duo", "Warp Duo", "sway", "blur", 720),
+  look("chrome", "Chrome", "zoomIn", "shrink", 560),
+  look("rgb-split", "RGB Split", "glitch", "fade", 520),
+  look("outline-fill", "Outline Fill", "rise", "fade", 560),
+  look("holo", "Holo", "blurIn", "blur", 700),
+  look("fire", "Fire", "rise", "rise", 620),
+  look("typewriter-ink", "Typewriter Ink", "fade", "fade", 300),
+];
+
+export const allLooks: LyricLook[] = [...kineticLooks, ...videoLooks, ...baseLooks, ...extraLooks];
 
 export function findLook(id: string): LyricLook {
   return allLooks.find((entry) => entry.id === id) ?? baseLooks[0]!;

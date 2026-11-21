@@ -8,6 +8,7 @@
   import { findLook } from "./looks/catalog";
   import LiquidLyrics from "./LiquidLyrics.svelte";
   import "./looks.css";
+  import "./looks-video.css";
 
   const LEAD_MS = 220;
 
