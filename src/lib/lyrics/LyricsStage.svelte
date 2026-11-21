@@ -19,7 +19,6 @@
   const size = $derived(settingsState.current?.lyrics.size ?? 1);
   const activeIndex = $derived(findActiveLineIndex(lines, positionMs));
   const activeLine = $derived(activeIndex >= 0 ? lines[activeIndex] : undefined);
-  const upcoming = $derived(activeIndex >= 0 ? lines[activeIndex + 1] : lines[0]);
   const words = $derived(activeLine ? estimateWords(activeLine) : []);
   const isSingleWord = $derived(look.id === "word-pop");
   const isLiquid = $derived(look.id === "liquid" || look.id === "karaoke");
@@ -70,9 +69,6 @@
         {/each}
       </div>
     {/key}
-    {#if upcoming}
-      <p class="next">{upcoming.text}</p>
-    {/if}
   {/if}
 </section>
 
@@ -98,14 +94,6 @@
     font-size: calc(clamp(20px, 8cqi, 64px) * var(--size));
     max-width: 100%;
     overflow-wrap: anywhere;
-  }
-
-  .next {
-    grid-area: 2 / 1;
-    align-self: start;
-    font-size: calc(clamp(12px, 3.2cqi, 22px) * var(--size));
-    opacity: 0.45;
-    text-align: center;
   }
 
   .empty {
