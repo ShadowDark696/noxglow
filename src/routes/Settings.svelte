@@ -9,6 +9,7 @@
   import FieldRow from "@/lib/settings/FieldRow.svelte";
   import { sections, type Field, type SectionId } from "@/lib/settings/schema";
   import { startStores } from "@/lib/stores/bootstrap";
+  import { nowPlaying } from "@/lib/stores/nowPlaying.svelte";
   import { settingsState } from "@/lib/stores/settings.svelte";
   import "@/styles/glass.css";
 
@@ -41,6 +42,11 @@
   });
 </script>
 
+<div class="canvas">
+  {#if nowPlaying.track?.artworkUrl}
+    <img src={nowPlaying.track.artworkUrl} alt="" />
+  {/if}
+</div>
 {#if isReady}
   <Backdrop />
   <main class="settings" use:glass={{ radius: 28, variant: "menu" }}>
@@ -65,6 +71,23 @@
 {/if}
 
 <style>
+  .canvas {
+    position: fixed;
+    inset: 0;
+    z-index: -3;
+    overflow: hidden;
+    background: radial-gradient(circle at 30% 20%, #26203a, #0c0b12 70%);
+  }
+
+  .canvas img {
+    position: absolute;
+    inset: -10%;
+    width: 120%;
+    height: 120%;
+    object-fit: cover;
+    filter: blur(60px) saturate(1.3) brightness(0.45);
+  }
+
   .settings {
     display: grid;
     grid-template-columns: 200px 1fr;

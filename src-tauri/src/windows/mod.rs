@@ -23,6 +23,7 @@ pub fn show_desktop(app: &AppHandle) {
 
 pub fn open_settings(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("settings") {
+        let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
         return;
@@ -33,6 +34,7 @@ pub fn open_settings(app: &AppHandle) {
         .resizable(true)
         .center()
         .focused(true)
+        .always_on_top(true)
         .visible(true);
     if let Err(error) = builder.build() {
         tracing::warn!(%error, "settings window failed");
