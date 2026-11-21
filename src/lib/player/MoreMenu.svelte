@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { openSettings, setShuffle } from "@/lib/ipc/client";
+  import { setShuffle } from "@/lib/ipc/client";
   import { t } from "@/lib/i18n/index.svelte";
   import { glass } from "@/lib/glass/glassAction";
   import { nowPlaying } from "@/lib/stores/nowPlaying.svelte";
@@ -26,7 +26,7 @@
     <Icon name="plus" size={scaled(16)} />
     <span>{t("playlists")}</span>
   </button>
-  <button role="menuitem" onclick={() => openSettings()}>
+  <button role="menuitem" onclick={() => togglePanel("settings")}>
     <Icon name="settings" size={scaled(16)} />
     <span>{t("settings")}</span>
   </button>

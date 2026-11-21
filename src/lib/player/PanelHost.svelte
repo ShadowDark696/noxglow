@@ -2,7 +2,8 @@
   import { fly } from "svelte/transition";
   import { glass } from "@/lib/glass/glassAction";
   import LyricsStage from "@/lib/lyrics/LyricsStage.svelte";
-  import { ui } from "@/lib/stores/ui.svelte";
+  import SettingsPanel from "@/lib/settings/SettingsPanel.svelte";
+  import { closePanel, ui } from "@/lib/stores/ui.svelte";
   import Equalizer from "./Equalizer.svelte";
   import PlaylistsPanel from "./PlaylistsPanel.svelte";
   import Search from "./Search.svelte";
@@ -15,7 +16,9 @@
   let { inline = [] }: Props = $props();
 
   const hosted = $derived(
-    ["queue", "equalizer", "search", "playlists", "lyrics"].filter((name) => !inline.includes(name)),
+    ["queue", "equalizer", "search", "playlists", "lyrics", "settings"].filter(
+      (name) => !inline.includes(name),
+    ),
   );
 </script>
 
@@ -23,7 +26,8 @@
   {#if hosted.includes(ui.panel)}
     <div
       class="host"
-      class:below={ui.panel !== "lyrics"}
+      class:below={ui.panel !== "lyrics" && ui.panel !== "settings"}
+      class:center={ui.panel === "settings"}
       in:fly={{ y: 16, duration: 240 }}
       out:fly={{ y: 16, duration: 120 }}
     >
@@ -35,6 +39,8 @@
         <Search />
       {:else if ui.panel === "playlists"}
         <PlaylistsPanel />
+      {:else if ui.panel === "settings"}
+        <SettingsPanel onclose={closePanel} />
       {:else if ui.panel === "lyrics"}
         <div class="lyrics" use:glass={{ radius: 28, variant: "menu" }}>
           <LyricsStage />
@@ -59,6 +65,13 @@
   .host.below {
     top: calc(50% + 282 * var(--u, 1px));
     bottom: auto;
+  }
+
+  .host.center {
+    top: 0;
+    bottom: 0;
+    z-index: 40;
+    align-content: center;
   }
 
   .host > :global(*) {

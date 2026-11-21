@@ -1,5 +1,15 @@
 export type PanelName =
-  "none" | "lyrics" | "queue" | "equalizer" | "search" | "playlists" | "sleep" | "source" | "volume" | "more";
+  | "none"
+  | "lyrics"
+  | "queue"
+  | "equalizer"
+  | "search"
+  | "playlists"
+  | "sleep"
+  | "source"
+  | "volume"
+  | "more"
+  | "settings";
 
 export const ui = $state<{ panel: PanelName; isCompact: boolean }>({ panel: "none", isCompact: false });
 
