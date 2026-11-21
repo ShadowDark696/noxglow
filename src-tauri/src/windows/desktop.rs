@@ -9,19 +9,23 @@ pub fn create(app: &AppHandle) -> Result<()> {
         return Ok(());
     }
     let (x, y, width, height) = monitors::primary_geometry(app);
-    let window = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("index.html".into()))
-        .title("Noxglow")
-        .inner_size(width, height)
-        .position(x, y)
-        .transparent(true)
-        .decorations(false)
-        .resizable(false)
-        .shadow(false)
-        .skip_taskbar(true)
-        .always_on_top(false)
-        .focused(false)
-        .visible(true)
-        .build()?;
+    let window = crate::windows::awake(WebviewWindowBuilder::new(
+        app,
+        LABEL,
+        WebviewUrl::App("index.html".into()),
+    ))
+    .title("Noxglow")
+    .inner_size(width, height)
+    .position(x, y)
+    .transparent(true)
+    .decorations(false)
+    .resizable(false)
+    .shadow(false)
+    .skip_taskbar(true)
+    .always_on_top(false)
+    .focused(false)
+    .visible(true)
+    .build()?;
     #[cfg(target_os = "windows")]
     {
         let _ = window.show();

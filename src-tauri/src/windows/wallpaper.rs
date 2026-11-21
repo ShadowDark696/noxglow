@@ -12,18 +12,22 @@ pub fn create(app: &AppHandle) -> Result<()> {
     }
     let (x, y, width, height) = monitors::primary_geometry(app);
     let enabled = app.state::<Arc<AppState>>().settings().wallpaper.enabled;
-    let window = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("index.html".into()))
-        .title("Noxglow wallpaper")
-        .inner_size(width, height)
-        .position(x, y)
-        .transparent(true)
-        .decorations(false)
-        .resizable(false)
-        .shadow(false)
-        .skip_taskbar(true)
-        .focused(false)
-        .visible(enabled)
-        .build()?;
+    let window = crate::windows::awake(WebviewWindowBuilder::new(
+        app,
+        LABEL,
+        WebviewUrl::App("index.html".into()),
+    ))
+    .title("Noxglow wallpaper")
+    .inner_size(width, height)
+    .position(x, y)
+    .transparent(true)
+    .decorations(false)
+    .resizable(false)
+    .shadow(false)
+    .skip_taskbar(true)
+    .focused(false)
+    .visible(enabled)
+    .build()?;
     #[cfg(target_os = "windows")]
     {
         let attached = attach(&window);

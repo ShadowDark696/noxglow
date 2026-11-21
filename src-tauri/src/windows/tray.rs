@@ -48,18 +48,22 @@ fn create_popover(app: &AppHandle) -> Result<()> {
     if app.get_webview_window(LABEL).is_some() {
         return Ok(());
     }
-    WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("index.html".into()))
-        .title("Noxglow")
-        .inner_size(380.0, 200.0)
-        .transparent(true)
-        .decorations(false)
-        .resizable(false)
-        .shadow(false)
-        .skip_taskbar(true)
-        .always_on_top(true)
-        .focused(false)
-        .visible(false)
-        .build()?;
+    crate::windows::awake(WebviewWindowBuilder::new(
+        app,
+        LABEL,
+        WebviewUrl::App("index.html".into()),
+    ))
+    .title("Noxglow")
+    .inner_size(380.0, 200.0)
+    .transparent(true)
+    .decorations(false)
+    .resizable(false)
+    .shadow(false)
+    .skip_taskbar(true)
+    .always_on_top(true)
+    .focused(false)
+    .visible(false)
+    .build()?;
     Ok(())
 }
 

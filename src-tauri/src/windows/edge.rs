@@ -25,19 +25,23 @@ pub fn sync(app: &AppHandle) -> Result<()> {
             set_window_visible(&window, enabled);
             continue;
         }
-        let window = WebviewWindowBuilder::new(app, &label, WebviewUrl::App("index.html".into()))
-            .title("Noxglow edge")
-            .inner_size(width, height)
-            .position(x, y)
-            .transparent(true)
-            .decorations(false)
-            .resizable(false)
-            .shadow(false)
-            .skip_taskbar(true)
-            .always_on_top(true)
-            .focused(false)
-            .visible(enabled)
-            .build()?;
+        let window = crate::windows::awake(WebviewWindowBuilder::new(
+            app,
+            &label,
+            WebviewUrl::App("index.html".into()),
+        ))
+        .title("Noxglow edge")
+        .inner_size(width, height)
+        .position(x, y)
+        .transparent(true)
+        .decorations(false)
+        .resizable(false)
+        .shadow(false)
+        .skip_taskbar(true)
+        .always_on_top(true)
+        .focused(false)
+        .visible(enabled)
+        .build()?;
         window.set_ignore_cursor_events(true)?;
         show_on_every_desktop(&window);
     }

@@ -30,15 +30,18 @@ pub fn open_settings(app: &AppHandle) {
     }
     let handle = app.clone();
     std::thread::spawn(move || {
-        let builder =
-            WebviewWindowBuilder::new(&handle, "settings", WebviewUrl::App("index.html".into()))
-                .title("Noxglow settings")
-                .inner_size(920.0, 640.0)
-                .resizable(true)
-                .center()
-                .focused(true)
-                .always_on_top(true)
-                .visible(true);
+        let builder = crate::windows::awake(WebviewWindowBuilder::new(
+            &handle,
+            "settings",
+            WebviewUrl::App("index.html".into()),
+        ))
+        .title("Noxglow settings")
+        .inner_size(920.0, 640.0)
+        .resizable(true)
+        .center()
+        .focused(true)
+        .always_on_top(true)
+        .visible(true);
         if let Err(error) = builder.build() {
             tracing::warn!(%error, "settings window failed");
         }
@@ -80,4 +83,14 @@ fn spawn_topology_watch(app: AppHandle) {
             }
         }
     });
+}
+
+const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows";
+
+pub fn awake<'a, R: tauri::Runtime, M: tauri::Manager<R>>(
+    builder: tauri::WebviewWindowBuilder<'a, R, M>,
+) -> tauri::WebviewWindowBuilder<'a, R, M> {
+    #[cfg(target_os = "windows")]
+    let builder = builder.additional_browser_args(BROWSER_ARGS);
+    builder
 }
