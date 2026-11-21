@@ -71,8 +71,19 @@ function timeGroup(
   return words;
 }
 
+const HOLD_GAP_MS = 7500;
+const LONE_LINE_MS = 4500;
+
+export function sungEndMs(line: LyricLine): number {
+  if (line.words && line.words.length > 0)
+    return Math.min(line.endMs, line.words[line.words.length - 1]!.endMs);
+  const span = line.endMs - line.startMs;
+  return span <= HOLD_GAP_MS ? line.endMs : line.startMs + LONE_LINE_MS;
+}
+
 export function estimateWords(line: LyricLine): LyricWord[] {
   if (line.words && line.words.length > 0) return line.words;
+  line = { ...line, endMs: sungEndMs(line) };
   const tokens = line.text.split(/\s+/).filter(Boolean);
   if (tokens.length === 0) return [];
   const weights = tokens.map(wordWeight);
