@@ -63,6 +63,11 @@ pub async fn fetch(client: &reqwest::Client, track: &Track) -> Option<Lyrics> {
             end_ms,
             text,
             words: words.filter(|value| !value.is_empty()),
+            agent: entry
+                .get("OppositeAligned")
+                .and_then(|value| value.as_bool())
+                .filter(|value| *value)
+                .map(|_| "v2".to_string()),
         });
     }
     if lines.is_empty() {

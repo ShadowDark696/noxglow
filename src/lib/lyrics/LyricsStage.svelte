@@ -53,7 +53,7 @@
   {#if lines.length === 0}
     <p class="empty">{t("noLyrics")}</p>
   {:else if isLiquid}
-    <LiquidLyrics {lines} {activeIndex} {positionMs} />
+    <LiquidLyrics {lines} {activeIndex} {positionMs} synced={lyricsState.current?.synced ?? true} />
   {:else}
     {#key isSingleWord ? `${activeIndex}:${currentWord?.startMs}` : activeIndex}
       <div class="lyric-line look-{look.id}" use:playIn out:playOut>
@@ -80,8 +80,8 @@
     align-content: center;
     justify-items: center;
     gap: var(--space-4);
-    min-height: 220px;
-    padding: var(--space-5);
+    min-height: 260px;
+    padding: var(--space-5) var(--space-3);
     overflow: visible;
   }
 
@@ -91,8 +91,9 @@
 
   .lyric-line {
     grid-area: 1 / 1;
-    font-size: calc(clamp(20px, 8cqi, 64px) * var(--size));
+    font-size: calc(clamp(20px, 7cqi, 60px) * var(--size));
     max-width: 100%;
+    padding: 0.2em 0.3em;
     overflow-wrap: anywhere;
   }
 

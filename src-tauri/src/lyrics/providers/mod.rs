@@ -52,6 +52,7 @@ pub fn from_plain(text: &str, source: &str) -> Option<Lyrics> {
             end_ms: 0,
             text: line.to_string(),
             words: None,
+            agent: None,
         })
         .collect();
     if lines.is_empty() {

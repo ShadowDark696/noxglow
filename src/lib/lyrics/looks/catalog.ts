@@ -1,6 +1,18 @@
 import type { LyricLook } from "./types";
 import { enterPresets, exitPresets } from "./presets";
 
+const SPRING = "cubic-bezier(.22,1.28,.36,1)";
+
+function withBlur(frames: Keyframe[], amount: number): Keyframe[] {
+  if (frames.length === 0) return frames;
+  const last = frames.length - 1;
+  return frames.map((frame, index) => {
+    if (frame.filter) return frame;
+    const ratio = index === 0 ? 1 : index === last ? 0 : 0.3;
+    return { ...frame, filter: `blur(${(amount * ratio).toFixed(1)}px)` };
+  });
+}
+
 function look(
   id: string,
   name: string,
@@ -14,16 +26,27 @@ function look(
     name,
     renderer,
     durationMs,
-    enter: (element) =>
-      element.animate(enterPresets[enter] ?? [], {
-        duration: durationMs,
-        easing: "cubic-bezier(.16,1,.3,1)",
-        fill: "both",
-      }),
+    enter: (element) => {
+      const frames = enterPresets[enter] ?? [];
+      const words = Array.from(element.querySelectorAll<HTMLElement>(".lyric-word"));
+      if (words.length === 0) {
+        return element.animate(frames, { duration: durationMs, easing: SPRING, fill: "both" });
+      }
+      const step = Math.min(70, Math.max(28, 420 / words.length));
+      words.forEach((word, index) =>
+        word.animate(withBlur(frames, 10), {
+          duration: durationMs,
+          delay: index * step,
+          easing: SPRING,
+          fill: "backwards",
+        }),
+      );
+      return element.animate([{ opacity: 0.001 }, { opacity: 1 }], { duration: 120, fill: "backwards" });
+    },
     exit: (element) =>
-      element.animate(exitPresets[exit] ?? [], {
+      element.animate(withBlur(exitPresets[exit] ?? [], 14), {
         duration: Math.round(durationMs * 0.6),
-        easing: "ease-in",
+        easing: "cubic-bezier(.55,0,.75,.2)",
         fill: "both",
       }),
   };

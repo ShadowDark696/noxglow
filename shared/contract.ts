@@ -53,6 +53,7 @@ export interface LyricLine {
   endMs: number;
   text: string;
   words?: LyricWord[];
+  agent?: string;
 }
 
 export interface Lyrics {

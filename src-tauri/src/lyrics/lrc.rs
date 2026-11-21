@@ -9,7 +9,8 @@ pub fn parse(text: &str) -> Lyrics {
         if stamps.is_empty() {
             continue;
         }
-        let (plain, words) = split_words(content.trim());
+        let (agent, content) = split_agent(content.trim());
+        let (plain, words) = split_words(content);
         if plain.trim().is_empty() {
             continue;
         }
@@ -19,6 +20,7 @@ pub fn parse(text: &str) -> Lyrics {
                 end_ms: 0,
                 text: plain.clone(),
                 words: words.clone(),
+                agent: agent.clone(),
             });
         }
     }
@@ -119,6 +121,21 @@ fn push_word(words: &mut Vec<LyricWord>, plain: &mut String, start: u64, text: S
     });
 }
 
+fn split_agent(content: &str) -> (Option<String>, &str) {
+    let Some((head, rest)) = content.split_once(':') else {
+        return (None, content);
+    };
+    let tag = head.trim().to_ascii_lowercase();
+    let is_voice = tag.len() == 2
+        && tag.starts_with('v')
+        && tag[1..].chars().all(|value| value.is_ascii_digit());
+    if is_voice {
+        (Some(tag), rest.trim_start())
+    } else {
+        (None, content)
+    }
+}
+
 fn finish_lines(lines: &mut [LyricLine]) {
     let total = lines.len();
     for index in 0..total {
@@ -149,6 +166,20 @@ fn finish_lines(lines: &mut [LyricLine]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_voice_tags() {
+        let lyrics = parse(
+            "[00:01.00]v1: Hello
+[00:02.00]v2: World
+[00:03.00]Plain: text
+",
+        );
+        assert_eq!(lyrics.lines[0].agent.as_deref(), Some("v1"));
+        assert_eq!(lyrics.lines[1].text, "World");
+        assert_eq!(lyrics.lines[2].agent, None);
+        assert_eq!(lyrics.lines[2].text, "Plain: text");
+    }
 
     #[test]
     fn parses_synced_lines() {

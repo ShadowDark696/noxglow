@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { estimateWords, findActiveLineIndex, lineProgress } from "./engine";
+import { estimateWords, findActiveLineIndex, lineProgress, splitVocals } from "./engine";
 
 const lines = [
   { startMs: 0, endMs: 1000, text: "one" },
@@ -28,5 +28,19 @@ describe("lyrics engine", () => {
     expect(words).toHaveLength(2);
     expect(words[0]!.startMs).toBe(1000);
     expect(words[1]!.endMs).toBeCloseTo(2000);
+  });
+});
+
+describe("splitVocals", () => {
+  it("moves parenthesized text to a background vocal", () => {
+    const split = splitVocals({ startMs: 0, endMs: 4000, text: "I can see it (see it now)" });
+    expect(split.lead.text).toBe("I can see it");
+    expect(split.background?.text).toBe("see it now");
+  });
+
+  it("keeps a line that is all background as the lead", () => {
+    const split = splitVocals({ startMs: 0, endMs: 4000, text: "(ooh, ooh)" });
+    expect(split.lead.text).toBe("ooh, ooh");
+    expect(split.background).toBeNull();
   });
 });

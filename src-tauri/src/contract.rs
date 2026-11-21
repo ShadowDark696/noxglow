@@ -159,6 +159,8 @@ pub struct LyricLine {
     pub text: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub words: Option<Vec<LyricWord>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

@@ -113,3 +113,45 @@ export function estimateWords(line: LyricLine): LyricWord[] {
   });
   return words;
 }
+
+export interface VocalSplit {
+  lead: LyricLine;
+  background: LyricLine | null;
+}
+
+const PAREN_GROUP = /\(([^()]*)\)/g;
+
+export function splitVocals(line: LyricLine): VocalSplit {
+  if (!line.text.includes("(")) return { lead: line, background: null };
+  const parts: string[] = [];
+  const lead = line.text
+    .replace(PAREN_GROUP, (_, inner: string) => {
+      if (inner.trim()) parts.push(inner.trim());
+      return " ";
+    })
+    .replace(/\s+/g, " ")
+    .trim();
+  if (parts.length === 0) return { lead: line, background: null };
+  const backgroundText = parts.join(" ");
+  if (!lead) return { lead: { ...line, text: backgroundText, words: undefined }, background: null };
+  const inside = new Set<number>();
+  if (line.words) {
+    let depth = 0;
+    line.words.forEach((word, index) => {
+      if (word.text.includes("(")) depth += 1;
+      if (depth > 0) inside.add(index);
+      if (word.text.includes(")")) depth = Math.max(0, depth - 1);
+    });
+  }
+  const clean = (word: LyricWord) => ({ ...word, text: word.text.replace(/[()]/g, "") });
+  const leadWords = line.words?.filter((_, index) => !inside.has(index)).map(clean);
+  const backgroundWords = line.words?.filter((_, index) => inside.has(index)).map(clean);
+  return {
+    lead: { ...line, text: lead, words: leadWords && leadWords.length > 0 ? leadWords : undefined },
+    background: {
+      ...line,
+      text: backgroundText,
+      words: backgroundWords && backgroundWords.length > 0 ? backgroundWords : undefined,
+    },
+  };
+}

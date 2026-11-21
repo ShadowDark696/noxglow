@@ -1,31 +1,46 @@
 <script lang="ts">
   import type { LyricLine, LyricWord } from "@shared/contract";
-  import { estimateWords, sungEndMs, wordProgress } from "./engine";
+  import { estimateWords, splitVocals, sungEndMs, wordProgress } from "./engine";
 
   interface Props {
     lines: LyricLine[];
     activeIndex: number;
     positionMs: number;
+    synced?: boolean;
   }
 
-  let { lines, activeIndex, positionMs }: Props = $props();
+  let { lines, activeIndex, positionMs, synced = true }: Props = $props();
 
   const INTERLUDE_MIN_MS = 7500;
+  const INTRO_MIN_MS = 3000;
   const GLOW_AT = 0.04;
 
   let list = $state<HTMLDivElement>();
   let offset = $state(0);
 
+  const vocals = $derived(lines.map(splitVocals));
+  const leadAgent = $derived(lines.find((line) => line.agent)?.agent ?? null);
+  const hasDuet = $derived(lines.some((line) => line.agent && line.agent !== leadAgent));
   const focus = $derived(Math.max(0, activeIndex));
   const activeLine = $derived(activeIndex >= 0 ? lines[activeIndex] : undefined);
-  const activeWords = $derived(activeLine ? estimateWords(activeLine) : []);
+  const activeVocal = $derived(activeIndex >= 0 ? vocals[activeIndex] : undefined);
+  const leadWords = $derived(activeVocal ? estimateWords(activeVocal.lead) : []);
+  const backgroundWords = $derived(activeVocal?.background ? estimateWords(activeVocal.background) : []);
   const gapStart = $derived(activeLine ? sungEndMs(activeLine) : 0);
   const gapEnd = $derived(lines[activeIndex + 1]?.startMs ?? 0);
-  const hasInterlude = $derived(gapEnd - gapStart >= INTERLUDE_MIN_MS && positionMs >= gapStart);
-  const interlude = $derived(
-    hasInterlude ? clamp01((positionMs - gapStart) / Math.max(1, gapEnd - gapStart)) : 0,
+  const firstStart = $derived(lines[0]?.startMs ?? 0);
+  const isIntro = $derived(synced && activeIndex < 0 && firstStart >= INTRO_MIN_MS);
+  const hasInterlude = $derived(
+    synced && activeIndex >= 0 && gapEnd - gapStart >= INTERLUDE_MIN_MS && positionMs >= gapStart,
   );
-  const visibility = $derived(smooth(0, 0.22, interlude) * (1 - smooth(0.99, 1, interlude)));
+  const interlude = $derived(
+    isIntro
+      ? clamp01(positionMs / Math.max(1, firstStart))
+      : hasInterlude
+        ? clamp01((positionMs - gapStart) / Math.max(1, gapEnd - gapStart))
+        : 0,
+  );
+  const visibility = $derived(smooth(0, 0.12, interlude) * (1 - smooth(0.97, 1, interlude)));
   const lineProgress = $derived(
     activeLine ? clamp01((positionMs - activeLine.startMs) / Math.max(1, gapStart - activeLine.startMs)) : 0,
   );
@@ -72,7 +87,8 @@
     const to = (index + 1) / 3;
     const lift =
       interlude >= from && interlude < to ? Math.sin(((interlude - from) / (to - from)) * Math.PI) : 0;
-    return `transform:translateY(${(-8 * lift).toFixed(2)}px)`;
+    const breathe = 1 + 0.06 * Math.sin(positionMs / 420 + index);
+    return `transform:translateY(${(-8 * lift).toFixed(2)}px) scale(${breathe.toFixed(3)})`;
   }
 
   function wordState(progress: number): string {
@@ -81,9 +97,16 @@
     return "future";
   }
 
+  function side(line: LyricLine): string {
+    if (!hasDuet) return "center";
+    return line.agent && line.agent !== leadAgent ? "right" : "left";
+  }
+
   $effect(() => {
     void focus;
     void hasInterlude;
+    void isIntro;
+    if (!synced) return;
     const active = list?.querySelector<HTMLElement>(".interlude.active, .line.active");
     if (active && list) offset = active.offsetTop + active.offsetHeight / 2 - list.clientHeight * 0.42;
   });
@@ -98,37 +121,51 @@
   </div>
 {/snippet}
 
-<div class="liquid" bind:this={list}>
-  <div class="track" style:transform="translateY({-offset}px)">
+{#snippet words(items: LyricWord[], extra: string)}
+  {#each items as word, wordIndex (wordIndex)}
+    {@const progress = wordProgress(word, positionMs)}
+    {#if isLetterWord(word)}
+      {@const letters = Array.from(word.text)}
+      {@const count = letterCount(word.text)}
+      <span class="word long {extra} {wordState(progress)}">
+        {#each letters as letter, letterIndex (letterIndex)}
+          <span class="letter" style={letterStyle(progress, letterIndex, count)}>{letter}</span>
+        {/each}
+      </span>
+    {:else}
+      <span class="word {extra} {wordState(progress)}" style={wordStyle(progress)}>{word.text}</span>
+    {/if}
+  {/each}
+{/snippet}
+
+<div class="liquid" class:static={!synced} bind:this={list}>
+  <div class="track" style:transform={synced ? `translateY(${-offset}px)` : "none"}>
+    {#if synced && firstStart >= INTRO_MIN_MS}
+      {@render dots(isIntro)}
+    {/if}
     {#each lines as line, index (index)}
-      {@const isActive = index === activeIndex}
-      <p
-        class="line"
-        class:active={isActive && !hasInterlude}
-        class:past={index < activeIndex || (isActive && hasInterlude)}
-        class:glow={isActive && !hasInterlude && lineProgress > GLOW_AT}
-        style:--distance={Math.min(4, Math.abs(index - focus))}
+      {@const isActive = synced && index === activeIndex && !hasInterlude}
+      {@const vocal = vocals[index]!}
+      <div
+        class="line side-{side(line)}"
+        class:active={isActive}
+        class:past={synced && (index < activeIndex || (index === activeIndex && hasInterlude))}
+        class:glow={isActive && lineProgress > GLOW_AT}
+        style:--distance={synced ? Math.min(4, Math.abs(index - focus)) : 0}
       >
-        {#if isActive && !hasInterlude}
-          {#each activeWords as word, wordIndex (wordIndex)}
-            {@const progress = wordProgress(word, positionMs)}
-            {#if isLetterWord(word)}
-              {@const letters = Array.from(word.text)}
-              {@const count = letterCount(word.text)}
-              <span class="word long {wordState(progress)}">
-                {#each letters as letter, letterIndex (letterIndex)}
-                  <span class="letter" style={letterStyle(progress, letterIndex, count)}>{letter}</span>
-                {/each}
-              </span>
-            {:else}
-              <span class="word {wordState(progress)}" style={wordStyle(progress)}>{word.text}</span>
-            {/if}
-          {/each}
+        {#if isActive}
+          <p class="vocal lead">{@render words(leadWords, "")}</p>
+          {#if backgroundWords.length > 0}
+            <p class="vocal background">{@render words(backgroundWords, "bg")}</p>
+          {/if}
         {:else}
-          {line.text}
+          <p class="vocal lead">{vocal.lead.text}</p>
+          {#if vocal.background}
+            <p class="vocal background">{vocal.background.text}</p>
+          {/if}
         {/if}
-      </p>
-      {#if isActive}
+      </div>
+      {#if synced && index === activeIndex}
         {@render dots(hasInterlude)}
       {/if}
     {/each}
@@ -158,38 +195,83 @@
     --bright: #fff;
     --dim: rgba(255, 255, 255, 0.32);
     --ease: cubic-bezier(0.16, 1, 0.3, 1);
+    --spring: cubic-bezier(0.34, 1.32, 0.5, 1);
     position: relative;
     width: 100%;
     height: 100%;
     min-height: calc(260 * var(--u, 1px));
     overflow: hidden;
-    mask-image: linear-gradient(to bottom, transparent, #000 16%, #000 80%, transparent);
+    padding-inline: var(--space-2);
+    mask-image: linear-gradient(to bottom, transparent, #000 14%, #000 82%, transparent);
+  }
+
+  .liquid.static {
+    overflow-y: auto;
+    mask-image: none;
   }
 
   .track {
     display: flex;
     flex-direction: column;
-    align-items: center;
-    font-size: calc(clamp(18px, 5.6cqi, 40px) * var(--size, 1));
-    transition: transform 720ms var(--ease);
+    align-items: stretch;
+    gap: 0.1em;
+    font-size: calc(clamp(18px, 5.4cqi, 40px) * var(--size, 1));
+    transition: transform 900ms var(--spring);
+  }
+
+  .static .track {
+    padding-block: 1em;
   }
 
   .line {
     --line-progress: -20;
+    display: flex;
+    flex-direction: column;
+    gap: 0.08em;
     width: 100%;
-    max-width: 900px;
     margin: 0;
-    padding: 0.2em 0;
+    padding: 0.22em 0.3em;
     font-weight: 800;
-    line-height: 1.24;
+    line-height: 1.22;
     letter-spacing: -0.012em;
-    text-align: center;
-    text-wrap: balance;
     overflow-wrap: anywhere;
-    opacity: calc(0.34 - var(--distance) * 0.04);
-    filter: blur(calc(var(--distance) * 0.45px));
-    transform: translate3d(0, 0, 0) scale(0.955);
+    opacity: calc(0.36 - var(--distance) * 0.05);
+    filter: blur(calc(var(--distance) * 0.55px));
+    transform: translate3d(0, 0, 0) scale(0.94);
+    transition:
+      --line-progress 560ms linear,
+      opacity 620ms var(--ease),
+      transform 760ms var(--spring),
+      filter 620ms var(--ease);
+  }
+
+  .static .line {
+    opacity: 0.82;
+    filter: none;
+    transform: none;
+  }
+
+  .side-center {
+    align-items: center;
+    text-align: center;
     transform-origin: center;
+  }
+
+  .side-left {
+    align-items: flex-start;
+    text-align: left;
+    transform-origin: left center;
+  }
+
+  .side-right {
+    align-items: flex-end;
+    text-align: right;
+    transform-origin: right center;
+  }
+
+  .vocal {
+    margin: 0;
+    text-wrap: balance;
     background: linear-gradient(
       to bottom,
       var(--bright) calc(var(--line-progress) * 1%),
@@ -199,11 +281,13 @@
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
-    transition:
-      --line-progress 560ms linear,
-      opacity 520ms var(--ease),
-      transform 620ms var(--ease),
-      filter 560ms var(--ease);
+    padding: 0.06em 0.12em;
+  }
+
+  .background {
+    font-size: 0.62em;
+    font-weight: 700;
+    opacity: 0.78;
   }
 
   .line.past {
@@ -213,13 +297,16 @@
   .line.active {
     opacity: 1;
     filter: none;
-    transform: translate3d(0, -2px, 0) scale(1.07);
+    transform: translate3d(0, -2px, 0) scale(1.06);
+  }
+
+  .line.active .vocal {
     background: none;
     -webkit-text-fill-color: currentColor;
     color: transparent;
   }
 
-  .line.glow {
+  .line.glow .lead {
     filter: saturate(1.12) drop-shadow(0 0 9px rgba(255, 255, 255, 0.32))
       drop-shadow(0 0 26px color-mix(in srgb, var(--accent, #97d0b9) 40%, transparent));
   }
@@ -228,6 +315,7 @@
     --syl-progress: -20;
     display: inline-block;
     margin-inline-end: 0.3ch;
+    padding: 0.04em 0.06em;
     transform-origin: center bottom;
     background: linear-gradient(
       to right,
@@ -290,8 +378,8 @@
     opacity: var(--interlude-visibility);
     transform: scale(calc(0.72 + 0.28 * var(--interlude-visibility)));
     transition:
-      height 560ms cubic-bezier(0.18, 1, 0.22, 1),
-      padding 560ms cubic-bezier(0.18, 1, 0.22, 1),
+      height 620ms var(--spring),
+      padding 620ms var(--spring),
       opacity 420ms var(--ease);
   }
 
