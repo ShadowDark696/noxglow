@@ -63,10 +63,12 @@
         size={scaled(33)}
         radius={scaled(6)}
       />
-      <div class="meta">
-        <strong>{track?.title ?? t("nothingPlaying")}</strong>
-        <span>{subtitle}</span>
-      </div>
+      {#key track?.id}
+        <div class="meta" in:fly={{ y: 8, duration: 320, opacity: 0 }}>
+          <strong>{track?.title ?? t("nothingPlaying")}</strong>
+          <span>{subtitle}</span>
+        </div>
+      {/key}
       <span class="small">
         <IconButton
           name="heart"

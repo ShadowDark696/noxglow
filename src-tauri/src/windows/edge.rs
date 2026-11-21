@@ -39,6 +39,7 @@ pub fn sync(app: &AppHandle) -> Result<()> {
             .visible(enabled)
             .build()?;
         window.set_ignore_cursor_events(true)?;
+        show_on_every_desktop(&window);
     }
     for (label, window) in app.webview_windows() {
         if label.starts_with(PREFIX) && !wanted.contains(&label) {
@@ -63,3 +64,21 @@ fn set_window_visible(window: &WebviewWindow, visible: bool) {
         let _ = window.hide();
     }
 }
+
+#[cfg(windows)]
+fn show_on_every_desktop(window: &WebviewWindow) {
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetWindowLongPtrW, SetWindowLongPtrW, GWL_EXSTYLE, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW,
+    };
+    let Ok(hwnd) = window.hwnd() else {
+        return;
+    };
+    unsafe {
+        let style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+        let wanted = (style | WS_EX_TOOLWINDOW.0 as isize) & !(WS_EX_APPWINDOW.0 as isize);
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, wanted);
+    }
+}
+
+#[cfg(not(windows))]
+fn show_on_every_desktop(_window: &WebviewWindow) {}

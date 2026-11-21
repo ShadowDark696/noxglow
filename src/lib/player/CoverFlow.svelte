@@ -34,12 +34,20 @@
   const geometry = $derived({ half: Math.floor(visibleCount / 2), cardPx: cardSize * viewport.unit });
   const ghosts = [0, 1, 2, 3, 4];
   const sideOrder = [2, 0, -1, 1, 3];
+  const songs = $derived.by(() => {
+    const seen: string[] = [nowPlaying.track?.artworkUrl ?? ""];
+    return library.upNext.filter((song) => {
+      const key = song.artworkUrl ?? song.id;
+      if (song.id === nowPlaying.track?.id || seen.includes(key)) return false;
+      seen.push(key);
+      return true;
+    });
+  });
   const isSongMode = $derived(
     albums.length === 0 ||
-      nowPlaying.track?.source === "ytmusic" ||
-      nowPlaying.track?.source === "soundcloud",
+      ((nowPlaying.track?.source === "ytmusic" || nowPlaying.track?.source === "soundcloud") &&
+        songs.length >= 4),
   );
-  const songs = $derived(library.upNext.filter((song) => song.id !== nowPlaying.track?.id));
 
   $effect(() => {
     if (hasCentered || albums.length === 0) return;

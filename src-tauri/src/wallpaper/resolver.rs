@@ -69,7 +69,8 @@ pub async fn video(state: &AppState, track: &Track) -> Option<WallpaperMedia> {
 }
 
 async fn youtube(state: &AppState, track: &Track) -> Option<WallpaperMedia> {
-    let id = match video_id(track) {
+    let own = video_id(track).filter(|_| track.source != SourceId::Ytmusic);
+    let id = match own {
         Some(id) => id,
         None => {
             let key = track.title.to_lowercase();

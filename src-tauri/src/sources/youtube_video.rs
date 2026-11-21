@@ -13,6 +13,24 @@ struct Candidate {
     text: String,
 }
 
+fn looks_like_music_video(text: &str) -> bool {
+    const MARKERS: [&str; 8] = [
+        "official video",
+        "official music video",
+        "music video",
+        "video oficial",
+        "videoclip",
+        "(video)",
+        "[video]",
+        " mv",
+    ];
+    let lower = text.to_lowercase();
+    if lower.contains("provided to youtube by") {
+        return false;
+    }
+    MARKERS.iter().any(|marker| lower.contains(marker))
+}
+
 fn is_official(block: &str) -> bool {
     let lower = block.to_lowercase();
     ["records", "vevo", "official", "music group"]
@@ -205,9 +223,14 @@ pub async fn search_id(client: &reqwest::Client, track: &Track) -> Option<String
         .filter(|candidate| candidate.text.contains(&song))
         .collect();
     let fits = if named.is_empty() { fits } else { named };
-    let mut matched = fits.first().copied();
+    let mut matched = fits
+        .iter()
+        .copied()
+        .find(|candidate| looks_like_music_video(&candidate.text));
     for candidate in fits.iter().take(5) {
-        if is_official_channel(client, &candidate.id).await {
+        if looks_like_music_video(&candidate.text)
+            && is_official_channel(client, &candidate.id).await
+        {
             matched = Some(candidate);
             break;
         }
