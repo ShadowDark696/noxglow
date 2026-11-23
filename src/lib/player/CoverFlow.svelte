@@ -101,7 +101,7 @@
   function loadPlayed(): Track[] {
     try {
       const stored = JSON.parse(localStorage.getItem(PLAYED_KEY) ?? "[]");
-      return Array.isArray(stored) ? stored.slice(-6) : [];
+      return Array.isArray(stored) ? stored.filter((song: Track) => song.artworkUrl).slice(-6) : [];
     } catch {
       return [];
     }
@@ -117,7 +117,8 @@
     previousTrack = track;
     if (before && track) {
       const kept = played.filter((song) => !isSameSong(song, before) && !isSameSong(song, track));
-      played = (isSameSong(before, track) ? kept : [...kept, before]).slice(-6);
+      const keep = !isSameSong(before, track) && Boolean(before.artworkUrl);
+      played = (keep ? [...kept, before] : kept).slice(-6);
       localStorage.setItem(PLAYED_KEY, JSON.stringify(played));
     } else if (track) {
       played = played.filter((song) => !isSameSong(song, track));
@@ -134,9 +135,20 @@
     target = position;
   });
 
+  const RETURN_AFTER_MS = 8000;
+  let returnTimer: ReturnType<typeof setTimeout> | undefined;
+
+  function scheduleReturn(): void {
+    clearTimeout(returnTimer);
+    if (!isSongMode) return;
+    returnTimer = setTimeout(() => {
+      if (!isDragging && Math.round(target) !== played.length) goTo(played.length);
+    }, RETURN_AFTER_MS);
+  }
+
   function goTo(index: number): void {
-    const count = lastIndex + 1;
-    target = isSongMode && count > 1 ? ((index % count) + count) % count : clamp(index, 0, lastIndex);
+    target = clamp(index, 0, lastIndex);
+    scheduleReturn();
     stopSpring?.stop();
     stopSpring = animate(position, target, {
       type: "spring",

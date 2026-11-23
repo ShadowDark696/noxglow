@@ -220,6 +220,18 @@ mod z_order {
         }
     }
 
+    fn rebuild_edges(app: &tauri::AppHandle) {
+        tracing::info!("virtual desktop changed, rebuilding edge light");
+        for (label, edge) in app.webview_windows() {
+            if label.starts_with(crate::windows::edge::PREFIX) {
+                let _ = edge.destroy();
+            }
+        }
+        if let Err(error) = crate::windows::edge::sync(app) {
+            tracing::warn!(%error, "edge light rebuild failed");
+        }
+    }
+
     pub fn watch(window: WebviewWindow) {
         std::thread::spawn(move || {
             let manager: Option<IVirtualDesktopManager> = unsafe {
@@ -227,6 +239,7 @@ mod z_order {
                 CoCreateInstance(&VirtualDesktopManager, None, CLSCTX_ALL).ok()
             };
             let mut raised = false;
+            let mut last_desktop = current_desktop_id();
             loop {
                 std::thread::sleep(POLL);
                 if window.is_visible().is_err() {
@@ -234,11 +247,13 @@ mod z_order {
                 }
                 if let Some(manager) = manager.as_ref() {
                     follow_virtual_desktop(manager, &window);
-                    for (label, edge) in window.app_handle().webview_windows() {
-                        if label.starts_with(crate::windows::edge::PREFIX) {
-                            follow_virtual_desktop(manager, &edge);
-                        }
+                }
+                let desktop = current_desktop_id();
+                if desktop.is_some() && desktop != last_desktop {
+                    if last_desktop.is_some() {
+                        rebuild_edges(window.app_handle());
                     }
+                    last_desktop = desktop;
                 }
                 let wanted = is_desktop_showing(manager.as_ref());
                 if wanted != raised {
