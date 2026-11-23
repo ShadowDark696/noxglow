@@ -48,7 +48,7 @@ pub fn show(app: &AppHandle) {
 #[cfg(target_os = "windows")]
 mod z_order {
     use std::time::Duration;
-    use tauri::WebviewWindow;
+    use tauri::{Manager, WebviewWindow};
     use windows::core::{BOOL, GUID};
     use windows::Win32::Foundation::HWND;
     use windows::Win32::Foundation::{LPARAM, RECT};
@@ -234,6 +234,11 @@ mod z_order {
                 }
                 if let Some(manager) = manager.as_ref() {
                     follow_virtual_desktop(manager, &window);
+                    for (label, edge) in window.app_handle().webview_windows() {
+                        if label.starts_with(crate::windows::edge::PREFIX) {
+                            follow_virtual_desktop(manager, &edge);
+                        }
+                    }
                 }
                 let wanted = is_desktop_showing(manager.as_ref());
                 if wanted != raised {

@@ -1,5 +1,7 @@
 use crate::contract::{SourceId, Track, WallpaperKind, WallpaperMedia};
 use crate::sources::{apple_video, youtube_video};
+
+const EMBED_OVERSCAN: f64 = 1.25;
 use crate::state::AppState;
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex};
@@ -94,8 +96,9 @@ async fn youtube(state: &AppState, track: &Track) -> Option<WallpaperMedia> {
         tracing::info!(id, "music video is a still cover, using artwork");
         return None;
     }
-    if let Some(url) = super::proxy::embed(&id) {
-        tracing::info!(id, "music video embedded");
+    let zoom = letterbox_zoom(&state.http, &id).await;
+    if let Some(url) = super::proxy::embed(&id, zoom) {
+        tracing::info!(id, zoom, "music video embedded");
         return Some(WallpaperMedia {
             kind: WallpaperKind::Video,
             url,
@@ -122,6 +125,44 @@ async fn is_pillarboxed(client: &reqwest::Client, id: &str) -> bool {
         return false;
     };
     has_side_bars(&picture.to_luma8())
+}
+
+async fn letterbox_zoom(client: &reqwest::Client, id: &str) -> f64 {
+    let mut bar: Option<u32> = None;
+    for frame in 1..=3 {
+        let url = format!("https://i.ytimg.com/vi/{id}/hq{frame}.jpg");
+        let Ok(response) = client.get(url).send().await else {
+            continue;
+        };
+        let Ok(bytes) = response.bytes().await else {
+            continue;
+        };
+        let Ok(picture) = image::load_from_memory(&bytes) else {
+            continue;
+        };
+        let rows = dark_rows(&picture.to_luma8());
+        bar = Some(bar.map_or(rows, |known| known.min(rows)));
+    }
+    bar.map_or(1.0, |rows| zoom_for_rows(rows, 480, 360))
+}
+
+fn dark_rows(gray: &image::GrayImage) -> u32 {
+    let (width, height) = gray.dimensions();
+    let dark = |y: u32| -> bool {
+        let total: u64 = (0..width).map(|x| gray.get_pixel(x, y)[0] as u64).sum();
+        total / width.max(1) as u64 <= 12
+    };
+    let top = (0..height / 2).take_while(|&y| dark(y)).count() as u32;
+    let bottom = (0..height / 2)
+        .take_while(|&y| dark(height - 1 - y))
+        .count() as u32;
+    top.min(bottom)
+}
+
+fn zoom_for_rows(bar: u32, width: u32, height: u32) -> f64 {
+    let video = width as f64 * 9.0 / 16.0;
+    let content = ((height as f64 - 2.0 * bar as f64) / video).clamp(0.1, 1.0);
+    (1.03 / (EMBED_OVERSCAN * content)).clamp(1.0, 1.6)
 }
 
 fn has_side_bars(gray: &image::GrayImage) -> bool {
@@ -151,7 +192,14 @@ fn has_side_bars(gray: &image::GrayImage) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::has_side_bars;
+    use super::{has_side_bars, zoom_for_rows};
+
+    #[test]
+    fn zooms_past_cinema_bars() {
+        let zoom = zoom_for_rows(79, 480, 360);
+        assert!(zoom > 1.05 && zoom < 1.15, "{zoom}");
+        assert_eq!(zoom_for_rows(45, 480, 360), 1.0);
+    }
 
     #[test]
     fn spots_black_side_bars() {

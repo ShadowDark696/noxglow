@@ -81,7 +81,7 @@ pub fn wrap(upstream: &str) -> Option<String> {
     Some(format!("http://127.0.0.1:{port}/v?u={encoded}"))
 }
 
-const EMBED_PAGE: &str = r#"<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;height:100%;background:#000;overflow:hidden}#p{position:fixed;top:50%;left:50%;width:max(125vw,222.2vh);height:max(70.3vw,125vh);transform:translate(-50%,-50%);pointer-events:none}</style></head><body><div id="p"></div><script>
+const EMBED_PAGE: &str = r#"<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;height:100%;background:#000;overflow:hidden}#p{position:fixed;top:50%;left:50%;width:max(125vw,222.2vh);height:max(70.3vw,125vh);transform:translate(-50%,-50%) scale(__ZOOM__);pointer-events:none}</style></head><body><div id="p"></div><script>
 var want={pos:0,playing:true},player=null,ready=false;
 function hideCaptions(){try{var c=player.getOption("captions","track");if(c&&c.languageCode){player.setOption("captions","track",{});player.unloadModule("captions");player.unloadModule("cc")}}catch(x){}}
 function apply(){if(!ready)return;hideCaptions();var t=player.getCurrentTime(),d=player.getDuration()||0,end=d>0?d-2:Infinity;if(t>=end){player.seekTo(0,true);t=0}if(want.pos>0&&want.pos<end&&Math.abs(t-want.pos)>1.5)player.seekTo(want.pos,true);var s=player.getPlayerState();if(want.playing&&s!==1&&s!==3)player.playVideo();if(!want.playing&&s===1)player.pauseVideo();if(s===1||s===2)parent.postMessage({t:"playing"},"*");parent.postMessage({t:"visible",v:s===1&&t<end-0.5},"*")}
@@ -91,16 +91,21 @@ function onYouTubeIframeAPIReady(){player=new YT.Player("p",{videoId:"__ID__",pl
 var tag=document.createElement("script");tag.src="https://www.youtube.com/iframe_api";document.head.appendChild(tag);
 </script></body></html>"#;
 
-pub fn embed(id: &str) -> Option<String> {
+pub fn embed(id: &str, zoom: f64) -> Option<String> {
     let port = PORT.load(Ordering::SeqCst);
     if port == 0 {
         return None;
     }
-    Some(format!("http://localhost:{port}/embed?v={id}"))
+    Some(format!("http://localhost:{port}/embed?v={id}&z={zoom:.3}"))
 }
 
 async fn embed_page(Query(query): Query<HashMap<String, String>>) -> Response {
     let id = query.get("v").cloned().unwrap_or_default();
+    let zoom = query
+        .get("z")
+        .and_then(|value| value.parse::<f64>().ok())
+        .filter(|value| (1.0..=1.6).contains(value))
+        .unwrap_or(1.0);
     let valid = id.len() == 11
         && id
             .chars()
@@ -112,6 +117,7 @@ async fn embed_page(Query(query): Query<HashMap<String, String>>) -> Response {
     Html(
         EMBED_PAGE
             .replace("__ID__", &id)
+            .replace("__ZOOM__", &format!("{zoom:.3}"))
             .replace("__ORIGIN__", &origin),
     )
     .into_response()

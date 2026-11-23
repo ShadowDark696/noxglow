@@ -7,7 +7,7 @@ use tauri::{
     WebviewWindowBuilder,
 };
 
-const PREFIX: &str = "edge-";
+pub const PREFIX: &str = "edge-";
 
 pub fn sync(app: &AppHandle) -> Result<()> {
     let edge = app.state::<Arc<AppState>>().settings().edge;
