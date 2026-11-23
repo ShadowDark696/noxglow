@@ -144,7 +144,7 @@
     const element = mediaElement();
     if (element && !element.paused) return;
     if (element && element.readyState >= 2) {
-      if (!clickButton("play-pause")) element.play().catch(() => {});
+      element.play().catch(() => {});
     }
     if (tries > 0) setTimeout(() => ensurePlay(tries - 1), 700);
   };

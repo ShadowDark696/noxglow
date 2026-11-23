@@ -42,6 +42,9 @@ pub async fn video(state: &AppState, track: &Track) -> Option<WallpaperMedia> {
     let Some(found) = apple_video::find(&state.http, track).await else {
         return youtube(state, track).await;
     };
+    if let Some(media) = youtube(state, track).await {
+        return Some(media);
+    }
     if let Some(url) = found.own_video {
         tracing::info!(url, "apple music video");
         return Some(video_media(url));
@@ -51,9 +54,6 @@ pub async fn video(state: &AppState, track: &Track) -> Option<WallpaperMedia> {
         if let Some(media) = motion_media(state, master, "album").await {
             return Some(media);
         }
-    }
-    if let Some(media) = youtube(state, track).await {
-        return Some(media);
     }
     if let Some(id) = found.artist_id.as_deref() {
         let master = super::motion::artist(&state.http, id).await;

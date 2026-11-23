@@ -78,6 +78,32 @@ async function sendToPlayerTab(payload) {
   chrome.tabs.sendMessage(target.id, payload).catch(() => {});
 }
 
+function keepPlaying() {
+  let tries = 0;
+  const tick = () => {
+    const player = document.querySelector("#movie_player");
+    const state = player && typeof player.getPlayerState === "function" ? player.getPlayerState() : -2;
+    if (state === 1) return;
+    if (state !== 3 && player && typeof player.playVideo === "function") player.playVideo();
+    tries += 1;
+    if (tries < 20) setTimeout(tick, 500);
+  };
+  tick();
+  return true;
+}
+
+async function startPlayback(tabId) {
+  try {
+    const [injection] = await chrome.scripting.executeScript({
+      target: { tabId },
+      world: "MAIN",
+      func: keepPlaying,
+    });
+    if (injection && injection.result) return;
+  } catch {}
+  chrome.tabs.sendMessage(tabId, { type: "command", action: "ensure-play" }).catch(() => {});
+}
+
 function navigateInApp(url) {
   const videoId = new URL(url).searchParams.get("v");
   const app = document.querySelector("ytmusic-app");
@@ -133,9 +159,7 @@ async function openUrl(url) {
     (tabHost) => tabHost === host || (isYouTube(host) && isYouTube(tabHost)),
   );
   if (target && target.id && hostOf(target.url || "") === host && (await softNavigate(target.id, url))) {
-    setTimeout(() => {
-      chrome.tabs.sendMessage(target.id, { type: "command", action: "ensure-play" }).catch(() => {});
-    }, 1200);
+    setTimeout(() => startPlayback(target.id), 800);
     return "soft";
   }
   const tab =
@@ -150,7 +174,7 @@ function startWhenLoaded(tabId) {
   const onUpdated = (updatedId, info) => {
     if (updatedId !== tabId || info.status !== "complete") return;
     chrome.tabs.onUpdated.removeListener(onUpdated);
-    chrome.tabs.sendMessage(tabId, { type: "command", action: "ensure-play" }).catch(() => {});
+    setTimeout(() => startPlayback(tabId), 800);
   };
   chrome.tabs.onUpdated.addListener(onUpdated);
   setTimeout(() => chrome.tabs.onUpdated.removeListener(onUpdated), 30000);
