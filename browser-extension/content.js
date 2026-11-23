@@ -28,6 +28,12 @@
     } catch {}
   };
 
+  const videoId = () => {
+    if (source !== "ytmusic") return null;
+    const id = new URL(location.href).searchParams.get("v");
+    return id && /^[\w-]{11}$/.test(id) ? id : null;
+  };
+
   const readState = () => {
     const metadata = navigator.mediaSession && navigator.mediaSession.metadata;
     const element = mediaElement();
@@ -40,7 +46,7 @@
     const playing = element ? !element.paused : navigator.mediaSession.playbackState === "playing";
     return {
       track: {
-        id: `${source}:${metadata.title}|${metadata.artist || ""}`,
+        id: `${source}:${videoId() || `${metadata.title}|${metadata.artist || ""}`}`,
         source,
         title: metadata.title,
         artist: metadata.artist || "",

@@ -21,7 +21,37 @@ pub async fn play_track(
     track: Track,
 ) -> Result<()> {
     let state = state.inner().clone();
+    let track = with_video_id(&state, track).await;
     sources::play::play(&app, &state, &track)
+}
+
+fn is_video_id(id: &str) -> bool {
+    id.len() == 11
+        && id
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || ch == '-' || ch == '_')
+}
+
+async fn with_video_id(state: &AppState, mut track: Track) -> Track {
+    if track.source != crate::contract::SourceId::Ytmusic
+        || is_video_id(track.id.trim_start_matches("ytmusic:"))
+    {
+        return track;
+    }
+    let query = format!("{} {}", track.title, track.artist);
+    let Ok(found) = sources::ytmusic::search(&state.http, query.trim()).await else {
+        return track;
+    };
+    let title = track.title.to_lowercase();
+    let best = found
+        .top
+        .iter()
+        .find(|candidate| candidate.title.to_lowercase() == title)
+        .or_else(|| found.top.first());
+    if let Some(best) = best {
+        track.id = best.id.clone();
+    }
+    track
 }
 
 #[tauri::command]
