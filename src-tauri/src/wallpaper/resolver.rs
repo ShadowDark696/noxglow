@@ -75,7 +75,7 @@ async fn youtube(state: &AppState, track: &Track) -> Option<WallpaperMedia> {
     let id = match own {
         Some(id) => id,
         None => {
-            let key = track.title.to_lowercase();
+            let key = format!("{}|{}", track.title, track.artist).to_lowercase();
             let known = CHOSEN
                 .lock()
                 .ok()

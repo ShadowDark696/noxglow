@@ -188,7 +188,13 @@ pub async fn search_id(client: &reqwest::Client, track: &Track) -> Option<String
         .await
         .map_err(|error| tracing::warn!(%error, "youtube body failed"))
         .ok()?;
+    let artist = crate::sources::apple_video::primary_artist(&track.artist)
+        .trim()
+        .to_lowercase();
     let mut found = candidates(&page);
+    if !artist.is_empty() {
+        found.retain(|candidate| candidate.text.contains(&artist));
+    }
     let song = track
         .title
         .split(['(', '['])
