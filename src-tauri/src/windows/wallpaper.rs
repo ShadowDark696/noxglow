@@ -44,17 +44,25 @@ pub fn attach(window: &WebviewWindow) -> bool {
     use windows::core::w;
     use windows::Win32::Foundation::HWND;
     use windows::Win32::UI::WindowsAndMessaging::{
-        FindWindowW, SetParent, SetWindowPos, HWND_TOP, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+        FindWindowW, GetWindowLongPtrW, SetParent, SetWindowLongPtrW, SetWindowPos, GWL_STYLE,
+        HWND_TOP, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, WS_CHILD, WS_POPUP,
     };
 
     let Ok(handle) = window.hwnd() else {
         return false;
     };
     let own = HWND(handle.0);
+    crate::windows::edge::show_on_every_desktop(window);
     unsafe {
         let Ok(progman) = FindWindowW(w!("Progman"), None) else {
             return false;
         };
+        let style = GetWindowLongPtrW(own, GWL_STYLE);
+        SetWindowLongPtrW(
+            own,
+            GWL_STYLE,
+            (style | WS_CHILD.0 as isize) & !(WS_POPUP.0 as isize),
+        );
         if SetParent(own, Some(progman)).is_err() {
             return false;
         }
@@ -65,7 +73,7 @@ pub fn attach(window: &WebviewWindow) -> bool {
             0,
             0,
             0,
-            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_FRAMECHANGED,
         );
     }
     true

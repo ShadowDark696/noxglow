@@ -35,6 +35,22 @@ fn is_playing(session: &Session) -> bool {
         .unwrap_or(false)
 }
 
+fn is_browser(session: &Session) -> bool {
+    let app_id = session
+        .SourceAppUserModelId()
+        .map(|value| value.to_string_lossy().to_ascii_lowercase())
+        .unwrap_or_default();
+    [
+        "chrome", "edge", "opera", "brave", "firefox", "vivaldi", "browser",
+    ]
+    .iter()
+    .any(|name| app_id.contains(name))
+}
+
+fn usable(session: &Session) -> bool {
+    !(crate::media::browser_bridge::is_connected() && is_browser(session))
+}
+
 fn active_session() -> Result<Session> {
     initialize_com();
     let manager: Manager = Manager::RequestAsync()
@@ -45,14 +61,18 @@ fn active_session() -> Result<Session> {
         if let Ok(size) = sessions.Size() {
             for index in 0..size {
                 if let Ok(candidate) = sessions.GetAt(index) {
-                    if is_playing(&candidate) {
+                    if is_playing(&candidate) && usable(&candidate) {
                         return Ok(candidate);
                     }
                 }
             }
         }
     }
-    manager.GetCurrentSession().map_err(|_| AppError::NoSession)
+    manager
+        .GetCurrentSession()
+        .ok()
+        .filter(usable)
+        .ok_or(AppError::NoSession)
 }
 
 fn read_track(session: &Session) -> Option<Track> {

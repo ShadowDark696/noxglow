@@ -113,7 +113,21 @@ async function softNavigate(tabId, url) {
   return false;
 }
 
+function ack(action, detail) {
+  if (socket && socket.readyState === 1) socket.send(JSON.stringify({ type: "ack", action, detail }));
+}
+
 async function openInPlayerTab(url) {
+  try {
+    ack("open", await openUrl(url));
+  } catch (error) {
+    ack("open", `failed: ${String((error && error.message) || error)}`);
+    const fallback = await chrome.tabs.create({ url }).catch(() => null);
+    if (fallback && fallback.id) startWhenLoaded(fallback.id);
+  }
+}
+
+async function openUrl(url) {
   const host = hostOf(url);
   const target = await findPlayerTab(
     (tabHost) => tabHost === host || (isYouTube(host) && isYouTube(tabHost)),
@@ -122,13 +136,14 @@ async function openInPlayerTab(url) {
     setTimeout(() => {
       chrome.tabs.sendMessage(target.id, { type: "command", action: "ensure-play" }).catch(() => {});
     }, 1200);
-    return;
+    return "soft";
   }
   const tab =
     target && target.id
       ? await chrome.tabs.update(target.id, { url, active: false })
       : await chrome.tabs.create({ url });
   if (tab && tab.id) startWhenLoaded(tab.id);
+  return target && target.id ? "updated" : "created";
 }
 
 function startWhenLoaded(tabId) {

@@ -50,7 +50,7 @@
       {/if}
     </div>
     {#key media?.url ?? artwork}
-      <div class="layer" transition:fade={{ duration: 900 }}>
+      <div class="layer" in:fade={{ duration: 900 }} out:fade={{ duration: 250 }}>
         {#if media?.kind === "video" && isVideoAllowed && media.url.includes("/embed?v=")}
           <YoutubeFrame url={media.url} onfail={(url) => (failedUrl = url)} />
         {:else if media?.kind === "video" && isVideoAllowed}

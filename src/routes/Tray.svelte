@@ -3,6 +3,7 @@
   import { applyGlassSettings } from "@/lib/glass/glassContext";
   import Backdrop from "@/lib/gl/Backdrop.svelte";
   import { glass } from "@/lib/glass/glassAction";
+  import { openSettings } from "@/lib/ipc/client";
   import { t } from "@/lib/i18n/index.svelte";
   import ProgressBar from "@/lib/player/ProgressBar.svelte";
   import SongTitle from "@/lib/player/SongTitle.svelte";
@@ -12,6 +13,7 @@
   import { nowPlaying } from "@/lib/stores/nowPlaying.svelte";
   import { settingsState } from "@/lib/stores/settings.svelte";
   import Cover from "@/lib/ui/Cover.svelte";
+  import IconButton from "@/lib/ui/IconButton.svelte";
   import "@/styles/glass.css";
 
   let isReady = $state(false);
@@ -39,6 +41,7 @@
         radius={14}
       />
       <SongTitle align="left" />
+      <IconButton name="settings" label={t("openSettings")} onclick={() => void openSettings()} />
     </div>
     <ProgressBar />
     <TransportControls />
@@ -54,6 +57,11 @@
     height: 100%;
     padding: var(--space-4);
     overflow: hidden;
+  }
+
+  .now :global(.song-title) {
+    flex: 1;
+    min-width: 0;
   }
 
   .now {

@@ -29,6 +29,8 @@ struct Song {
 struct LyricPayload {
     #[serde(default)]
     lrc: Option<Lrc>,
+    #[serde(default)]
+    yrc: Option<Lrc>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -59,12 +61,15 @@ pub async fn fetch(client: &reqwest::Client, track: &Track) -> Option<Lyrics> {
             && crate::lyrics::providers::close_duration(track, song.duration)
     })?;
     let payload: LyricPayload = client
-        .get("https://music.163.com/api/song/lyric")
+        .get("https://music.163.com/api/song/lyric/v1")
         .header("Referer", HEADERS_REFERER)
         .query(&[
             ("id", song.id.to_string()),
-            ("lv", "1".into()),
+            ("os", "pc".into()),
+            ("lv", "-1".into()),
+            ("kv", "-1".into()),
             ("tv", "-1".into()),
+            ("yv", "-1".into()),
         ])
         .send()
         .await
@@ -72,6 +77,13 @@ pub async fn fetch(client: &reqwest::Client, track: &Track) -> Option<Lyrics> {
         .json()
         .await
         .ok()?;
+    if let Some(words) = payload
+        .yrc
+        .and_then(|yrc| yrc.lyric)
+        .and_then(|text| crate::lyrics::providers::timed::parse_line_word(&text, "netease", false))
+    {
+        return Some(words);
+    }
     let lyric = payload.lrc?.lyric?;
     crate::lyrics::providers::from_lrc(&lyric, "netease")
 }

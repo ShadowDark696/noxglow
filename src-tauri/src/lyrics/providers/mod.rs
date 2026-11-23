@@ -1,9 +1,11 @@
+pub mod betterlyrics;
 pub mod genius;
 pub mod kugou;
 pub mod kuwo;
 pub mod netease;
 pub mod qq;
 pub mod spicy;
+pub mod timed;
 
 use crate::contract::{LyricLine, Lyrics, Track};
 use crate::state::AppState;
@@ -11,14 +13,20 @@ use crate::state::AppState;
 pub async fn fetch(state: &AppState, track: &Track) -> Option<Lyrics> {
     let client = &state.http;
     let mut best: Option<Lyrics> = None;
-    let mut candidates = Vec::new();
-    candidates.push(spicy::fetch(client, track).await);
-    candidates.push(crate::lyrics::lrclib::fetch(client, track).await);
-    candidates.push(netease::fetch(client, track).await);
-    candidates.push(kugou::fetch(client, track).await);
-    candidates.push(qq::fetch(client, track).await);
-    candidates.push(kuwo::fetch(client, track).await);
-    candidates.push(genius::fetch(client, track).await);
+    let (better, spicy, lrclib, netease, kugou, qq, kuwo, genius) = tokio::join!(
+        betterlyrics::fetch(client, track),
+        spicy::fetch(client, track),
+        crate::lyrics::lrclib::fetch(client, track),
+        netease::fetch(client, track),
+        kugou::fetch(client, track),
+        qq::fetch(client, track),
+        kuwo::fetch(client, track),
+        genius::fetch(client, track),
+    );
+    let candidates = vec![better, spicy, lrclib, netease, kugou, qq, kuwo, genius];
+    if let Some(value) = candidates.iter().flatten().find(|value| has_words(value)) {
+        return Some(value.clone());
+    }
     if let Some(value) = candidates.iter().flatten().find(|value| value.synced) {
         return Some(value.clone());
     }
@@ -31,6 +39,14 @@ pub async fn fetch(state: &AppState, track: &Track) -> Option<Lyrics> {
         }
     }
     best
+}
+
+fn has_words(lyrics: &Lyrics) -> bool {
+    lyrics.synced
+        && lyrics
+            .lines
+            .iter()
+            .any(|line| line.words.as_ref().is_some_and(|words| words.len() > 1))
 }
 
 pub fn from_lrc(text: &str, source: &str) -> Option<Lyrics> {

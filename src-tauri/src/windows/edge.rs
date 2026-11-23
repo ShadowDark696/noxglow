@@ -70,7 +70,7 @@ fn set_window_visible(window: &WebviewWindow, visible: bool) {
 }
 
 #[cfg(windows)]
-fn show_on_every_desktop(window: &WebviewWindow) {
+pub fn show_on_every_desktop(window: &WebviewWindow) {
     use windows::Win32::UI::WindowsAndMessaging::{
         GetWindowLongPtrW, SetWindowLongPtrW, GWL_EXSTYLE, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW,
     };
@@ -85,4 +85,4 @@ fn show_on_every_desktop(window: &WebviewWindow) {
 }
 
 #[cfg(not(windows))]
-fn show_on_every_desktop(_window: &WebviewWindow) {}
+pub fn show_on_every_desktop(_window: &WebviewWindow) {}

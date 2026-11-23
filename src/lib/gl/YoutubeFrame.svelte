@@ -8,6 +8,8 @@
     onfail?: (url: string) => void;
   }
 
+  const FAIL_AFTER_MS = 20000;
+
   let { url, hidden = false, onfail }: Props = $props();
   let frame = $state<HTMLIFrameElement>();
   let shownUrl = $state<string | null>(null);
@@ -38,6 +40,15 @@
   $effect(() => {
     void nowPlaying.isPlaying;
     send();
+  });
+
+  $effect(() => {
+    const watched = url;
+    if (isShowing) return;
+    const timer = setTimeout(() => {
+      if (shownUrl !== watched) onfail?.(watched);
+    }, FAIL_AFTER_MS);
+    return () => clearTimeout(timer);
   });
 </script>
 

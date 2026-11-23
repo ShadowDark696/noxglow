@@ -58,6 +58,10 @@ struct Inbound {
     repeat: Option<RepeatMode>,
     #[serde(default)]
     liked: Option<bool>,
+    #[serde(default)]
+    action: Option<String>,
+    #[serde(default)]
+    detail: Option<String>,
 }
 
 pub fn spawn(app: AppHandle) {
@@ -126,6 +130,14 @@ async fn handle(stream: tokio::net::TcpStream, app: AppHandle, token: String) ->
                         break;
                     }
                     connection.count();
+                    continue;
+                }
+                if authorized && payload.kind == "ack" {
+                    tracing::info!(
+                        action = payload.action.as_deref().unwrap_or_default(),
+                        detail = payload.detail.as_deref().unwrap_or_default(),
+                        "browser extension ack"
+                    );
                     continue;
                 }
                 if !authorized || payload.kind != "state" {
