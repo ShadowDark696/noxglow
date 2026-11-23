@@ -3,6 +3,12 @@ import { enterPresets, exitPresets } from "./presets";
 
 const SPRING = "cubic-bezier(.22,1.28,.36,1)";
 
+function onlyMotion(frame: Keyframe): Keyframe {
+  const motion: Keyframe = { transform: frame.transform ?? "none" };
+  if (frame.offset !== undefined) motion.offset = frame.offset;
+  return motion;
+}
+
 function withBlur(frames: Keyframe[], amount: number): Keyframe[] {
   if (frames.length === 0) return frames;
   const last = frames.length - 1;
@@ -33,15 +39,22 @@ function look(
         return element.animate(frames, { duration: durationMs, easing: SPRING, fill: "both" });
       }
       const step = Math.min(70, Math.max(28, 420 / words.length));
+      const motion = frames.map(onlyMotion);
       words.forEach((word, index) =>
-        word.animate(withBlur(frames, 10), {
+        word.animate(motion, {
           duration: durationMs,
           delay: index * step,
           easing: SPRING,
           fill: "backwards",
         }),
       );
-      return element.animate([{ opacity: 0.001 }, { opacity: 1 }], { duration: 120, fill: "backwards" });
+      return element.animate(
+        withBlur(
+          frames.map((frame) => ({ opacity: frame.opacity ?? 1 })),
+          8,
+        ),
+        { duration: Math.min(durationMs, 320), easing: SPRING, fill: "backwards" },
+      );
     },
     exit: (element) =>
       element.animate(withBlur(exitPresets[exit] ?? [], 14), {
