@@ -90,6 +90,14 @@
   const ghosts = [0, 1, 2, 3, 4];
   const PLAYED_KEY = "noxglow.played";
 
+  function songKey(song: Track): string {
+    return `${song.title}|${song.artist}`.toLowerCase().replace(/\s+/g, " ").trim();
+  }
+
+  function isSameSong(left: Track, right: Track): boolean {
+    return left.id === right.id || songKey(left) === songKey(right);
+  }
+
   function loadPlayed(): Track[] {
     try {
       const stored = JSON.parse(localStorage.getItem(PLAYED_KEY) ?? "[]");
@@ -108,10 +116,11 @@
     const before = previousTrack;
     previousTrack = track;
     if (before && track) {
-      played = [...played.filter((song) => song.id !== before.id && song.id !== track.id), before].slice(-6);
+      const kept = played.filter((song) => !isSameSong(song, before) && !isSameSong(song, track));
+      played = (isSameSong(before, track) ? kept : [...kept, before]).slice(-6);
       localStorage.setItem(PLAYED_KEY, JSON.stringify(played));
     } else if (track) {
-      played = played.filter((song) => song.id !== track.id);
+      played = played.filter((song) => !isSameSong(song, track));
     }
     stopSpring?.stop();
     position = played.length;
