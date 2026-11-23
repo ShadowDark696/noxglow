@@ -225,7 +225,18 @@ chrome.runtime.onMessage.addListener((message) => {
   socket.send(JSON.stringify({ type: "state", ...message.payload }));
 });
 
-chrome.runtime.onInstalled.addListener(() => connect());
+async function reinjectPlayers() {
+  const tabs = await chrome.tabs.query({});
+  for (const tab of tabs) {
+    if (!tab.id || !PLAYER_HOSTS.includes(hostOf(tab.url || ""))) continue;
+    chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["content.js"] }).catch(() => {});
+  }
+}
+
+chrome.runtime.onInstalled.addListener(() => {
+  connect();
+  reinjectPlayers();
+});
 chrome.runtime.onStartup.addListener(() => connect());
 chrome.alarms.create("noxglow-wake", { periodInMinutes: 0.5 });
 chrome.alarms.onAlarm.addListener((alarm) => {
