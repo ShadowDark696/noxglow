@@ -32,6 +32,7 @@
     return "future";
   }
 
+  const WORD_GAP = " ";
   const QUICK_EXIT_MS = 140;
 
   function playIn(element: HTMLElement) {
@@ -80,7 +81,7 @@
             style:--i={index}
           >
             {word.text}
-          </span>{" "}
+          </span>{WORD_GAP}
         {/each}
       </div>
     {/key}
