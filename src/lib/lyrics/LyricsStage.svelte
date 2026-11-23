@@ -32,11 +32,18 @@
     return "future";
   }
 
+  const QUICK_EXIT_MS = 120;
+
   function playIn(element: HTMLElement) {
+    if (look.id === "reveal") return;
     look.enter(element);
   }
 
   function playOut(element: HTMLElement) {
+    if (look.id === "reveal") {
+      element.animate([{ opacity: 1 }, { opacity: 0 }], { duration: QUICK_EXIT_MS, fill: "forwards" });
+      return { duration: QUICK_EXIT_MS };
+    }
     look.exit(element);
     return { duration: look.durationMs * 0.6 };
   }
