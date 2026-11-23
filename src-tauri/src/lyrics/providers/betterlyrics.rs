@@ -8,19 +8,35 @@ struct Payload {
 }
 
 pub async fn fetch(client: &reqwest::Client, track: &Track) -> Option<Lyrics> {
-    let mut params = vec![
-        ("s", crate::lyrics::providers::clean_title(&track.title)),
-        ("a", crate::lyrics::providers::main_artist(&track.artist)),
-    ];
+    let title = crate::lyrics::providers::clean_title(&track.title);
+    let artist = crate::lyrics::providers::main_artist(&track.artist);
+    let mut full = vec![("s", title.clone()), ("a", artist.clone())];
     if !track.album.is_empty() {
-        params.push(("al", track.album.clone()));
+        full.push(("al", track.album.clone()));
     }
     if track.duration_ms > 0 {
-        params.push(("d", crate::lyrics::providers::seconds(track).to_string()));
+        full.push(("d", crate::lyrics::providers::seconds(track).to_string()));
     }
+    let attempts = [
+        full,
+        vec![("s", track.title.trim().to_string()), ("a", artist.clone())],
+        vec![("s", title), ("a", artist)],
+    ];
+    for (index, params) in attempts.iter().enumerate() {
+        if attempts[..index].contains(params) {
+            continue;
+        }
+        if let Some(ttml) = request(client, params).await {
+            return crate::lyrics::providers::timed::parse_ttml(&ttml, "betterlyrics");
+        }
+    }
+    None
+}
+
+async fn request(client: &reqwest::Client, params: &[(&str, String)]) -> Option<String> {
     let payload: Payload = client
         .get("https://api.betterlyrics.org/getLyrics")
-        .query(&params)
+        .query(params)
         .send()
         .await
         .ok()?
@@ -29,5 +45,5 @@ pub async fn fetch(client: &reqwest::Client, track: &Track) -> Option<Lyrics> {
         .json()
         .await
         .ok()?;
-    crate::lyrics::providers::timed::parse_ttml(&payload.ttml?, "betterlyrics")
+    payload.ttml.filter(|value| !value.is_empty())
 }

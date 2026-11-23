@@ -23,7 +23,17 @@ pub async fn fetch(state: &AppState, track: &Track) -> Option<Lyrics> {
         kuwo::fetch(client, track),
         genius::fetch(client, track),
     );
-    let candidates = vec![better, spicy, lrclib, netease, kugou, qq, kuwo, genius];
+    let expects_asian = asian_share(&format!("{} {}", track.title, track.artist)) > 0.0;
+    let (mut candidates, foreign): (Vec<_>, Vec<_>) =
+        vec![better, spicy, lrclib, netease, kugou, qq, kuwo, genius]
+            .into_iter()
+            .partition(|value| {
+                expects_asian
+                    || value
+                        .as_ref()
+                        .is_none_or(|lyrics| lyrics_asian_share(lyrics) < 0.2)
+            });
+    candidates.extend(foreign);
     if let Some(value) = candidates.iter().flatten().find(|value| has_words(value)) {
         return Some(value.clone());
     }
@@ -39,6 +49,37 @@ pub async fn fetch(state: &AppState, track: &Track) -> Option<Lyrics> {
         }
     }
     best
+}
+
+fn is_asian(ch: char) -> bool {
+    matches!(
+        ch,
+        '\u{1100}'..='\u{11FF}'
+            | '\u{3040}'..='\u{30FF}'
+            | '\u{3130}'..='\u{318F}'
+            | '\u{4E00}'..='\u{9FFF}'
+            | '\u{AC00}'..='\u{D7A3}'
+    )
+}
+
+fn asian_share(text: &str) -> f64 {
+    let letters = text.chars().filter(|ch| ch.is_alphabetic()).count();
+    if letters == 0 {
+        return 0.0;
+    }
+    text.chars().filter(|ch| is_asian(*ch)).count() as f64 / letters as f64
+}
+
+fn lyrics_asian_share(lyrics: &Lyrics) -> f64 {
+    if lyrics.lines.is_empty() {
+        return 0.0;
+    }
+    let asian = lyrics
+        .lines
+        .iter()
+        .filter(|line| line.text.chars().any(is_asian))
+        .count();
+    asian as f64 / lyrics.lines.len() as f64
 }
 
 fn has_words(lyrics: &Lyrics) -> bool {
