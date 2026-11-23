@@ -86,9 +86,14 @@
   }
 
   header {
+    position: sticky;
+    top: 0;
+    z-index: 2;
     display: flex;
     align-items: center;
     justify-content: space-between;
+    padding-top: var(--space-1);
+    background: linear-gradient(to bottom, rgba(20, 16, 24, 0.92) 70%, transparent);
   }
 
   h1,
