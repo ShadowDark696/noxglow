@@ -13,11 +13,13 @@
   let { url, hidden = false, onfail }: Props = $props();
   let frame = $state<HTMLIFrameElement>();
   let shownUrl = $state<string | null>(null);
+  let isVisible = $state(false);
   const isShowing = $derived(shownUrl === url);
 
   function onMessage(event: MessageEvent): void {
     if (!frame || event.source !== frame.contentWindow) return;
     if (event.data?.t === "playing") shownUrl = url;
+    if (event.data?.t === "visible") isVisible = Boolean(event.data.v);
     if (event.data?.t === "error") onfail?.(url);
   }
 
@@ -55,7 +57,7 @@
 <iframe
   bind:this={frame}
   class:hidden
-  class:waiting={!isShowing}
+  class:waiting={!isShowing || !isVisible}
   class:fill={url.includes("&fill=1")}
   src={url}
   title=""
@@ -72,6 +74,7 @@
     height: 100%;
     border: 0;
     pointer-events: none;
+    transition: opacity 400ms ease;
   }
 
   .fill {
