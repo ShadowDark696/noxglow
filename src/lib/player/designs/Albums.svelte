@@ -22,7 +22,11 @@
   let { isDark = false, isStage = false }: Props = $props();
 
   const hasLyrics = $derived((lyricsState.current?.lines.length ?? 0) > 0);
-  const isLyrics = $derived(isStage ? hasLyrics && ui.panel !== "lyrics" : ui.panel === "lyrics");
+  const isLyrics = $derived(
+    isStage
+      ? hasLyrics && ui.panel !== "lyrics"
+      : ui.panel === "lyrics" || (ui.panel === "settings" && hasLyrics),
+  );
   const isSearching = $derived(ui.panel === "search");
   const edge = $derived(settingsState.current?.edge);
 

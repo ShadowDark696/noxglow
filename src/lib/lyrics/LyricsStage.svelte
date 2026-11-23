@@ -80,7 +80,7 @@
             style:--i={index}
           >
             {word.text}
-          </span>
+          </span>{" "}
         {/each}
       </div>
     {/key}

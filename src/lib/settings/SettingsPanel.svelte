@@ -15,7 +15,12 @@
 
   let { onclose, fill = false }: Props = $props();
 
+  const OFFSET_KEY = "noxglow.settingsOffset";
+  const VISIBLE_EDGE = 80;
+
   let activeId = $state<SectionId>("light");
+  let offset = $state(readOffset());
+  let drag: { x: number; y: number } | null = null;
 
   const section = $derived(sections.find((entry) => entry.id === activeId) ?? sections[0]!);
 
@@ -23,6 +28,41 @@
     const group = settingsState.current?.[field.group];
     if (typeof group !== "object" || group === null) return undefined;
     return Object.entries(group).find(([name]) => name === field.key)?.[1];
+  }
+
+  function readOffset(): { x: number; y: number } {
+    try {
+      const value = JSON.parse(localStorage.getItem(OFFSET_KEY) ?? "null");
+      if (typeof value?.x === "number" && typeof value?.y === "number") return { x: value.x, y: value.y };
+    } catch {
+      return { x: 0, y: 0 };
+    }
+    return { x: 0, y: 0 };
+  }
+
+  function limit(value: number, half: number): number {
+    const reach = Math.max(0, half - VISIBLE_EDGE);
+    return Math.min(reach, Math.max(-reach, value));
+  }
+
+  function startDrag(event: PointerEvent): void {
+    if (fill || event.button !== 0 || (event.target as HTMLElement).closest("button")) return;
+    drag = { x: event.clientX - offset.x, y: event.clientY - offset.y };
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+  }
+
+  function moveDrag(event: PointerEvent): void {
+    if (!drag) return;
+    offset = {
+      x: limit(event.clientX - drag.x, window.innerWidth / 2),
+      y: limit(event.clientY - drag.y, window.innerHeight / 2),
+    };
+  }
+
+  function endDrag(): void {
+    if (!drag) return;
+    drag = null;
+    localStorage.setItem(OFFSET_KEY, JSON.stringify(offset));
   }
 
   function writeValue(field: Field, value: boolean | number | string): void {
@@ -35,12 +75,21 @@
 <div
   class="settings"
   class:fill
+  style:translate={fill ? null : `${offset.x}px ${offset.y}px`}
   use:glass={{ radius: 28, variant: "menu" }}
   role="dialog"
   aria-label={t("settings")}
 >
   <nav>
-    <h1>{t("settings")}</h1>
+    <h1
+      class:handle={!fill}
+      onpointerdown={startDrag}
+      onpointermove={moveDrag}
+      onpointerup={endDrag}
+      onpointercancel={endDrag}
+    >
+      {t("settings")}
+    </h1>
     {#each sections as entry (entry.id)}
       <button class:active={entry.id === activeId} onclick={() => (activeId = entry.id)}>
         {t(entry.label)}
@@ -48,7 +97,14 @@
     {/each}
   </nav>
   <section>
-    <header>
+    <header
+      role="presentation"
+      class:handle={!fill}
+      onpointerdown={startDrag}
+      onpointermove={moveDrag}
+      onpointerup={endDrag}
+      onpointercancel={endDrag}
+    >
       <h2>{t(section.label)}</h2>
       {#if onclose}
         <button class="close" aria-label="Close" onclick={onclose}><Icon name="close" size={16} /></button>
@@ -100,6 +156,16 @@
   h2 {
     margin: 0 0 var(--space-3);
     font-size: 18px;
+  }
+
+  .handle {
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+  }
+
+  .handle:active {
+    cursor: grabbing;
   }
 
   nav button {
