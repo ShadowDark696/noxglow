@@ -32,10 +32,15 @@
 
   onMount(() => {
     const timer = setInterval(send, 1000);
+    const onVisibility = () => {
+      if (document.visibilityState !== "visible") isVisible = false;
+    };
     addEventListener("message", onMessage);
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
       clearInterval(timer);
       removeEventListener("message", onMessage);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   });
 

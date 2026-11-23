@@ -32,7 +32,7 @@
     return "future";
   }
 
-  const QUICK_EXIT_MS = 120;
+  const QUICK_EXIT_MS = 140;
 
   function playIn(element: HTMLElement) {
     if (look.id === "reveal") return;
@@ -40,12 +40,9 @@
   }
 
   function playOut(element: HTMLElement) {
-    if (look.id === "reveal") {
-      element.animate([{ opacity: 1 }, { opacity: 0 }], { duration: QUICK_EXIT_MS, fill: "forwards" });
-      return { duration: QUICK_EXIT_MS };
-    }
-    look.exit(element);
-    return { duration: look.durationMs * 0.6 };
+    const duration = Math.min(QUICK_EXIT_MS, look.durationMs * 0.6);
+    element.animate([{ opacity: 1 }, { opacity: 0 }], { duration, fill: "forwards" });
+    return { duration };
   }
 
   onMount(() => {
