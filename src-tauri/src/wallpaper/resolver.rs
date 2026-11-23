@@ -113,22 +113,8 @@ async fn youtube(state: &AppState, track: &Track) -> Option<WallpaperMedia> {
     })
 }
 
-async fn is_pillarboxed(client: &reqwest::Client, id: &str) -> bool {
-    let url = format!("https://i.ytimg.com/vi/{id}/hqdefault.jpg");
-    let Ok(response) = client.get(url).send().await else {
-        return false;
-    };
-    let Ok(bytes) = response.bytes().await else {
-        return false;
-    };
-    let Ok(picture) = image::load_from_memory(&bytes) else {
-        return false;
-    };
-    has_side_bars(&picture.to_luma8())
-}
-
-async fn letterbox_zoom(client: &reqwest::Client, id: &str) -> f64 {
-    let mut bar: Option<u32> = None;
+async fn frames(client: &reqwest::Client, id: &str) -> Vec<image::GrayImage> {
+    let mut found = Vec::new();
     for frame in 1..=3 {
         let url = format!("https://i.ytimg.com/vi/{id}/hq{frame}.jpg");
         let Ok(response) = client.get(url).send().await else {
@@ -137,13 +123,25 @@ async fn letterbox_zoom(client: &reqwest::Client, id: &str) -> f64 {
         let Ok(bytes) = response.bytes().await else {
             continue;
         };
-        let Ok(picture) = image::load_from_memory(&bytes) else {
-            continue;
-        };
-        let rows = dark_rows(&picture.to_luma8());
-        bar = Some(bar.map_or(rows, |known| known.min(rows)));
+        if let Ok(picture) = image::load_from_memory(&bytes) {
+            found.push(picture.to_luma8());
+        }
     }
-    bar.map_or(1.0, |rows| zoom_for_rows(rows, 480, 360))
+    found
+}
+
+async fn is_pillarboxed(client: &reqwest::Client, id: &str) -> bool {
+    let found = frames(client, id).await;
+    !found.is_empty() && found.iter().all(has_side_bars)
+}
+
+async fn letterbox_zoom(client: &reqwest::Client, id: &str) -> f64 {
+    frames(client, id)
+        .await
+        .iter()
+        .map(dark_rows)
+        .min()
+        .map_or(1.0, |rows| zoom_for_rows(rows, 480, 360))
 }
 
 fn dark_rows(gray: &image::GrayImage) -> u32 {
