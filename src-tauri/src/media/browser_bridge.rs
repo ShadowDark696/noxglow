@@ -165,7 +165,9 @@ fn publish(app: &AppHandle, state: &AppState, mut track: Track, payload: &Inboun
     let position_ms = payload.position_ms.unwrap_or(0);
     state.mark_browser_active();
     let previous = state.now_playing();
-    let changed = previous.track.as_ref().map(|active| active.id.clone()) != Some(track.id.clone());
+    let changed = previous.track.as_ref().is_none_or(|active| {
+        active.id != track.id || active.title != track.title || active.artist != track.artist
+    });
     if changed {
         let (generation, token) = state.begin_song();
         crate::media::pipeline::spawn(app.clone(), track.clone(), None, generation, token);

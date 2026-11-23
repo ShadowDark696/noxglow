@@ -31,6 +31,10 @@
   const videoId = () => {
     if (source !== "ytmusic") return null;
     const id = new URL(location.href).searchParams.get("v");
+    const playing = document.querySelector("ytmusic-player-bar .title");
+    const title =
+      navigator.mediaSession && navigator.mediaSession.metadata && navigator.mediaSession.metadata.title;
+    if (playing && title && playing.textContent.trim() !== title.trim()) return null;
     return id && /^[\w-]{11}$/.test(id) ? id : null;
   };
 
