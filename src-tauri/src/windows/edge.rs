@@ -22,6 +22,7 @@ pub fn sync(app: &AppHandle) -> Result<()> {
         if let Some(window) = app.get_webview_window(&label) {
             let _ = window.set_position(LogicalPosition::new(x, y));
             let _ = window.set_size(LogicalSize::new(width, height));
+            follow_owner(app, &window);
             set_window_visible(&window, enabled);
             continue;
         }
@@ -44,6 +45,7 @@ pub fn sync(app: &AppHandle) -> Result<()> {
         .build()?;
         window.set_ignore_cursor_events(true)?;
         show_on_every_desktop(&window);
+        follow_owner(app, &window);
     }
     for (label, window) in app.webview_windows() {
         if label.starts_with(PREFIX) && !wanted.contains(&label) {
@@ -68,6 +70,23 @@ fn set_window_visible(window: &WebviewWindow, visible: bool) {
         let _ = window.hide();
     }
 }
+
+#[cfg(windows)]
+fn follow_owner(app: &AppHandle, window: &WebviewWindow) {
+    use windows::Win32::UI::WindowsAndMessaging::{SetWindowLongPtrW, GWLP_HWNDPARENT};
+    let Some(owner) = app.get_webview_window(crate::windows::desktop::LABEL) else {
+        return;
+    };
+    let (Ok(own), Ok(owner)) = (window.hwnd(), owner.hwnd()) else {
+        return;
+    };
+    unsafe {
+        SetWindowLongPtrW(own, GWLP_HWNDPARENT, owner.0 as isize);
+    }
+}
+
+#[cfg(not(windows))]
+fn follow_owner(_app: &AppHandle, _window: &WebviewWindow) {}
 
 #[cfg(windows)]
 pub fn show_on_every_desktop(window: &WebviewWindow) {
