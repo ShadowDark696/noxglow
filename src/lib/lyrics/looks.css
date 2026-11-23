@@ -262,15 +262,24 @@
   }
 
   .look-reveal .lyric-word {
+    display: inline-block;
     margin: 0 0.22em 0 0;
     background: none;
     -webkit-text-fill-color: currentColor;
     color: #fff;
-    transition: opacity 260ms ease-out;
+    opacity: 1;
+    filter: blur(0);
+    transform: translateY(0);
+    transition:
+      opacity 420ms cubic-bezier(0.16, 1, 0.3, 1),
+      filter 420ms cubic-bezier(0.16, 1, 0.3, 1),
+      transform 520ms cubic-bezier(0.34, 1.4, 0.5, 1);
   }
 
   .look-reveal .lyric-word[data-state="future"] {
-    opacity: 0.35;
+    opacity: 0;
+    filter: blur(8px);
+    transform: translateY(0.28em);
   }
 
   .look-glow-stack {
