@@ -227,7 +227,7 @@
     flex-direction: column;
     align-items: stretch;
     gap: 0.1em;
-    font-size: calc(clamp(18px, 5.4cqi, 40px) * var(--size, 1));
+    font-size: calc(clamp(26px, 9.5cqi, 72px) * var(--size, 1));
     transition: transform 900ms var(--spring);
   }
 
@@ -247,8 +247,8 @@
     line-height: 1.22;
     letter-spacing: -0.012em;
     overflow-wrap: anywhere;
-    opacity: calc(0.36 - var(--distance) * 0.05);
-    filter: blur(calc(var(--distance) * 0.55px));
+    opacity: calc(0.42 - var(--distance) * 0.16);
+    filter: blur(calc(var(--distance) * 1.4px));
     transform: translate3d(0, 0, 0) scale(0.94);
     transition:
       --line-progress 560ms linear,
