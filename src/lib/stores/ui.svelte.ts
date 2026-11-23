@@ -11,14 +11,44 @@ export type PanelName =
   | "more"
   | "settings";
 
-export const ui = $state<{ panel: PanelName; isCompact: boolean }>({ panel: "none", isCompact: false });
+const LYRICS_KEY = "noxglow.lyricsOpen";
+
+function storedBase(): PanelName {
+  try {
+    return localStorage.getItem(LYRICS_KEY) === "1" ? "lyrics" : "none";
+  } catch {
+    return "none";
+  }
+}
+
+const base = storedBase();
+
+export const ui = $state<{ panel: PanelName; base: PanelName; isCompact: boolean }>({
+  panel: base,
+  base,
+  isCompact: false,
+});
+
+function setBase(value: PanelName): void {
+  ui.base = value;
+  try {
+    localStorage.setItem(LYRICS_KEY, value === "lyrics" ? "1" : "0");
+  } catch {
+    return;
+  }
+}
 
 export function togglePanel(name: PanelName): void {
-  ui.panel = ui.panel === name ? "none" : name;
+  if (name === "lyrics") {
+    setBase(ui.panel === "lyrics" ? "none" : "lyrics");
+    ui.panel = ui.base;
+    return;
+  }
+  ui.panel = ui.panel === name ? ui.base : name;
 }
 
 export function closePanel(): void {
-  ui.panel = "none";
+  ui.panel = ui.base;
 }
 
 export function toggleCompact(): void {
