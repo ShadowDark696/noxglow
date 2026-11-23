@@ -213,7 +213,7 @@
     height: 100%;
     min-height: 0;
     overflow: hidden;
-    padding-inline: var(--space-2);
+    padding-inline: 7%;
     mask-image: linear-gradient(to bottom, transparent, #000 14%, #000 82%, transparent);
   }
 
@@ -227,7 +227,7 @@
     flex-direction: column;
     align-items: stretch;
     gap: 0.1em;
-    font-size: calc(clamp(26px, 9.5cqi, 72px) * var(--size, 1));
+    font-size: calc(clamp(24px, 8cqi, 64px) * var(--size, 1));
     transition: transform 900ms var(--spring);
   }
 
@@ -242,7 +242,7 @@
     gap: 0.08em;
     width: 100%;
     margin: 0;
-    padding: 0.22em 0.3em;
+    padding: 0.22em 0.5em;
     font-weight: 800;
     line-height: 1.22;
     letter-spacing: -0.012em;
@@ -309,7 +309,7 @@
   .line.active {
     opacity: 1;
     filter: none;
-    transform: translate3d(0, -2px, 0) scale(1.06);
+    transform: translate3d(0, -2px, 0) scale(1.03);
   }
 
   .line.active .vocal:not(.sweep) {

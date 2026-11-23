@@ -185,7 +185,7 @@ fn publish(app: &AppHandle, state: &AppState, mut track: Track, payload: &Inboun
         .local_active
         .store(false, std::sync::atomic::Ordering::SeqCst);
     let stored = crate::playlists::is_liked(state, &track.id);
-    let liked = payload.liked.unwrap_or(stored);
+    let liked = remote_like(&track.id, payload.liked).unwrap_or(stored);
     if liked != stored {
         if let Err(error) = crate::playlists::set_liked(state, &track, liked) {
             tracing::warn!(%error, "like sync failed");
@@ -205,6 +205,22 @@ fn publish(app: &AppHandle, state: &AppState, mut track: Track, payload: &Inboun
         *slot = playing_now.clone();
     }
     crate::events::emit(app, crate::events::Event::NowPlaying(playing_now));
+}
+
+fn remote_like(track_id: &str, reported: Option<bool>) -> Option<bool> {
+    static LAST: std::sync::Mutex<Option<(String, bool)>> = std::sync::Mutex::new(None);
+    let reported = reported?;
+    let mut last = LAST.lock().ok()?;
+    let previous = last
+        .as_ref()
+        .filter(|(id, _)| id == track_id)
+        .map(|(_, value)| *value);
+    *last = Some((track_id.to_string(), reported));
+    match previous {
+        Some(before) if before != reported => Some(reported),
+        None if reported => Some(true),
+        _ => None,
+    }
 }
 
 fn broadcast(state: &AppState, payload: serde_json::Value) -> Result<()> {
