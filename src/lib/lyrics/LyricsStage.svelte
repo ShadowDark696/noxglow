@@ -71,7 +71,7 @@
     <LiquidLyrics {lines} {activeIndex} {positionMs} synced={lyricsState.current?.synced ?? true} />
   {:else}
     {#key isSingleWord ? `${activeIndex}:${currentWord?.startMs}` : activeIndex}
-      <div class="lyric-line look-{look.id}" use:playIn out:playOut>
+      <div class="lyric-line look-{look.id}" style:--n={shownWords.length} use:playIn out:playOut>
         {#each shownWords as word, index (word.startMs)}
           <span
             class="lyric-word"
@@ -107,7 +107,7 @@
 
   .lyric-line {
     grid-area: 1 / 1;
-    font-size: calc(clamp(20px, 7cqi, 60px) * var(--size));
+    font-size: calc(clamp(20px, 7cqi, 60px) * var(--size) * var(--fit, 1));
     max-width: 100%;
     padding: 0.2em 0.3em;
     overflow-wrap: anywhere;

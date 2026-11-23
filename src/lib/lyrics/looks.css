@@ -289,6 +289,7 @@
     font-family: var(--font-ui);
     font-weight: 900;
     line-height: 0.92;
+    --fit: min(1, 5 / var(--n, 1));
     text-transform: lowercase;
     letter-spacing: -0.02em;
   }
