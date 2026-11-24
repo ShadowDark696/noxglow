@@ -75,7 +75,7 @@ function stepRaw(clock: LyricClock, sample: number, paused: boolean, now: number
       free = sample;
       clock.baseMs = sample;
       clock.basePerf = now;
-    } else if (drift > SOFT_MS) {
+    } else if (Math.abs(drift) > SOFT_MS) {
       const since = Math.min(120, Math.max(0, now - clock.lastBlendPerf));
       clock.baseMs += drift * Math.min(1, since / BLEND_MS);
       free = clock.baseMs + (now - clock.basePerf);

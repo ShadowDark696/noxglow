@@ -35,4 +35,17 @@ describe("lyric clock", () => {
     hardSync(clock, 2_000);
     expect(stepClock(clock, 2_000, false, 16)).toBe(2_000);
   });
+
+  it("sheds small backward drift without stepping back", () => {
+    const clock = createClock();
+    stepClock(clock, 10_000, false, 0);
+    let previous = 10_000;
+    let value = previous;
+    for (let now = 16; now <= 8_000; now += 16) {
+      value = stepClock(clock, 10_000 + now - 900, false, now);
+      expect(value).toBeGreaterThanOrEqual(previous);
+      previous = value;
+    }
+    expect(value - (10_000 + 8_000 - 900)).toBeLessThanOrEqual(180);
+  });
 });
