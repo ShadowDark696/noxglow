@@ -1,0 +1,90 @@
+@layer motion {
+  :root {
+    --spring: cubic-bezier(0.34, 1.5, 0.5, 1);
+    --spring-soft: cubic-bezier(0.34, 1.25, 0.5, 1);
+    --tint: oklch(from var(--np-accent) 0.82 max(c, 0.13) h);
+    --tint-glow: oklch(from var(--np-accent) 0.78 max(c, 0.14) h / 0.45);
+  }
+
+  @keyframes nx-item-in {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 8px, 0) scale(0.96);
+      filter: blur(4px);
+    }
+  }
+
+  @keyframes nx-ripple {
+    from {
+      opacity: 0.55;
+      transform: translate(-50%, -50%) scale(0);
+    }
+    to {
+      opacity: 0;
+      transform: translate(-50%, -50%) scale(1);
+    }
+  }
+
+  @keyframes nx-pop-check {
+    from {
+      transform: scale(0) rotate(-120deg);
+    }
+  }
+
+  .nx-item {
+    animation: nx-item-in 380ms var(--ease-out) backwards;
+    animation-delay: calc(50ms + var(--k, 0) * 34ms);
+  }
+
+  .nx-hover {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .nx-hover::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.07));
+    box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.3);
+    opacity: 0;
+    transform: scale(0.82, 0.7);
+    transition:
+      opacity 200ms var(--ease-out),
+      transform 380ms var(--spring);
+  }
+
+  .nx-hover:hover::before,
+  .nx-hover:focus-visible::before {
+    opacity: 1;
+    transform: none;
+  }
+
+  .nx-hover:active {
+    transform: scale(0.97);
+  }
+
+  .nx-check {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: calc(20 * var(--u, 1px));
+    height: calc(20 * var(--u, 1px));
+    border-radius: 50%;
+    background: var(--tint);
+    color: #111116;
+    animation: nx-pop-check 420ms var(--spring) both;
+  }
+
+  .nx-ripple {
+    position: absolute;
+    width: var(--ripple-size);
+    height: var(--ripple-size);
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 70%);
+    pointer-events: none;
+    animation: nx-ripple 520ms var(--ease-out) forwards;
+  }
+}

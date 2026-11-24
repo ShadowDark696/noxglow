@@ -6,10 +6,10 @@
   import { settingsState } from "@/lib/stores/settings.svelte";
   import { togglePanel, ui } from "@/lib/stores/ui.svelte";
   import { scaled } from "@/lib/stores/viewport.svelte";
+  import Burst from "@/lib/ui/Burst.svelte";
   import Cover from "@/lib/ui/Cover.svelte";
   import IconButton from "@/lib/ui/IconButton.svelte";
-  import { popIn, popOut } from "@/lib/ui/motion";
-  import { fly } from "svelte/transition";
+  import { coverIn, metaIn, metaOut, popIn, popOut } from "@/lib/ui/motion";
   import MoreMenu from "./MoreMenu.svelte";
   import ProgressBar from "./ProgressBar.svelte";
   import SleepMenu from "./SleepMenu.svelte";
@@ -57,27 +57,38 @@
       </span>
     </div>
     <div class="now">
-      <Cover
-        url={track?.artworkUrl ?? null}
-        title={track?.title ?? ""}
-        size={scaled(33)}
-        radius={scaled(6)}
-      />
-      {#key track?.id}
-        <div class="meta" in:fly={{ y: 8, duration: 320, opacity: 0 }}>
-          <strong>{track?.title ?? t("nothingPlaying")}</strong>
-          <span>{subtitle}</span>
-        </div>
-      {/key}
+      <span class="art">
+        {#key track?.artworkUrl}
+          <span class="art-slot" in:coverIn>
+            <Cover
+              url={track?.artworkUrl ?? null}
+              title={track?.title ?? ""}
+              size={scaled(33)}
+              radius={scaled(6)}
+            />
+          </span>
+        {/key}
+      </span>
+      <div class="metas">
+        {#key track?.id}
+          <div class="meta" in:metaIn out:metaOut>
+            <strong>{track?.title ?? t("nothingPlaying")}</strong>
+            <span>{subtitle}</span>
+          </div>
+        {/key}
+      </div>
       <span class="small">
-        <IconButton
-          name="heart"
-          label="Like"
-          size={scaled(17)}
-          isActive={nowPlaying.liked}
-          isFilled={nowPlaying.liked}
-          onclick={() => track && like(track)}
-        />
+        <span class="like">
+          <IconButton
+            name="heart"
+            label="Like"
+            size={scaled(17)}
+            isActive={nowPlaying.liked}
+            isFilled={nowPlaying.liked}
+            onclick={() => track && like(track)}
+          />
+          <Burst active={nowPlaying.liked} />
+        </span>
         <IconButton
           name="more"
           label="More"
@@ -230,10 +241,33 @@
     left: 0;
   }
 
-  .meta {
+  .art {
+    display: grid;
+    flex: none;
+    border-radius: calc(6 * var(--u, 1px));
+    box-shadow: 0 calc(3 * var(--u, 1px)) calc(10 * var(--u, 1px)) rgba(0, 0, 0, 0.45);
+  }
+
+  .art-slot {
+    grid-area: 1 / 1;
+    display: grid;
+  }
+
+  .metas {
     display: grid;
     flex: 1;
     min-width: 0;
+  }
+
+  .meta {
+    grid-area: 1 / 1;
+    display: grid;
+    min-width: 0;
+  }
+
+  .like {
+    position: relative;
+    display: grid;
   }
 
   strong,
