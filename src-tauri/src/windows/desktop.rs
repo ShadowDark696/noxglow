@@ -72,6 +72,7 @@ mod z_order {
     };
 
     const POLL: Duration = Duration::from_millis(200);
+    const SETTLE: Duration = Duration::from_millis(350);
     const FLAGS: windows::Win32::UI::WindowsAndMessaging::SET_WINDOW_POS_FLAGS =
         windows::Win32::UI::WindowsAndMessaging::SET_WINDOW_POS_FLAGS(
             SWP_NOMOVE.0 | SWP_NOSIZE.0 | SWP_NOACTIVATE.0,
@@ -206,9 +207,9 @@ mod z_order {
         ))
     }
 
-    fn follow_virtual_desktop(manager: &IVirtualDesktopManager, window: &WebviewWindow) {
+    fn follow_virtual_desktop(manager: &IVirtualDesktopManager, window: &WebviewWindow) -> bool {
         let Ok(hwnd) = window.hwnd() else {
-            return;
+            return false;
         };
         let own = HWND(hwnd.0);
         unsafe {
@@ -217,12 +218,22 @@ mod z_order {
                 .map(|value| value.as_bool())
                 .unwrap_or(true);
             if on_current {
-                return;
+                return false;
             }
-            if let Some(id) = current_desktop_id() {
-                let _ = manager.MoveWindowToDesktop(own, &id);
-            }
+            current_desktop_id().is_some_and(|id| manager.MoveWindowToDesktop(own, &id).is_ok())
         }
+    }
+
+    fn repaint(window: &WebviewWindow) {
+        std::thread::sleep(SETTLE);
+        let Ok(size) = window.inner_size() else {
+            return;
+        };
+        let nudged = tauri::PhysicalSize::new(size.width, size.height.saturating_sub(1));
+        let _ = window.set_size(nudged);
+        std::thread::sleep(Duration::from_millis(60));
+        let _ = window.set_size(size);
+        tracing::debug!("desktop window repainted after a virtual desktop switch");
     }
 
     pub fn watch(window: WebviewWindow) {
@@ -237,8 +248,11 @@ mod z_order {
                 if window.is_visible().is_err() {
                     break;
                 }
-                if let Some(manager) = manager.as_ref() {
-                    follow_virtual_desktop(manager, &window);
+                if manager
+                    .as_ref()
+                    .is_some_and(|manager| follow_virtual_desktop(manager, &window))
+                {
+                    repaint(&window);
                 }
                 let wanted = is_desktop_showing(manager.as_ref());
                 if wanted != raised {
