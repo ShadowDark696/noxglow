@@ -70,10 +70,16 @@ fn is_lyric_video(block: &str) -> bool {
         "lyric",
         "letra",
         "subtitulad",
-        "traducid",
+        "traduc",
+        "tradu\\u00e7",
+        "tradução",
+        "legendad",
         "sub espa",
         "español",
+        "espa\\u00f1ol",
         "karaoke",
+        "和訳",
+        "번역",
     ]
     .iter()
     .any(|word| lower.contains(word))
@@ -147,7 +153,14 @@ fn candidates(page: &str) -> Vec<Candidate> {
     }
 }
 
-async fn is_official_channel(client: &reqwest::Client, id: &str) -> bool {
+fn is_artist_channel(author: &str, artist: &str) -> bool {
+    let squash = |text: &str| text.to_lowercase().replace(' ', "");
+    let artist = squash(artist);
+    let owner = squash(author);
+    !artist.is_empty() && owner.strip_suffix("vevo").unwrap_or(&owner) == artist
+}
+
+async fn is_official_channel(client: &reqwest::Client, id: &str, artist: &str) -> bool {
     let Ok(response) = client
         .get("https://www.youtube.com/oembed")
         .query(&[
@@ -167,7 +180,10 @@ async fn is_official_channel(client: &reqwest::Client, id: &str) -> bool {
         .get("author_name")
         .and_then(serde_json::Value::as_str)
         .unwrap_or_default();
-    is_official(author) || author.ends_with(" - Topic")
+    if is_lyric_video(author) {
+        return false;
+    }
+    is_artist_channel(author, artist) || is_official(author) || author.ends_with(" - Topic")
 }
 
 pub async fn search_id(client: &reqwest::Client, track: &Track) -> Option<String> {
@@ -238,7 +254,7 @@ pub async fn search_id(client: &reqwest::Client, track: &Track) -> Option<String
         .copied()
         .find(|candidate| candidate.is_official || looks_like_music_video(&candidate.text));
     for candidate in fits.iter().take(5) {
-        if is_official_channel(client, &candidate.id).await {
+        if is_official_channel(client, &candidate.id, &artist).await {
             matched = Some(candidate);
             break;
         }
@@ -303,4 +319,26 @@ pub async fn stream_url(client: &reqwest::Client, id: &str) -> Option<String> {
         tracing::warn!(?status, "youtube player returned no playable format");
     }
     best
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn translator_channels_are_not_official() {
+        assert!(is_lyric_video("BrunoTraductor Official"));
+        assert!(is_lyric_video("Thinking Out Loud (Traducida al español)"));
+        assert!(!is_lyric_video(
+            "Ed Sheeran - Thinking Out Loud (Official Music Video)"
+        ));
+    }
+
+    #[test]
+    fn artist_channel_counts_as_official() {
+        assert!(is_artist_channel("Ed Sheeran", "ed sheeran"));
+        assert!(is_artist_channel("EdSheeranVEVO", "ed sheeran"));
+        assert!(!is_artist_channel("Ed Sheeran Fans", "ed sheeran"));
+        assert!(!is_artist_channel("Anyone", ""));
+    }
 }
