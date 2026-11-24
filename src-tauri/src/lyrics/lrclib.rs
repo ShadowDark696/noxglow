@@ -23,14 +23,17 @@ struct Record {
 
 pub async fn fetch(client: &reqwest::Client, track: &Track) -> Option<Lyrics> {
     let duration = track.duration_ms / 1000;
+    let mut exact = vec![
+        ("artist_name", track.artist.clone()),
+        ("track_name", track.title.clone()),
+    ];
+    if !track.album.is_empty() {
+        exact.push(("album_name", track.album.clone()));
+    }
+    with_duration(&mut exact, duration);
     let response = client
         .get(format!("{BASE}/get"))
-        .query(&[
-            ("artist_name", track.artist.as_str()),
-            ("track_name", track.title.as_str()),
-            ("album_name", track.album.as_str()),
-            ("duration", &duration.to_string()),
-        ])
+        .query(&exact)
         .send()
         .await
         .ok()?;
@@ -43,13 +46,14 @@ pub async fn fetch(client: &reqwest::Client, track: &Track) -> Option<Lyrics> {
     let title = crate::lyrics::providers::clean_title(&track.title);
     let artist = crate::lyrics::providers::main_artist(&track.artist);
     if title != track.title || artist != track.artist {
+        let mut loose = vec![
+            ("artist_name", artist.clone()),
+            ("track_name", title.clone()),
+        ];
+        with_duration(&mut loose, duration);
         let response = client
             .get(format!("{BASE}/get"))
-            .query(&[
-                ("artist_name", artist.as_str()),
-                ("track_name", title.as_str()),
-                ("duration", &duration.to_string()),
-            ])
+            .query(&loose)
             .send()
             .await
             .ok()?;
@@ -60,6 +64,12 @@ pub async fn fetch(client: &reqwest::Client, track: &Track) -> Option<Lyrics> {
         }
     }
     search_one(client, &artist, &title, track.duration_ms).await
+}
+
+fn with_duration(params: &mut Vec<(&str, String)>, duration_seconds: u64) {
+    if (1..=3600).contains(&duration_seconds) {
+        params.push(("duration", duration_seconds.to_string()));
+    }
 }
 
 pub async fn search(client: &reqwest::Client, query: &str) -> Vec<Lyrics> {
@@ -104,7 +114,11 @@ async fn search_one(
             .artist_name
             .to_lowercase()
             .contains(&artist.to_lowercase());
-        let gap = ((record.duration * 1000.0) as u64).abs_diff(duration_ms);
+        let gap = if duration_ms == 0 {
+            0
+        } else {
+            ((record.duration * 1000.0) as u64).abs_diff(duration_ms)
+        };
         (!artist_match, record.synced_lyrics.is_none(), gap)
     });
     records.into_iter().find_map(convert)
