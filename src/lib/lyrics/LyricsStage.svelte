@@ -46,8 +46,10 @@
   const gapEnd = $derived(lines[activeIndex + 1]?.startMs ?? 0);
   const firstStart = $derived(lines[0]?.startMs ?? 0);
   const isIntro = $derived(synced && activeIndex < 0 && firstStart >= INTRO_MIN_MS);
+  const isPaused = $derived(!nowPlaying.isPlaying);
+  const isHeld = $derived(isPaused && gapEnd > gapStart);
   const hasInterlude = $derived(
-    synced && activeIndex >= 0 && gapEnd - gapStart >= INTERLUDE_MIN_MS && positionMs >= gapStart,
+    synced && activeIndex >= 0 && positionMs >= gapStart && (gapEnd - gapStart >= INTERLUDE_MIN_MS || isHeld),
   );
   const interlude = $derived(
     isIntro
@@ -137,11 +139,17 @@
   {#if lines.length === 0}
     <p class="empty">{t("noLyrics")}</p>
   {:else if isLiquid}
-    <LiquidLyrics {lines} {activeIndex} {positionMs} synced={lyricsState.current?.synced ?? true} />
+    <LiquidLyrics
+      {lines}
+      {activeIndex}
+      {positionMs}
+      paused={isPaused}
+      synced={lyricsState.current?.synced ?? true}
+    />
   {:else}
     {#if isIntro || hasInterlude}
       <div class="pause">
-        <InterludeDots active progress={interlude} {positionMs} />
+        <InterludeDots active progress={interlude} {positionMs} hold={isPaused} />
       </div>
     {:else}
       {#key isSingleWord ? `${activeIndex}:${currentWord?.startMs}` : activeIndex}

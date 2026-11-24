@@ -3,11 +3,12 @@
     active: boolean;
     progress: number;
     positionMs: number;
+    hold?: boolean;
   }
 
-  let { active, progress, positionMs }: Props = $props();
+  let { active, progress, positionMs, hold = false }: Props = $props();
 
-  const visibility = $derived(active ? smooth(0, 0.12, progress) * (1 - smooth(0.97, 1, progress)) : 0);
+  const visibility = $derived(active ? (hold ? 1 : smooth(0, 0.12, progress)) : 0);
 
   function clamp01(value: number): number {
     return Math.min(1, Math.max(0, value));

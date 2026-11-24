@@ -8,9 +8,10 @@
     activeIndex: number;
     positionMs: number;
     synced?: boolean;
+    paused?: boolean;
   }
 
-  let { lines, activeIndex, positionMs, synced = true }: Props = $props();
+  let { lines, activeIndex, positionMs, synced = true, paused = false }: Props = $props();
 
   const INTERLUDE_MIN_MS = 7500;
   const INTRO_MIN_MS = 3000;
@@ -32,7 +33,10 @@
   const firstStart = $derived(lines[0]?.startMs ?? 0);
   const isIntro = $derived(synced && activeIndex < 0 && firstStart >= INTRO_MIN_MS);
   const hasInterlude = $derived(
-    synced && activeIndex >= 0 && gapEnd - gapStart >= INTERLUDE_MIN_MS && positionMs >= gapStart,
+    synced &&
+      activeIndex >= 0 &&
+      positionMs >= gapStart &&
+      (gapEnd - gapStart >= INTERLUDE_MIN_MS || (paused && gapEnd > gapStart)),
   );
   const interlude = $derived(
     isIntro
@@ -123,7 +127,7 @@
 <div class="liquid" class:static={!synced} bind:this={list}>
   <div class="track" style:transform={synced ? `translateY(${-offset}px)` : "none"}>
     {#if synced && firstStart >= INTRO_MIN_MS}
-      <InterludeDots active={isIntro} progress={interlude} {positionMs} />
+      <InterludeDots active={isIntro} progress={interlude} {positionMs} hold={paused} />
     {/if}
     {#each lines as line, index (index)}
       {@const isActive = synced && index === activeIndex && !hasInterlude}
@@ -148,7 +152,7 @@
         {/if}
       </div>
       {#if synced && index === activeIndex}
-        <InterludeDots active={hasInterlude} progress={interlude} {positionMs} />
+        <InterludeDots active={hasInterlude} progress={interlude} {positionMs} hold={paused} />
       {/if}
     {/each}
   </div>
