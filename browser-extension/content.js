@@ -66,9 +66,31 @@
     };
   };
 
+  const HOLD_MS = 3000;
+  let sentKey = null;
+  let sentDurationMs = 0;
+  let heldKey = null;
+  let heldSince = 0;
+
+  const songKey = (state) => `${state.track.title}|${state.track.artist}`;
+
+  const isReady = (state) => {
+    const key = songKey(state);
+    if (key === sentKey) return true;
+    if (key !== heldKey) {
+      heldKey = key;
+      heldSince = Date.now();
+    }
+    const duration = state.track.durationMs;
+    return (duration > 0 && duration !== sentDurationMs) || Date.now() - heldSince >= HOLD_MS;
+  };
+
   const pushState = () => {
     const state = readState();
-    if (state) sendState(state);
+    if (!state || !isReady(state)) return;
+    sentKey = songKey(state);
+    sentDurationMs = state.track.durationMs;
+    sendState(state);
   };
 
   setInterval(pushState, 500);
