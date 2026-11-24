@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Track } from "@shared/contract";
   import { onMount } from "svelte";
+  import { flip } from "svelte/animate";
   import { likedTracks, playTrack } from "@/lib/ipc/client";
   import { glass } from "@/lib/glass/glassAction";
   import { t } from "@/lib/i18n/index.svelte";
@@ -13,10 +14,19 @@
     removePlaylist,
     updatePlaylist,
   } from "@/lib/stores/playlists.svelte";
+  import Cover from "@/lib/ui/Cover.svelte";
   import Icon from "@/lib/ui/Icon.svelte";
+  import { popOut } from "@/lib/ui/motion";
+
+  interface Props {
+    embedded?: boolean;
+  }
+
+  let { embedded = false }: Props = $props();
 
   let name = $state("");
   let url = $state("");
+  let favorites = $state<Track[]>([]);
 
   async function submitName(): Promise<void> {
     if (!name.trim()) return;
@@ -37,7 +47,10 @@
     await updatePlaylist({ ...playlist, tracks: [...playlist.tracks, track] });
   }
 
-  let favorites = $state<Track[]>([]);
+  function surface(node: HTMLElement) {
+    if (embedded) return;
+    return glass(node, { radius: 26, variant: "menu" });
+  }
 
   $effect(() => {
     void nowPlaying.liked;
@@ -50,153 +63,332 @@
   onMount(loadPlaylists);
 </script>
 
-<div class="panel" use:glass={{ radius: 24, variant: "menu" }}>
-  <form onsubmit={(event) => (event.preventDefault(), submitName())}>
+<div class="panel" class:embedded use:surface>
+  <form class="field" style:--k={0} onsubmit={(event) => (event.preventDefault(), submitName())}>
     <input bind:value={name} placeholder={t("newPlaylist")} />
-    <button type="submit" aria-label={t("save")}><Icon name="plus" size={18} /></button>
+    <button class="round" type="submit" aria-label={t("save")} disabled={!name.trim()}>
+      <Icon name="plus" size={17} />
+    </button>
   </form>
-  <form onsubmit={(event) => (event.preventDefault(), submitUrl())}>
+  <form class="field" style:--k={1} onsubmit={(event) => (event.preventDefault(), submitUrl())}>
     <input bind:value={url} placeholder={t("importPlaylist")} />
-    <button type="submit">{t("import")}</button>
+    <button class="pill" type="submit" disabled={!url.trim()}>{t("import")}</button>
   </form>
   {#if favorites.length > 0}
-    <h3><Icon name="heart" size={14} /> {t("favorites")} <i>{favorites.length}</i></h3>
+    <h3 style:--k={2}>
+      <span class="heart"><Icon name="heart" size={13} filled /></span>
+      {t("favorites")}
+      <i>{favorites.length}</i>
+    </h3>
     <ul class="favorites">
-      {#each favorites as track (track.id)}
-        <li>
+      {#each favorites as track, index (track.id)}
+        <li animate:flip={{ duration: 360 }} out:popOut style:--k={index + 3}>
           <button
             class="song"
             class:active={track.id === nowPlaying.track?.id}
             onclick={() => playTrack(track)}
           >
-            <strong>{track.title}</strong>
-            <small>{track.artist}</small>
+            <Cover url={track.artworkUrl} title={track.title} size={34} radius={8} />
+            <span class="text">
+              <strong>{track.title}</strong>
+              <small>{track.artist}</small>
+            </span>
+            {#if track.id === nowPlaying.track?.id}
+              <span class="dot" class:playing={nowPlaying.isPlaying}></span>
+            {/if}
           </button>
         </li>
       {/each}
     </ul>
   {/if}
   {#if playlistsState.items.length === 0}
-    <p>{t("empty")}</p>
+    <p style:--k={3}>{t("empty")}</p>
+  {:else}
+    <ul class="lists">
+      {#each playlistsState.items as playlist, index (playlist.id)}
+        <li animate:flip={{ duration: 360 }} out:popOut style:--k={index + 3}>
+          <span class="list-name">{playlist.name} <i>{playlist.tracks.length}</i></span>
+          <button class="ghost" onclick={() => addCurrent(playlist.id)} aria-label={t("addToPlaylist")}>
+            <Icon name="plus" size={15} />
+          </button>
+          <button class="ghost danger" onclick={() => removePlaylist(playlist.id)} aria-label={t("delete")}>
+            <Icon name="close" size={14} />
+          </button>
+        </li>
+      {/each}
+    </ul>
   {/if}
-  <ul>
-    {#each playlistsState.items as playlist (playlist.id)}
-      <li>
-        <span>{playlist.name} <i>{playlist.tracks.length}</i></span>
-        <button onclick={() => addCurrent(playlist.id)} aria-label={t("addToPlaylist")}>
-          <Icon name="plus" size={16} />
-        </button>
-        <button onclick={() => removePlaylist(playlist.id)} aria-label={t("delete")}>
-          <Icon name="close" size={16} />
-        </button>
-      </li>
-    {/each}
-  </ul>
 </div>
 
 <style>
-  .panel {
-    display: grid;
-    gap: var(--space-3);
-    width: 360px;
-    padding: var(--space-4);
+  @keyframes item-in {
+    from {
+      opacity: 0;
+      transform: translate3d(-8px, 6px, 0);
+      filter: blur(5px);
+    }
   }
 
-  form {
+  .panel {
+    display: grid;
+    gap: 10px;
+    width: 360px;
+    padding: 14px;
+  }
+
+  .panel.embedded {
+    width: 100%;
+    padding: 0;
+  }
+
+  .field,
+  h3,
+  p,
+  li {
+    animation: item-in 440ms var(--ease-out) both;
+    animation-delay: calc(min(var(--k), 14) * 32ms);
+  }
+
+  .field {
     display: flex;
-    gap: var(--space-2);
+    align-items: center;
+    gap: 6px;
+    padding: 4px 4px 4px 16px;
+    border-radius: var(--radius-pill);
+    background: rgba(255, 255, 255, 0.08);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+    transition:
+      background 240ms var(--ease-out),
+      box-shadow 240ms var(--ease-out);
+  }
+
+  .field:focus-within {
+    background: rgba(255, 255, 255, 0.12);
+    box-shadow:
+      inset 0 1px 2px rgba(0, 0, 0, 0.35),
+      0 0 0 1.5px oklch(from var(--np-accent) 0.8 max(c, 0.12) h / 0.8),
+      0 0 22px oklch(from var(--np-accent) 0.7 max(c, 0.12) h / 0.3);
   }
 
   input {
     flex: 1;
     min-width: 0;
-    padding: var(--space-2) var(--space-3);
+    height: 34px;
+    padding: 0;
     border: 0;
-    border-radius: var(--radius-pill);
-    background: rgba(255, 255, 255, 0.12);
+    background: transparent;
     color: inherit;
     font: inherit;
+    font-size: 14px;
     outline: none;
   }
 
+  input::placeholder {
+    color: rgba(255, 255, 255, 0.42);
+  }
+
   button {
-    display: grid;
-    place-items: center;
-    padding: var(--space-2) var(--space-3);
     border: 0;
-    border-radius: var(--radius-pill);
-    background: rgba(255, 255, 255, 0.14);
     color: inherit;
     font: inherit;
     cursor: pointer;
   }
 
-  ul {
+  .round,
+  .pill {
     display: grid;
-    gap: var(--space-1);
-    margin: 0;
-    padding: 0;
-    list-style: none;
+    place-items: center;
+    height: 34px;
+    border-radius: var(--radius-pill);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.95), rgba(228, 232, 240, 0.85));
+    color: #111116;
+    font-size: 13px;
+    font-weight: 700;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+    transition:
+      transform 380ms cubic-bezier(0.34, 1.6, 0.5, 1),
+      opacity 200ms var(--ease-out);
   }
 
-  li {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
+  .round {
+    width: 34px;
   }
 
-  li span {
-    flex: 1;
+  .pill {
+    padding: 0 16px;
   }
 
-  i {
-    font-size: 12px;
-    font-style: normal;
-    opacity: 0.6;
+  .round:hover:not(:disabled) {
+    transform: rotate(90deg) scale(1.08);
+  }
+
+  .pill:hover:not(:disabled) {
+    transform: scale(1.05);
+  }
+
+  .round:disabled,
+  .pill:disabled {
+    opacity: 0.35;
+    cursor: default;
   }
 
   h3 {
     display: flex;
     align-items: center;
-    gap: var(--space-2);
+    gap: 8px;
+    margin: 6px 0 0;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.6);
+  }
+
+  .heart {
+    display: grid;
+    color: oklch(from var(--np-accent) 0.8 max(c, 0.14) h);
+  }
+
+  i {
+    font-size: 11px;
+    font-style: normal;
+    font-weight: 700;
+    padding: 1px 7px;
+    border-radius: var(--radius-pill);
+    background: rgba(255, 255, 255, 0.1);
+    color: rgba(255, 255, 255, 0.7);
+  }
+
+  ul {
+    display: grid;
+    gap: 2px;
     margin: 0;
-    font-size: 13px;
-    font-weight: 600;
+    padding: 0;
+    list-style: none;
   }
 
   .favorites {
-    max-height: 220px;
+    max-height: 240px;
     overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
   }
 
   .song {
-    display: grid;
-    flex: 1;
-    justify-items: start;
-    gap: 2px;
-    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 5px 10px 5px 5px;
+    border-radius: 14px;
     background: transparent;
     text-align: left;
+    transition:
+      background 220ms var(--ease-out),
+      transform 320ms cubic-bezier(0.34, 1.5, 0.5, 1);
   }
 
-  .song.active strong {
-    color: var(--np-accent, inherit);
+  .song:hover {
+    background: rgba(255, 255, 255, 0.09);
+    transform: translateX(3px);
   }
 
-  .song strong,
-  .song small {
+  .song.active {
+    background: linear-gradient(90deg, oklch(from var(--np-accent) 0.7 max(c, 0.1) h / 0.28), transparent);
+  }
+
+  .text {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+  }
+
+  strong,
+  small {
     overflow: hidden;
-    max-width: 100%;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .song small {
+  strong {
+    font-size: 13.5px;
+    font-weight: 650;
+  }
+
+  .active strong {
+    color: oklch(from var(--np-accent) 0.86 max(c, 0.12) h);
+  }
+
+  small {
+    font-size: 11.5px;
+    color: rgba(255, 255, 255, 0.55);
+  }
+
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: oklch(from var(--np-accent) 0.82 max(c, 0.14) h);
+    box-shadow: 0 0 10px oklch(from var(--np-accent) 0.8 max(c, 0.14) h);
+  }
+
+  .dot.playing {
+    animation: pulse 1.2s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    50% {
+      transform: scale(1.6);
+      opacity: 0.6;
+    }
+  }
+
+  .lists li {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 4px 4px 12px;
+    border-radius: 14px;
+    transition: background 220ms var(--ease-out);
+  }
+
+  .lists li:hover {
+    background: rgba(255, 255, 255, 0.07);
+  }
+
+  .list-name {
+    flex: 1;
+    font-size: 13.5px;
+    font-weight: 600;
+  }
+
+  .ghost {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: transparent;
     opacity: 0.6;
+    transition:
+      opacity 200ms var(--ease-out),
+      background 200ms var(--ease-out),
+      transform 320ms cubic-bezier(0.34, 1.6, 0.5, 1);
+  }
+
+  .ghost:hover {
+    opacity: 1;
+    background: rgba(255, 255, 255, 0.14);
+    transform: scale(1.1);
+  }
+
+  .ghost.danger:hover {
+    background: rgba(255, 80, 90, 0.25);
   }
 
   p {
     margin: 0;
-    opacity: 0.6;
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.5);
   }
 </style>

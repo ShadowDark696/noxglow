@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { fly } from "svelte/transition";
   import { glass } from "@/lib/glass/glassAction";
   import LyricsStage from "@/lib/lyrics/LyricsStage.svelte";
   import SettingsPanel from "@/lib/settings/SettingsPanel.svelte";
   import { closePanel, ui } from "@/lib/stores/ui.svelte";
+  import { popIn, popOut } from "@/lib/ui/motion";
   import Equalizer from "./Equalizer.svelte";
   import PlaylistsPanel from "./PlaylistsPanel.svelte";
   import Search from "./Search.svelte";
@@ -29,8 +29,8 @@
       class:below={ui.panel !== "settings"}
       class:fill={ui.panel === "lyrics"}
       class:center={ui.panel === "settings"}
-      in:fly={{ y: 16, duration: 240 }}
-      out:fly={{ y: 16, duration: 120 }}
+      in:popIn={{ y: 24, origin: ui.panel === "settings" ? "center" : "bottom center" }}
+      out:popOut
     >
       {#if ui.panel === "queue"}
         <UpNext />

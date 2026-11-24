@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { flip } from "svelte/animate";
   import { playTrack } from "@/lib/ipc/client";
   import { t } from "@/lib/i18n/index.svelte";
   import { library } from "@/lib/stores/library.svelte";
@@ -7,12 +8,17 @@
   import { scaled } from "@/lib/stores/viewport.svelte";
   import Cover from "@/lib/ui/Cover.svelte";
   import Icon from "@/lib/ui/Icon.svelte";
+  import { popOut } from "@/lib/ui/motion";
   import { sourceName } from "./sources";
 
   const entries = $derived(nowPlaying.track ? [nowPlaying.track, ...library.upNext] : library.upNext);
   const chosen = $derived(settingsState.current?.source ?? "auto");
   const source = $derived(sourceName(chosen === "auto" ? (nowPlaying.track?.source ?? "auto") : chosen));
   const mosaic = $derived(entries.slice(0, 4));
+
+  function springy(t: number): number {
+    return 1 - Math.pow(1 - t, 3) * Math.cos(t * Math.PI * 1.4);
+  }
 </script>
 
 <aside class="up-next">
@@ -34,7 +40,7 @@
   {/if}
   <ul>
     {#each entries as track, index (track.id)}
-      <li>
+      <li animate:flip={{ duration: 520, easing: springy }} out:popOut style:--k={Math.min(index, 12)}>
         <button class:active={index === 0 && nowPlaying.track !== null} onclick={() => playTrack(track)}>
           <Cover url={track.artworkUrl} title={track.title} size={scaled(32)} radius={scaled(5)} />
           <span class="text">
@@ -109,6 +115,21 @@
     color: var(--nx-lavender);
   }
 
+  @keyframes deal-in {
+    from {
+      opacity: 0;
+      transform: perspective(calc(600 * var(--u, 1px))) rotateX(-55deg)
+        translate3d(calc(-18 * var(--u, 1px)), calc(-14 * var(--u, 1px)), 0);
+      filter: blur(6px);
+    }
+  }
+
+  li {
+    animation: deal-in 620ms cubic-bezier(0.22, 1.2, 0.36, 1) both;
+    animation-delay: calc(var(--k) * 45ms);
+    transform-origin: left top;
+  }
+
   ul {
     display: grid;
     gap: calc(4 * var(--u, 1px));
@@ -135,10 +156,37 @@
     font: inherit;
     text-align: left;
     cursor: pointer;
+    transition:
+      background 240ms var(--ease-out),
+      transform 420ms cubic-bezier(0.34, 1.5, 0.5, 1),
+      height 420ms cubic-bezier(0.34, 1.3, 0.5, 1),
+      padding 420ms cubic-bezier(0.34, 1.3, 0.5, 1);
+  }
+
+  button :global(.cover),
+  button > :global(:first-child) {
+    transition:
+      transform 420ms cubic-bezier(0.34, 1.6, 0.5, 1),
+      box-shadow 300ms var(--ease-out);
   }
 
   button:hover {
-    background: rgba(255, 255, 255, 0.07);
+    background: rgba(255, 255, 255, 0.08);
+    transform: translateX(calc(8 * var(--u, 1px)));
+  }
+
+  button:hover > :global(:first-child) {
+    transform: scale(1.12) rotate(-3deg);
+    box-shadow: 0 calc(6 * var(--u, 1px)) calc(16 * var(--u, 1px)) rgba(0, 0, 0, 0.45);
+  }
+
+  li:has(+ li > button:hover) button:not(.active),
+  li:has(button:hover) + li button:not(.active) {
+    transform: translateX(calc(3 * var(--u, 1px)));
+  }
+
+  button:active {
+    transform: translateX(calc(6 * var(--u, 1px))) scale(0.97);
   }
 
   button.active {

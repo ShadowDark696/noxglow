@@ -8,6 +8,7 @@
   import { scaled } from "@/lib/stores/viewport.svelte";
   import Cover from "@/lib/ui/Cover.svelte";
   import IconButton from "@/lib/ui/IconButton.svelte";
+  import { popIn, popOut } from "@/lib/ui/motion";
   import { fly } from "svelte/transition";
   import MoreMenu from "./MoreMenu.svelte";
   import ProgressBar from "./ProgressBar.svelte";
@@ -21,7 +22,6 @@
   const source = $derived(chosen === "auto" ? (track?.source ?? "auto") : chosen);
   const subtitle = $derived(track ? [track.artist, track.album].filter(Boolean).join(" — ") : t("emptyHint"));
   const nextRepeat = { off: "all", all: "one", one: "off" } as const;
-  const popIn = { y: 8, duration: 200 };
 </script>
 
 <div class="wrap">
@@ -121,13 +121,13 @@
     </div>
   </div>
   {#if ui.panel === "source"}
-    <div class="pop left" in:fly={popIn}><SourcePicker /></div>
+    <div class="pop left" in:popIn={{ origin: "bottom center" }} out:popOut><SourcePicker /></div>
   {:else if ui.panel === "more"}
-    <div class="pop middle" in:fly={popIn}><MoreMenu /></div>
+    <div class="pop middle" in:popIn={{ origin: "bottom center" }} out:popOut><MoreMenu /></div>
   {:else if ui.panel === "sleep"}
-    <div class="pop right" in:fly={popIn}><SleepMenu /></div>
+    <div class="pop right" in:popIn={{ origin: "bottom center" }} out:popOut><SleepMenu /></div>
   {:else if ui.panel === "volume"}
-    <div class="pop right" in:fly={popIn}>
+    <div class="pop right" in:popIn={{ origin: "bottom center" }} out:popOut>
       <div class="volume" use:glass={{ radius: 999, variant: "menu" }}><VolumeSlider /></div>
     </div>
   {/if}

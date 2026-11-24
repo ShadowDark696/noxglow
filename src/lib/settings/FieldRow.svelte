@@ -1,15 +1,19 @@
 <script lang="ts">
   import { t } from "@/lib/i18n/index.svelte";
+  import Segmented from "@/lib/ui/Segmented.svelte";
+  import Slider from "@/lib/ui/Slider.svelte";
+  import Switch from "@/lib/ui/Switch.svelte";
   import LookPicker from "./LookPicker.svelte";
   import type { Field } from "./schema";
 
   interface Props {
     field: Field;
     value: unknown;
+    order: number;
     onchange: (value: boolean | number | string) => void;
   }
 
-  let { field, value, onchange }: Props = $props();
+  let { field, value, order, onchange }: Props = $props();
 
   const title = $derived(field.title ?? t(field.label));
 
@@ -19,82 +23,104 @@
 </script>
 
 {#if field.key === "look"}
-  <span class="label">{title}</span>
-  <LookPicker value={String(value)} {onchange} />
+  <div class="block" style:--k={order}>
+    <span class="caption">{title}</span>
+    <LookPicker value={String(value)} {onchange} />
+  </div>
+{:else if field.kind === "select" && field.options.length > 4}
+  <div class="block" style:--k={order}>
+    <span class="caption">{title}</span>
+    <Segmented
+      options={field.options}
+      value={String(value)}
+      label={title}
+      onchange={(raw) => onchange(parseSelect(raw))}
+    />
+  </div>
 {:else}
-  <div class="row">
-    <span>{title}</span>
+  <div class="row" class:on={field.kind === "toggle" && value === true} style:--k={order}>
+    <span class="title">{title}</span>
     {#if field.kind === "toggle"}
-      <input
-        type="checkbox"
-        checked={value === true}
-        onchange={(event) => onchange(event.currentTarget.checked)}
-      />
+      <Switch checked={value === true} label={title} {onchange} />
     {:else if field.kind === "slider"}
-      <input
-        type="range"
+      <Slider
+        value={typeof value === "number" ? value : field.min}
         min={field.min}
         max={field.max}
         step={field.step}
-        value={typeof value === "number" ? value : field.min}
-        oninput={(event) => onchange(Number(event.currentTarget.value))}
+        label={title}
+        {onchange}
       />
-      <output>{typeof value === "number" ? value : ""}</output>
     {:else}
-      <select value={String(value)} onchange={(event) => onchange(parseSelect(event.currentTarget.value))}>
-        {#each field.options as option (option.value)}
-          <option value={option.value}>{option.label}</option>
-        {/each}
-      </select>
+      <Segmented
+        options={field.options}
+        value={String(value)}
+        label={title}
+        onchange={(raw) => onchange(parseSelect(raw))}
+      />
     {/if}
   </div>
 {/if}
 
 <style>
-  .label {
-    display: block;
-    padding: var(--space-2) 0 var(--space-1);
+  @keyframes row-in {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 10px, 0) scale(0.98);
+      filter: blur(6px);
+    }
+  }
+
+  .row,
+  .block {
+    animation: row-in 520ms var(--ease-out) both;
+    animation-delay: calc(var(--k) * 45ms);
   }
 
   .row {
     display: flex;
     align-items: center;
     gap: var(--space-4);
-    padding: var(--space-2) 0;
+    min-height: 56px;
+    padding: 10px 14px 10px 18px;
+    border-radius: 18px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.035));
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.08),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+    transition:
+      background 260ms var(--ease-out),
+      box-shadow 260ms var(--ease-out);
   }
 
-  span {
+  .row:hover {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.05));
+  }
+
+  .row.on {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.1),
+      inset 3px 0 0 oklch(from var(--np-accent) 0.78 max(c, 0.14) h);
+  }
+
+  .title {
     flex: 1;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
   }
 
-  input[type="range"] {
-    width: 180px;
-    accent-color: var(--np-accent);
+  .block {
+    display: grid;
+    gap: 10px;
+    padding: 6px 0;
   }
 
-  input[type="checkbox"] {
-    width: 20px;
-    height: 20px;
-    accent-color: var(--np-accent);
-  }
-
-  output {
-    min-width: 36px;
-    font-size: 12px;
-    text-align: right;
-    opacity: 0.7;
-  }
-
-  select {
-    padding: var(--space-1) var(--space-3);
-    border: 0;
-    border-radius: var(--radius-pill);
-    background: rgba(255, 255, 255, 0.14);
-    color: inherit;
-    font: inherit;
-  }
-
-  option {
-    color: #111;
+  .caption {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.5);
   }
 </style>
