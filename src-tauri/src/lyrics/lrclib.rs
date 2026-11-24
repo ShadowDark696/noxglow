@@ -150,6 +150,7 @@ fn convert(record: Record) -> Option<Lyrics> {
             text: line.trim().to_string(),
             words: None,
             agent: None,
+            background: None,
         })
         .collect();
     Some(Lyrics {

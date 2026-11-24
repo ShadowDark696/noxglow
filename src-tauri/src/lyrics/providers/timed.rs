@@ -1,4 +1,4 @@
-use crate::contract::{LyricLine, LyricWord, Lyrics};
+use crate::contract::{LyricLine, LyricSyllable, LyricWord, Lyrics};
 
 pub fn parse_line_word(text: &str, source: &str, relative: bool) -> Option<Lyrics> {
     let mut lines = Vec::new();
@@ -27,6 +27,7 @@ pub fn parse_line_word(text: &str, source: &str, relative: bool) -> Option<Lyric
             text: join(&words),
             words: Some(words),
             agent: None,
+            background: None,
         });
     }
     finish(lines, source)
@@ -58,6 +59,7 @@ fn word_parts(body: &str, offset: u64) -> Vec<LyricWord> {
                 start_ms,
                 end_ms: start_ms + numbers[1],
                 text: text.to_string(),
+                syllables: None,
             });
         }
         rest = &after[next..];
@@ -80,9 +82,16 @@ pub fn parse_ttml(ttml: &str, source: &str) -> Option<Lyrics> {
         let Some(start_ms) = attr_time(attrs, "begin") else {
             continue;
         };
-        let lead = strip_background(body);
+        let (lead, backing) = split_background(body);
         let words = if word_timed {
             merge(spans(&lead))
+        } else {
+            Vec::new()
+        };
+        let background = if word_timed {
+            let mut parts = spans(&backing);
+            unwrap_parens(&mut parts);
+            merge(parts)
         } else {
             Vec::new()
         };
@@ -103,6 +112,7 @@ pub fn parse_ttml(ttml: &str, source: &str) -> Option<Lyrics> {
             text,
             words: (!words.is_empty()).then_some(words),
             agent: attr(attrs, "ttm:agent").map(str::to_string),
+            background: (!background.is_empty()).then_some(background),
         });
     }
     finish(lines, source)
@@ -134,13 +144,27 @@ fn spans(body: &str) -> Vec<LyricWord> {
             start_ms,
             end_ms,
             text,
+            syllables: None,
         });
     }
     words
 }
 
-fn strip_background(body: &str) -> String {
+fn unwrap_parens(parts: &mut Vec<LyricWord>) {
+    if let Some(first) = parts.first_mut() {
+        first.text = first.text.replacen('(', "", 1);
+    }
+    if let Some(last) = parts.last_mut() {
+        if let Some(index) = last.text.rfind(')') {
+            last.text.remove(index);
+        }
+    }
+    parts.retain(|part| !part.text.trim().is_empty());
+}
+
+fn split_background(body: &str) -> (String, String) {
     let mut out = String::new();
+    let mut backing = String::new();
     let mut rest = body;
     while let Some(index) = rest.find("ttm:role=\"x-bg\"") {
         let Some(open) = rest[..index].rfind("<span") else {
@@ -170,10 +194,18 @@ fn strip_background(body: &str) -> String {
                 }
             }
         }
+        if let Some(tag_end) = rest[open..end].find('>') {
+            let inner_start = open + tag_end + 1;
+            let inner_end = end.saturating_sub(7).max(inner_start);
+            if !backing.is_empty() {
+                backing.push(' ');
+            }
+            backing.push_str(&rest[inner_start..inner_end]);
+        }
         rest = &rest[end..];
     }
     out.push_str(rest);
-    out
+    (out, backing)
 }
 
 fn attr<'a>(attrs: &'a str, name: &str) -> Option<&'a str> {
@@ -225,18 +257,30 @@ fn merge(parts: Vec<LyricWord>) -> Vec<LyricWord> {
         let starts_word = part.text.starts_with(char::is_whitespace);
         let ends_word = part.text.ends_with(char::is_whitespace);
         let text = part.text.trim();
+        let syllable = LyricSyllable {
+            start_ms: part.start_ms,
+            end_ms: part.end_ms,
+            text: text.to_string(),
+        };
         match words.last_mut() {
             Some(last) if open && !starts_word => {
                 last.text.push_str(text);
                 last.end_ms = part.end_ms;
+                last.syllables.get_or_insert_with(Vec::new).push(syllable);
             }
             _ => words.push(LyricWord {
                 start_ms: part.start_ms,
                 end_ms: part.end_ms,
                 text: text.to_string(),
+                syllables: Some(vec![syllable]),
             }),
         }
         open = !ends_word;
+    }
+    for word in &mut words {
+        if word.syllables.as_ref().is_some_and(|parts| parts.len() < 2) {
+            word.syllables = None;
+        }
     }
     words
 }
@@ -273,6 +317,10 @@ mod tests {
         assert_eq!(words[0].end_ms, 2000);
         assert_eq!(lyrics.lines[0].text, "Hello world");
         assert_eq!(words[1].start_ms, 2000);
+        let syllables = words[0].syllables.as_ref().unwrap();
+        assert_eq!(syllables.len(), 2);
+        assert_eq!(syllables[1].text, "lo");
+        assert!(words[1].syllables.is_none());
     }
 
     #[test]
@@ -283,5 +331,17 @@ mod tests {
         assert_eq!(line.text, "Hello world");
         assert_eq!(line.words.as_ref().unwrap().len(), 2);
         assert_eq!(line.agent.as_deref(), Some("v1"));
+        assert_eq!(
+            line.words.as_ref().unwrap()[0]
+                .syllables
+                .as_ref()
+                .unwrap()
+                .len(),
+            2
+        );
+        let background = line.background.as_ref().unwrap();
+        assert_eq!(background.len(), 1);
+        assert_eq!(background[0].text, "ooh");
+        assert_eq!(background[0].start_ms, 2500);
     }
 }

@@ -1,10 +1,11 @@
 <script lang="ts">
+  import type { LyricWord } from "@shared/contract";
   import { onMount } from "svelte";
   import { t } from "@/lib/i18n/index.svelte";
   import { interpolatedPositionMs, nowPlaying } from "@/lib/stores/nowPlaying.svelte";
   import { lyricsState } from "@/lib/stores/lyrics.svelte";
   import { settingsState } from "@/lib/stores/settings.svelte";
-  import { estimateWords, findActiveLineIndex, sungEndMs, wordProgress } from "./engine";
+  import { estimateWords, findActiveLineIndex, splitVocals, sungEndMs, wordProgress } from "./engine";
   import { findLook } from "./looks/catalog";
   import { createClock, resetClock, stepClock } from "./clock";
   import LiquidLyrics from "./LiquidLyrics.svelte";
@@ -34,7 +35,9 @@
   const size = $derived(settingsState.current?.lyrics.size ?? 1);
   const activeIndex = $derived(findActiveLineIndex(lines, positionMs));
   const activeLine = $derived(activeIndex >= 0 ? lines[activeIndex] : undefined);
-  const words = $derived(activeLine ? estimateWords(activeLine) : []);
+  const vocal = $derived(activeLine ? splitVocals(activeLine) : null);
+  const words = $derived(vocal ? estimateWords(vocal.lead) : []);
+  const backing = $derived(vocal?.background ? estimateWords(vocal.background) : []);
   const isSingleWord = $derived(look.id === "word-pop");
   const isLiquid = $derived(look.id === "liquid" || look.id === "karaoke");
   const currentWord = $derived([...words].reverse().find((word) => word.startMs <= positionMs) ?? words[0]);
@@ -112,6 +115,29 @@
   });
 </script>
 
+{#snippet sung(items: LyricWord[])}
+  {#each items as word, index (word.startMs)}
+    {@const progress = wordProgress(word, positionMs)}
+    <span
+      class="lyric-word"
+      data-state={wordState(word.startMs, word.endMs)}
+      style:--p={progress}
+      style:--i={index}
+    >
+      {#if byLetter}
+        {@const letters = Array.from(word.text)}
+        {#each letters as letter, letterIndex (letterIndex)}
+          <span class="lyric-char" style:--cp={letterProgress(progress, letterIndex, letters.length)}>
+            {letter}
+          </span>
+        {/each}
+      {:else}
+        {word.text}
+      {/if}
+    </span>{WORD_GAP}
+  {/each}
+{/snippet}
+
 <section class="stage" class:paused={!nowPlaying.isPlaying} style:--size={size}>
   {#if lines.length === 0}
     <p class="empty">{t("noLyrics")}</p>
@@ -131,26 +157,10 @@
           use:playIn
           out:playOut
         >
-          {#each shownWords as word, index (word.startMs)}
-            {@const progress = wordProgress(word, positionMs)}
-            <span
-              class="lyric-word"
-              data-state={wordState(word.startMs, word.endMs)}
-              style:--p={progress}
-              style:--i={index}
-            >
-              {#if byLetter}
-                {@const letters = Array.from(word.text)}
-                {#each letters as letter, letterIndex (letterIndex)}
-                  <span class="lyric-char" style:--cp={letterProgress(progress, letterIndex, letters.length)}>
-                    {letter}
-                  </span>
-                {/each}
-              {:else}
-                {word.text}
-              {/if}
-            </span>{WORD_GAP}
-          {/each}
+          {@render sung(shownWords)}
+          {#if backing.length > 0 && !isSingleWord}
+            <span class="backing">{@render sung(backing)}</span>
+          {/if}
         </div>
       {/key}
     {/if}
@@ -191,6 +201,13 @@
   .side-right {
     justify-self: end;
     text-align: right;
+  }
+
+  .backing {
+    display: block;
+    margin-top: 0.25em;
+    font-size: 0.5em;
+    opacity: 0.72;
   }
 
   .pause {

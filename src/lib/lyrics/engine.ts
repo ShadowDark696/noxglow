@@ -20,9 +20,23 @@ export function lineProgress(line: LyricLine, positionMs: number): number {
   return Math.min(1, Math.max(0, (positionMs - line.startMs) / span));
 }
 
+function spanProgress(startMs: number, endMs: number, positionMs: number): number {
+  return Math.min(1, Math.max(0, (positionMs - startMs) / Math.max(1, endMs - startMs)));
+}
+
 export function wordProgress(word: LyricWord, positionMs: number): number {
-  const span = Math.max(1, word.endMs - word.startMs);
-  return Math.min(1, Math.max(0, (positionMs - word.startMs) / span));
+  const parts = word.syllables;
+  if (!parts || parts.length < 2) return spanProgress(word.startMs, word.endMs, positionMs);
+  const sizes = parts.map((part) => Math.max(1, Array.from(part.text).length));
+  const total = sizes.reduce((sum, size) => sum + size, 0);
+  let done = 0;
+  for (const [index, part] of parts.entries()) {
+    const size = sizes[index]!;
+    if (positionMs < part.endMs)
+      return (done + size * spanProgress(part.startMs, part.endMs, positionMs)) / total;
+    done += size;
+  }
+  return 1;
 }
 
 const MIN_WORD_MS = 120;
@@ -75,8 +89,11 @@ const HOLD_GAP_MS = 7500;
 const LONE_LINE_MS = 4500;
 
 export function sungEndMs(line: LyricLine): number {
-  if (line.words && line.words.length > 0)
-    return Math.min(line.endMs, line.words[line.words.length - 1]!.endMs);
+  if (line.words && line.words.length > 0) {
+    const leadEnd = line.words[line.words.length - 1]!.endMs;
+    const backgroundEnd = line.background?.[line.background.length - 1]?.endMs ?? 0;
+    return Math.min(line.endMs, Math.max(leadEnd, backgroundEnd));
+  }
   const span = line.endMs - line.startMs;
   return span <= HOLD_GAP_MS ? line.endMs : line.startMs + LONE_LINE_MS;
 }
@@ -122,6 +139,10 @@ export interface VocalSplit {
 const PAREN_GROUP = /\(([^()]*)\)/g;
 
 export function splitVocals(line: LyricLine): VocalSplit {
+  if (line.background && line.background.length > 0) {
+    const text = line.background.map((word) => word.text).join(" ");
+    return { lead: line, background: { ...line, text, words: line.background, background: undefined } };
+  }
   if (!line.text.includes("(")) return { lead: line, background: null };
   const parts: string[] = [];
   const lead = line.text

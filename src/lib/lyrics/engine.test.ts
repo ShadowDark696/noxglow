@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { estimateWords, findActiveLineIndex, lineProgress, splitVocals } from "./engine";
+import { estimateWords, findActiveLineIndex, lineProgress, splitVocals, wordProgress } from "./engine";
 
 const lines = [
   { startMs: 0, endMs: 1000, text: "one" },
@@ -42,5 +42,37 @@ describe("splitVocals", () => {
     const split = splitVocals({ startMs: 0, endMs: 4000, text: "(ooh, ooh)" });
     expect(split.lead.text).toBe("ooh, ooh");
     expect(split.background).toBeNull();
+  });
+});
+
+describe("syllables and backing vocals", () => {
+  const word = {
+    startMs: 0,
+    endMs: 1000,
+    text: "hello",
+    syllables: [
+      { startMs: 0, endMs: 200, text: "hel" },
+      { startMs: 600, endMs: 1000, text: "lo" },
+    ],
+  };
+
+  it("follows syllable timing instead of a straight line", () => {
+    expect(wordProgress(word, 200)).toBeCloseTo(0.6);
+    expect(wordProgress(word, 400)).toBeCloseTo(0.6);
+    expect(wordProgress(word, 800)).toBeCloseTo(0.8);
+    expect(wordProgress(word, 1000)).toBe(1);
+  });
+
+  it("uses the backing words from the provider", () => {
+    const split = splitVocals({
+      startMs: 0,
+      endMs: 2000,
+      text: "hello",
+      words: [word],
+      background: [{ startMs: 1200, endMs: 1800, text: "ooh" }],
+    });
+    expect(split.lead.text).toBe("hello");
+    expect(split.background?.text).toBe("ooh");
+    expect(split.background?.words?.[0]?.startMs).toBe(1200);
   });
 });

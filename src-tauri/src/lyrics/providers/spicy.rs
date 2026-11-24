@@ -51,6 +51,7 @@ pub async fn fetch(client: &reqwest::Client, track: &Track) -> Option<Lyrics> {
                                 .and_then(as_millis)
                                 .unwrap_or(start_ms + 1_000),
                             text: syllable.get("Text")?.as_str()?.to_string(),
+                            syllables: None,
                         })
                     })
                     .collect::<Vec<_>>()
@@ -68,6 +69,7 @@ pub async fn fetch(client: &reqwest::Client, track: &Track) -> Option<Lyrics> {
                 .and_then(|value| value.as_bool())
                 .filter(|value| *value)
                 .map(|_| "v2".to_string()),
+            background: None,
         });
     }
     if lines.is_empty() {

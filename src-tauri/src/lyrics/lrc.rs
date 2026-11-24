@@ -21,6 +21,7 @@ pub fn parse(text: &str) -> Lyrics {
                 text: plain.clone(),
                 words: words.clone(),
                 agent: agent.clone(),
+                background: None,
             });
         }
     }
@@ -118,6 +119,7 @@ fn push_word(words: &mut Vec<LyricWord>, plain: &mut String, start: u64, text: S
         start_ms: start,
         end_ms: start,
         text: text.trim().to_string(),
+        syllables: None,
     });
 }
 

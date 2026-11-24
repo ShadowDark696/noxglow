@@ -42,10 +42,17 @@ export interface BeatFrame {
   bpm: number | null;
 }
 
+export interface LyricSyllable {
+  startMs: number;
+  endMs: number;
+  text: string;
+}
+
 export interface LyricWord {
   startMs: number;
   endMs: number;
   text: string;
+  syllables?: LyricSyllable[];
 }
 
 export interface LyricLine {
@@ -54,6 +61,7 @@ export interface LyricLine {
   text: string;
   words?: LyricWord[];
   agent?: string;
+  background?: LyricWord[];
 }
 
 export interface Lyrics {
