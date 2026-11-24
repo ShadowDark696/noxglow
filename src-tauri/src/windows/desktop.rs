@@ -1,6 +1,6 @@
 use crate::error::Result;
 use crate::windows::monitors;
-use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 pub const LABEL: &str = "desktop";
 
@@ -26,18 +26,23 @@ pub fn create(app: &AppHandle) -> Result<()> {
     .focused(false)
     .visible(true)
     .build()?;
-    #[cfg(target_os = "windows")]
-    {
-        let _ = window.show();
-        z_order::sink(&window);
-        z_order::watch(window.clone());
-        tracing::info!(
-            visible = window.is_visible().unwrap_or(false),
-            "desktop window shown"
-        );
-    }
+    place(&window);
     Ok(())
 }
+
+#[cfg(target_os = "windows")]
+fn place(window: &WebviewWindow) {
+    let _ = window.show();
+    z_order::sink(window);
+    z_order::watch(window.clone());
+    tracing::info!(
+        visible = window.is_visible().unwrap_or(false),
+        "desktop window shown"
+    );
+}
+
+#[cfg(not(target_os = "windows"))]
+fn place(_window: &WebviewWindow) {}
 
 pub fn show(app: &AppHandle) {
     if let Some(window) = app.get_webview_window(LABEL) {

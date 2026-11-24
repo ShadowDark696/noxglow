@@ -1,7 +1,6 @@
-use crate::audio::analyzer::Analyzer;
 use crate::contract::BeatFrame;
 use crate::error::{AppError, Result};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 
 pub struct CaptureHandle {
@@ -52,6 +51,8 @@ fn run_loopback(
     ready: &std::sync::mpsc::Sender<std::result::Result<(), String>>,
     reported: &mut bool,
 ) -> Result<()> {
+    use crate::audio::analyzer::Analyzer;
+    use std::sync::atomic::Ordering;
     use wasapi::{
         initialize_mta, AudioCaptureClient, DeviceEnumerator, Direction, SampleType, StreamMode,
         WaveFormat,

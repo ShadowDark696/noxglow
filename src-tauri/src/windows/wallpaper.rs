@@ -28,16 +28,21 @@ pub fn create(app: &AppHandle) -> Result<()> {
     .focused(false)
     .visible(enabled)
     .build()?;
-    #[cfg(target_os = "windows")]
-    {
-        let attached = attach(&window);
-        if enabled {
-            let _ = window.show();
-        }
-        tracing::info!(attached, enabled, "wallpaper window attached");
-    }
+    place(&window, enabled);
     Ok(())
 }
+
+#[cfg(target_os = "windows")]
+fn place(window: &WebviewWindow, enabled: bool) {
+    let attached = attach(window);
+    if enabled {
+        let _ = window.show();
+    }
+    tracing::info!(attached, enabled, "wallpaper window attached");
+}
+
+#[cfg(not(target_os = "windows"))]
+fn place(_window: &WebviewWindow, _enabled: bool) {}
 
 #[cfg(target_os = "windows")]
 pub fn attach(window: &WebviewWindow) -> bool {

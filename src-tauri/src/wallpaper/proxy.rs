@@ -225,7 +225,7 @@ async fn video(
         return StatusCode::FORBIDDEN.into_response();
     }
     let (start, end) = requested_range(&headers);
-    let wanted_last = end.map_or(u64::MAX, |end| end);
+    let wanted_last = end.unwrap_or(u64::MAX);
     let Some((upstream, last, by_query)) = fetch_chunk(&client, &target, start, wanted_last).await
     else {
         tracing::warn!(start, "video proxy gave up on upstream");
