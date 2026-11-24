@@ -61,11 +61,44 @@ function drivePlayer(action, value) {
   }
 }
 
+function likeInPage(liked) {
+  const renderer = document.querySelector("ytmusic-player-bar ytmusic-like-button-renderer");
+  if (!renderer) return "no renderer";
+  const status = renderer.getAttribute("like-status") || "";
+  if ((status === "LIKE") === liked) return `already ${status}`;
+  const buttons = Array.from(renderer.querySelectorAll("button"));
+  const button =
+    renderer.querySelector("#button-shape-like button") ||
+    buttons.find((candidate) => /^(like|me gusta)/i.test(candidate.getAttribute("aria-label") || "")) ||
+    buttons.find((candidate) => !/dislike|no me gusta/i.test(candidate.getAttribute("aria-label") || ""));
+  if (!button) return `no button (${buttons.length})`;
+  button.click();
+  return `clicked from ${status || "none"}`;
+}
+
+async function likeTab(tabId, liked) {
+  try {
+    const [injection] = await chrome.scripting.executeScript({
+      target: { tabId },
+      world: "MAIN",
+      func: likeInPage,
+      args: [liked],
+    });
+    ack("like", String(injection && injection.result));
+  } catch (error) {
+    ack("like", `failed: ${String((error && error.message) || error)}`);
+  }
+}
+
 const DRIVEN = { volume: "volume", "play-pause": null, pause: null, seek: "positionMs" };
 
 async function sendToPlayerTab(payload) {
   const target = await findPlayerTab((tabHost) => PLAYER_HOSTS.includes(tabHost));
   if (!target || !target.id) return;
+  if (payload.action === "like" && hostOf(target.url || "") === "music.youtube.com") {
+    likeTab(target.id, payload.liked !== false);
+    return;
+  }
   if (payload.action in DRIVEN && hostOf(target.url || "") === "music.youtube.com") {
     const field = DRIVEN[payload.action];
     try {
