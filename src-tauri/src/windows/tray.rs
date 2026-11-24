@@ -72,9 +72,6 @@ fn spawn_pulse(app: AppHandle) {
         let mut interval = tokio::time::interval(Duration::from_millis(66));
         loop {
             interval.tick().await;
-            let Some(tray) = app.tray_by_id(TRAY_ID) else {
-                continue;
-            };
             let state = app.state::<Arc<AppState>>();
             let palette = state.palette().unwrap_or_default();
             let energy = state
@@ -84,7 +81,12 @@ fn spawn_pulse(app: AppHandle) {
                 .unwrap_or_default();
             let playing = state.now_playing().is_playing;
             let level = if playing { energy.clamp(0.0, 1.0) } else { 0.0 };
-            let _ = tray.set_icon(Some(render_icon(&palette, level)));
+            let icon = render_icon(&palette, level);
+            crate::events::on_main(&app, move |main| {
+                if let Some(tray) = main.tray_by_id(TRAY_ID) {
+                    let _ = tray.set_icon(Some(icon));
+                }
+            });
         }
     });
 }

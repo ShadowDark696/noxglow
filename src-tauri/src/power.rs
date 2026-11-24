@@ -31,7 +31,7 @@ pub fn spawn(app: AppHandle) {
                 "power state change"
             );
             events::emit(&app, Event::Power(current));
-            apply(&app, current);
+            events::on_main(&app, move |main| apply(main, current));
         }
     });
 }

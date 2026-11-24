@@ -78,9 +78,11 @@ fn spawn_topology_watch(app: AppHandle) {
         let mut interval = tokio::time::interval(Duration::from_secs(4));
         loop {
             interval.tick().await;
-            if let Err(error) = edge::sync(&app) {
-                tracing::debug!(%error, "edge window sync failed");
-            }
+            crate::events::on_main(&app, |main| {
+                if let Err(error) = edge::sync(main) {
+                    tracing::debug!(%error, "edge window sync failed");
+                }
+            });
         }
     });
 }

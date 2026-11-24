@@ -1,7 +1,7 @@
 use crate::error::Result;
+use percent_encoding::{utf8_percent_encode, AsciiSet, NON_ALPHANUMERIC};
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
-use tauri::{AppHandle, Manager};
 
 pub fn cache_key(value: &str) -> String {
     let digest = Sha256::digest(value.as_bytes());
@@ -17,14 +17,28 @@ pub fn store(dir: &Path, key: &str, bytes: &[u8]) -> Result<PathBuf> {
     Ok(path)
 }
 
-pub fn asset_url(app: &AppHandle, path: &Path) -> Option<String> {
-    let windows = app.webview_windows();
-    for window in windows.values() {
-        if let Ok(url) = window.convert_file_src(path, None) {
-            return Some(url);
-        }
-    }
-    None
+const URI_COMPONENT: &AsciiSet = &NON_ALPHANUMERIC
+    .remove(b'-')
+    .remove(b'_')
+    .remove(b'.')
+    .remove(b'!')
+    .remove(b'~')
+    .remove(b'*')
+    .remove(b'\'')
+    .remove(b'(')
+    .remove(b')');
+
+pub fn asset_url(path: &Path) -> Option<String> {
+    let origin = if cfg!(windows) {
+        "http://asset.localhost"
+    } else {
+        "asset://localhost"
+    };
+    let path = path.to_str()?;
+    Some(format!(
+        "{origin}/{}",
+        utf8_percent_encode(path, URI_COMPONENT)
+    ))
 }
 
 pub fn prune(dir: &Path, max_bytes: u64) {

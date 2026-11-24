@@ -1,7 +1,10 @@
 use crate::contract::{
     Album, BeatFrame, Lyrics, NowPlaying, Palette, PowerState, Settings, Track, WallpaperMedia,
 };
+use std::sync::OnceLock;
 use tauri::{AppHandle, Emitter};
+
+static MAIN: OnceLock<AppHandle> = OnceLock::new();
 
 pub enum Event {
     NowPlaying(NowPlaying),
@@ -15,7 +18,26 @@ pub enum Event {
     Power(PowerState),
 }
 
+pub fn install(app: &AppHandle) {
+    let _ = MAIN.set(app.clone());
+}
+
+pub fn on_main(app: &AppHandle, task: impl FnOnce(&AppHandle) + Send + 'static) {
+    let result = app.run_on_main_thread(move || {
+        if let Some(main) = MAIN.get() {
+            task(main);
+        }
+    });
+    if let Err(error) = result {
+        tracing::warn!(%error, "main thread task failed");
+    }
+}
+
 pub fn emit(app: &AppHandle, event: Event) {
+    on_main(app, move |main| deliver(main, event));
+}
+
+fn deliver(app: &AppHandle, event: Event) {
     let result = match event {
         Event::NowPlaying(payload) => app.emit("now-playing", payload),
         Event::Palette(payload) => app.emit("palette", payload),

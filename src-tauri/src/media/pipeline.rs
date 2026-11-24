@@ -119,7 +119,7 @@ fn apply_artwork(
     if !state.is_current(generation) {
         return Some(path);
     }
-    if let Some(url) = cache::asset_url(app, &path) {
+    if let Some(url) = cache::asset_url(&path) {
         if let Ok(mut current) = state.now_playing.write() {
             if let Some(active) = current.track.as_mut() {
                 active.artwork_url = Some(url);

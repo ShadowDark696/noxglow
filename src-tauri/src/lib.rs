@@ -53,6 +53,7 @@ pub fn run() {
         .setup(|app| {
             let state = Arc::new(AppState::create(app.handle())?);
             app.manage(state);
+            crate::events::install(app.handle());
             crate::windows::bootstrap(app.handle())?;
             crate::media::spawn(app.handle().clone());
             crate::audio::spawn(app.handle().clone());

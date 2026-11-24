@@ -5,7 +5,6 @@ use crate::state::{now_ms, AppState};
 use lofty::prelude::*;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use tauri::AppHandle;
 
 const AUDIO_EXTENSIONS: [&str; 9] = [
     "mp3", "flac", "m4a", "aac", "ogg", "opus", "wav", "wma", "aiff",
@@ -17,7 +16,7 @@ pub struct Indexed {
     pub tracks: Vec<Track>,
 }
 
-pub fn add_folder(app: &AppHandle, state: &AppState, root: &str) -> Result<Vec<Track>> {
+pub fn add_folder(state: &AppState, root: &str) -> Result<Vec<Track>> {
     let path = PathBuf::from(root);
     if !path.is_dir() {
         return Err(AppError::InvalidInput(format!("not a folder: {root}")));
@@ -27,7 +26,7 @@ pub fn add_folder(app: &AppHandle, state: &AppState, root: &str) -> Result<Vec<T
     let mut tracks = Vec::new();
     let connection = state.db()?;
     for file in files.into_iter().take(MAX_FILES) {
-        if let Some(track) = read_track(app, state, &file) {
+        if let Some(track) = read_track(state, &file) {
             let payload = serde_json::to_string(&track)?;
             connection.execute(
                 "INSERT INTO local_tracks (id, path, payload, added_at) VALUES (?1, ?2, ?3, ?4)
@@ -70,7 +69,7 @@ fn collect(directory: &Path, depth: usize, out: &mut Vec<PathBuf>) {
     }
 }
 
-fn read_track(app: &AppHandle, state: &AppState, path: &Path) -> Option<Track> {
+fn read_track(state: &AppState, path: &Path) -> Option<Track> {
     let tagged = lofty::read_from_path(path).ok()?;
     let tag = tagged.primary_tag().or_else(|| tagged.first_tag());
     let duration_ms = tagged.properties().duration().as_millis() as u64;
@@ -101,7 +100,7 @@ fn read_track(app: &AppHandle, state: &AppState, path: &Path) -> Option<Track> {
             )
             .ok()
         })
-        .and_then(|file| cache::asset_url(app, &file));
+        .and_then(|file| cache::asset_url(&file));
     Some(Track {
         id: format!("local:{}", cache::cache_key(&path.to_string_lossy())),
         source: SourceId::Local,
