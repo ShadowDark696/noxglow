@@ -20,8 +20,11 @@ export function lineProgress(line: LyricLine, positionMs: number): number {
   return Math.min(1, Math.max(0, (positionMs - line.startMs) / span));
 }
 
+const MIN_SWEEP_MS = 160;
+
 function spanProgress(startMs: number, endMs: number, positionMs: number): number {
-  return Math.min(1, Math.max(0, (positionMs - startMs) / Math.max(1, endMs - startMs)));
+  const span = Math.max(MIN_SWEEP_MS, endMs - startMs);
+  return Math.min(1, Math.max(0, (positionMs - startMs) / span));
 }
 
 export function wordProgress(word: LyricWord, positionMs: number): number {

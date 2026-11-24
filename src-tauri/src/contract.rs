@@ -380,7 +380,7 @@ impl Default for Settings {
             },
             lyrics: LyricsSettings {
                 enabled: true,
-                look: "rise".into(),
+                look: "liquid".into(),
                 size: 1.0,
                 translate: None,
             },

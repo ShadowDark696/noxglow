@@ -6,7 +6,7 @@
   import { lyricsState } from "@/lib/stores/lyrics.svelte";
   import { settingsState } from "@/lib/stores/settings.svelte";
   import { estimateWords, findActiveLineIndex, splitVocals, sungEndMs, wordProgress } from "./engine";
-  import { findLook } from "./looks/catalog";
+  import { findLook, letterLooks } from "./looks/catalog";
   import { createClock, resetClock, stepClock } from "./clock";
   import LiquidLyrics from "./LiquidLyrics.svelte";
   import InterludeDots from "./InterludeDots.svelte";
@@ -16,22 +16,11 @@
   const LEAD_MS = 220;
   const INTERLUDE_MIN_MS = 7500;
   const INTRO_MIN_MS = 3000;
-  const LETTER_LOOKS = new Set([
-    "poster-bold",
-    "neon-tube",
-    "pink-neon",
-    "chalk-slant",
-    "ember-serif",
-    "chrome",
-    "holo",
-    "fire",
-    "typewriter-ink",
-  ]);
 
   let positionMs = $state(0);
 
   const lines = $derived(lyricsState.current?.lines ?? []);
-  const look = $derived(findLook(settingsState.current?.lyrics.look ?? "karaoke"));
+  const look = $derived(findLook(settingsState.current?.lyrics.look ?? "liquid"));
   const size = $derived(settingsState.current?.lyrics.size ?? 1);
   const activeIndex = $derived(findActiveLineIndex(lines, positionMs));
   const activeLine = $derived(activeIndex >= 0 ? lines[activeIndex] : undefined);
@@ -39,10 +28,10 @@
   const words = $derived(vocal ? estimateWords(vocal.lead) : []);
   const backing = $derived(vocal?.background ? estimateWords(vocal.background) : []);
   const isSingleWord = $derived(look.id === "word-pop");
-  const isLiquid = $derived(look.id === "liquid" || look.id === "karaoke");
+  const isLiquid = $derived(look.id === "liquid");
   const currentWord = $derived([...words].reverse().find((word) => word.startMs <= positionMs) ?? words[0]);
   const shownWords = $derived(isSingleWord ? (currentWord ? [currentWord] : []) : words);
-  const byLetter = $derived(LETTER_LOOKS.has(look.id));
+  const byLetter = $derived(letterLooks.has(look.id));
   const synced = $derived(lyricsState.current?.synced ?? true);
   const leadAgent = $derived(lines.find((line) => line.agent)?.agent ?? null);
   const hasDuet = $derived(lines.some((line) => line.agent && line.agent !== leadAgent));
@@ -127,7 +116,13 @@
       {#if byLetter}
         {@const letters = Array.from(word.text)}
         {#each letters as letter, letterIndex (letterIndex)}
-          <span class="lyric-char" style:--cp={letterProgress(progress, letterIndex, letters.length)}>
+          {@const charProgress = letterProgress(progress, letterIndex, letters.length)}
+          <span
+            class="lyric-char"
+            data-c={charProgress >= 1 ? "done" : charProgress > 0 ? "now" : "todo"}
+            style:--cp={charProgress}
+            style:--ci={letterIndex}
+          >
             {letter}
           </span>
         {/each}

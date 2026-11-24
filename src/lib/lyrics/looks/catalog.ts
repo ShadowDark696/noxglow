@@ -65,19 +65,7 @@ function look(
   };
 }
 
-export const baseLooks: LyricLook[] = [
-  look("fade", "Fade", "fade", "fade", 420),
-  look("rise", "Rise", "rise", "rise"),
-  look("blur", "Blur", "blurIn", "blur", 600),
-  look("zoom", "Zoom", "zoomIn", "shrink"),
-  look("slide", "Slide", "slideLeft", "slideOut"),
-  look("flip", "Flip", "flip", "drop", 640),
-  look("bounce", "Bounce", "pop", "shrink", 560),
-  look("karaoke", "Liquid (default)", "fade", "fade", 300),
-];
-
 export const extraLooks: LyricLook[] = [
-  look("rain", "Rain", "drop", "drop"),
   look("wall-scrawl", "Wall Scrawl", "rotateIn", "fade"),
   look("teal-sweep", "Teal Sweep", "swipe", "fade", 640),
   look("crt", "CRT", "flicker", "fade", 700, "webgl"),
@@ -122,7 +110,7 @@ export const videoLooks: LyricLook[] = [
   look("pink-neon", "Pink Neon", "flicker", "blur", 760),
   look("ember-serif", "Ember Serif", "blurIn", "blur", 820),
   look("warp-duo", "Warp Duo", "sway", "blur", 720),
-  look("chrome", "Chrome", "zoomIn", "shrink", 560),
+  look("chrome", "Chrome", "rise", "fade", 520),
   look("rgb-split", "RGB Split", "glitch", "fade", 520),
   look("outline-fill", "Outline Fill", "rise", "fade", 560),
   look("holo", "Holo", "blurIn", "blur", 700),
@@ -130,8 +118,20 @@ export const videoLooks: LyricLook[] = [
   look("typewriter-ink", "Typewriter Ink", "fade", "fade", 300),
 ];
 
-export const allLooks: LyricLook[] = [...kineticLooks, ...videoLooks, ...baseLooks, ...extraLooks];
+export const letterLooks = new Set([
+  "poster-bold",
+  "neon-tube",
+  "pink-neon",
+  "chalk-slant",
+  "ember-serif",
+  "chrome",
+  "holo",
+  "fire",
+  "typewriter-ink",
+]);
+
+export const allLooks: LyricLook[] = [...kineticLooks, ...videoLooks, ...extraLooks];
 
 export function findLook(id: string): LyricLook {
-  return allLooks.find((entry) => entry.id === id) ?? baseLooks[0]!;
+  return allLooks.find((entry) => entry.id === id) ?? kineticLooks[0]!;
 }

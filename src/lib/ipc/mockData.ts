@@ -99,7 +99,7 @@ export const mockSettings: Settings = {
   },
   lyrics: {
     enabled: true,
-    look: new URLSearchParams(location.search).get("look") ?? "karaoke",
+    look: new URLSearchParams(location.search).get("look") ?? "liquid",
     size: 1,
     translate: null,
   },
