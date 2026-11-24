@@ -19,25 +19,27 @@
   }
 </script>
 
-{#snippet entry(id: SourceId, label: string)}
+{#snippet entry(id: SourceId, label: string, order: number)}
   <button
+    class="nx-item nx-hover"
+    style:--k={order}
     role="menuitemradio"
     aria-checked={current === id}
     class:on={current === id}
     onclick={() => choose(id)}
   >
-    <SourceBadge {id} size={scaled(24)} />
+    <span class="badge"><SourceBadge {id} size={scaled(24)} /></span>
     <span class="label">{label}</span>
-    {#if current === id}<Icon name="check" size={scaled(15)} />{/if}
+    {#if current === id}<span class="nx-check"><Icon name="check" size={scaled(12)} /></span>{/if}
   </button>
 {/snippet}
 
 <div class="menu" use:glass={{ radius: scaled(22), variant: "menu" }} role="menu">
-  {#each services as service (service.id)}
-    {@render entry(service.id, service.label)}
+  {#each services as service, index (service.id)}
+    {@render entry(service.id, service.label, index)}
   {/each}
-  <hr />
-  {@render entry("auto", t("automatic"))}
+  <hr class="nx-item" style:--k={services.length} />
+  {@render entry("auto", t("automatic"), services.length + 1)}
 </div>
 
 <style>
@@ -65,11 +67,22 @@
     letter-spacing: -0.01em;
     text-align: left;
     cursor: pointer;
-    transition: background var(--duration-fast) var(--ease-out);
+    transition:
+      background var(--duration-fast) var(--ease-out),
+      transform 360ms var(--spring);
   }
 
-  button:hover {
-    background: rgba(255, 255, 255, 0.08);
+  .badge {
+    display: grid;
+    transition: transform 520ms var(--spring);
+  }
+
+  button:hover .badge {
+    transform: rotate(-12deg) scale(1.14);
+  }
+
+  button.on .badge {
+    filter: drop-shadow(0 0 8px var(--tint-glow));
   }
 
   button.on {

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { closePanel } from "@/lib/stores/ui.svelte";
   import type { SearchResult } from "@shared/contract";
-  import { fly } from "svelte/transition";
+  import { popIn, popOut } from "@/lib/ui/motion";
   import { glass } from "@/lib/glass/glassAction";
   import { playAlbum, playTrack, search } from "@/lib/ipc/client";
   import { t } from "@/lib/i18n/index.svelte";
@@ -70,7 +70,8 @@
     <div
       class="results"
       use:glass={{ radius: scaled(26), variant: "menu" }}
-      transition:fly={{ y: 12, duration: 220 }}
+      in:popIn={{ origin: "bottom center" }}
+      out:popOut
     >
       {#each [0, 1] as row (row)}
         <span class="skeleton-title"></span>
@@ -89,13 +90,14 @@
     <div
       class="results"
       use:glass={{ radius: scaled(26), variant: "menu" }}
-      transition:fly={{ y: 12, duration: 220 }}
+      in:popIn={{ origin: "bottom center" }}
+      out:popOut
     >
       {#if result.top.length > 0}
         <h4>{t("topResults")}</h4>
         <div class="row">
-          {#each result.top.slice(0, 10) as track (track.id)}
-            <button class="card" onclick={() => pick(() => playTrack(track))}>
+          {#each result.top.slice(0, 10) as track, index (track.id)}
+            <button class="card nx-item" style:--k={index} onclick={() => pick(() => playTrack(track))}>
               <span class="art">
                 <Cover url={track.artworkUrl} title={track.title} radius={scaled(12)} />
                 <span class="play"><Icon name="play" size={scaled(16)} filled /></span>
@@ -109,8 +111,8 @@
       {#if result.artists.length > 0}
         <h4>{t("artists")}</h4>
         <div class="row">
-          {#each result.artists.slice(0, 10) as artist (artist.id)}
-            <div class="card artist" title={artist.name}>
+          {#each result.artists.slice(0, 10) as artist, index (artist.id)}
+            <div class="card artist nx-item" style:--k={index + 2} title={artist.name}>
               <Cover url={artist.imageUrl || null} title={artist.name} radius={999} />
             </div>
           {/each}
@@ -119,8 +121,12 @@
       {#if result.albums.length > 0}
         <h4>{t("albums")}</h4>
         <div class="row">
-          {#each result.albums.slice(0, 10) as album (album.id)}
-            <button class="card" onclick={() => pick(() => playAlbum(album.id, source))}>
+          {#each result.albums.slice(0, 10) as album, index (album.id)}
+            <button
+              class="card nx-item"
+              style:--k={index + 4}
+              onclick={() => pick(() => playAlbum(album.id, source))}
+            >
               <Cover url={album.artworkUrl || null} title={album.title} radius={scaled(12)} />
               <b>{album.title}</b>
               <i>{albumSubtitle(album.year, album.kind)}</i>
@@ -217,6 +223,22 @@
     font: inherit;
     text-align: left;
     cursor: pointer;
+    transition: transform 420ms var(--spring);
+  }
+
+  .card:hover {
+    transform: translateY(calc(-3 * var(--u, 1px)));
+  }
+
+  .card :global(.cover) {
+    transition:
+      transform 520ms var(--spring),
+      box-shadow 320ms var(--ease-out);
+  }
+
+  .card:hover :global(.cover) {
+    transform: scale(1.04) rotate(-1deg);
+    box-shadow: 0 calc(10 * var(--u, 1px)) calc(22 * var(--u, 1px)) rgba(0, 0, 0, 0.5);
   }
 
   .art {
@@ -233,17 +255,19 @@
     width: calc(32 * var(--u, 1px));
     height: calc(32 * var(--u, 1px));
     border-radius: 50%;
-    background: rgba(0, 0, 0, 0.5);
+    background: var(--tint);
+    color: #111116;
+    box-shadow: 0 0 16px var(--tint-glow);
     opacity: 0;
-    transform: scale(0.8);
+    transform: translateY(calc(8 * var(--u, 1px))) scale(0.6);
     transition:
-      opacity var(--duration-fast) var(--ease-out),
-      transform var(--duration-fast) var(--ease-out);
+      opacity 220ms var(--ease-out),
+      transform 420ms var(--spring);
   }
 
   .card:hover .play {
     opacity: 1;
-    transform: scale(1);
+    transform: none;
   }
 
   .skeleton-title,
