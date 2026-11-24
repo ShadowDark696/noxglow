@@ -10,17 +10,26 @@ struct Payload {
 pub async fn fetch(client: &reqwest::Client, track: &Track) -> Option<Lyrics> {
     let title = crate::lyrics::providers::clean_title(&track.title);
     let artist = crate::lyrics::providers::main_artist(&track.artist);
-    let mut full = vec![("s", title.clone()), ("a", artist.clone())];
+    let raw = track.title.trim().to_string();
+    let seconds =
+        (track.duration_ms > 0).then(|| crate::lyrics::providers::seconds(track).to_string());
+    let with_duration = |name: &str| {
+        let mut params = vec![("s", name.to_string()), ("a", artist.clone())];
+        if let Some(value) = &seconds {
+            params.push(("d", value.clone()));
+        }
+        params
+    };
+    let mut full = with_duration(&title);
     if !track.album.is_empty() {
-        full.push(("al", track.album.clone()));
-    }
-    if track.duration_ms > 0 {
-        full.push(("d", crate::lyrics::providers::seconds(track).to_string()));
+        full.insert(2, ("al", track.album.clone()));
     }
     let attempts = [
+        with_duration(&raw),
+        with_duration(&title),
         full,
-        vec![("s", track.title.trim().to_string()), ("a", artist.clone())],
-        vec![("s", title), ("a", artist)],
+        vec![("s", raw.clone()), ("a", artist.clone())],
+        vec![("s", title.clone()), ("a", artist.clone())],
     ];
     for (index, params) in attempts.iter().enumerate() {
         if attempts[..index].contains(params) {

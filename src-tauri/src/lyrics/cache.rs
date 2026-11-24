@@ -37,7 +37,7 @@ pub fn put(state: &AppState, key: &str, lyrics: &Lyrics) -> Result<()> {
 
 pub fn key_for(artist: &str, title: &str, duration_ms: u64) -> String {
     format!(
-        "v6|{}|{}|{}",
+        "v7|{}|{}|{}",
         artist.trim().to_ascii_lowercase(),
         title.trim().to_ascii_lowercase(),
         duration_ms / 1000
