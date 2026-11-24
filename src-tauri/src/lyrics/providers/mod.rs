@@ -192,6 +192,10 @@ pub fn close_duration(track: &Track, found_ms: u64) -> bool {
     track.duration_ms == 0 || found_ms == 0 || track.duration_ms.abs_diff(found_ms) <= 6_000
 }
 
+pub fn seconds(track: &Track) -> u64 {
+    track.duration_ms / 1000
+}
+
 #[cfg(test)]
 mod tests {
     use super::{clean_title, main_artist, same_song};
@@ -215,8 +219,4 @@ mod tests {
         ));
         assert!(!same_song("Blood In Your Eyes", "Bad Boy New Place"));
     }
-}
-
-pub fn seconds(track: &Track) -> u64 {
-    track.duration_ms / 1000
 }
