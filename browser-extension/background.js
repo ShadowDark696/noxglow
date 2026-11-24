@@ -44,9 +44,12 @@ function drivePlayer(action, value) {
       if (player.isMuted()) player.unMute();
       return true;
     case "play-pause":
-      if (player.getPlayerState() === 1) player.pauseVideo();
-      else player.playVideo();
-      return true;
+      if (player.getPlayerState() === 1) {
+        player.pauseVideo();
+        return true;
+      }
+      player.playVideo();
+      return "playing";
     case "pause":
       player.pauseVideo();
       return true;
@@ -72,6 +75,7 @@ async function sendToPlayerTab(payload) {
         func: drivePlayer,
         args: [payload.action, field ? Number(payload[field]) : 0],
       });
+      if (injection && injection.result === "playing") wakeIfStuck(target.id);
       if (injection && injection.result) return;
     } catch {}
   }
@@ -93,6 +97,7 @@ function keepPlaying() {
 }
 
 async function startPlayback(tabId) {
+  wakeIfStuck(tabId);
   try {
     const [injection] = await chrome.scripting.executeScript({
       target: { tabId },
@@ -102,6 +107,82 @@ async function startPlayback(tabId) {
     if (injection && injection.result) return;
   } catch {}
   chrome.tabs.sendMessage(tabId, { type: "command", action: "ensure-play" }).catch(() => {});
+}
+
+function probePlayback() {
+  const media = document.querySelector("video.html5-main-video") || document.querySelector("video, audio");
+  return {
+    playing: Boolean(media && !media.paused && media.readyState >= 3),
+    hidden: document.visibilityState === "hidden",
+  };
+}
+
+async function probe(tabId) {
+  try {
+    const [injection] = await chrome.scripting.executeScript({
+      target: { tabId },
+      world: "MAIN",
+      func: probePlayback,
+    });
+    return (injection && injection.result) || null;
+  } catch {
+    return null;
+  }
+}
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const woken = new Set();
+
+async function wakeIfStuck(tabId) {
+  if (woken.has(tabId)) return;
+  for (let check = 0; check < 3; check += 1) {
+    await sleep(2000);
+    const result = await probe(tabId);
+    if (!result || result.playing || !result.hidden) return;
+  }
+  if (woken.has(tabId)) return;
+  woken.add(tabId);
+  await flashTab(tabId);
+}
+
+async function waitPlaying(tabId, limitMs) {
+  for (let waited = 0; waited < limitMs; waited += 250) {
+    const result = await probe(tabId);
+    if (result && result.playing) return;
+    await sleep(250);
+  }
+}
+
+async function flashTab(tabId) {
+  const tab = await chrome.tabs.get(tabId).catch(() => null);
+  if (!tab) return;
+  const home = await chrome.windows.get(tab.windowId, { populate: true }).catch(() => null);
+  if (!home) return;
+  if (home.tabs.length < 2) {
+    await chrome.windows.update(home.id, { state: "normal", focused: true }).catch(() => {});
+    await chrome.tabs.update(tabId, { active: true }).catch(() => {});
+    chrome.scripting.executeScript({ target: { tabId }, world: "MAIN", func: keepPlaying }).catch(() => {});
+    await waitPlaying(tabId, 3000);
+    if (home.state === "minimized")
+      await chrome.windows.update(home.id, { state: "minimized" }).catch(() => {});
+    return;
+  }
+  const placed = home.state === "normal" || home.state === "maximized";
+  const popup = await chrome.windows
+    .create({
+      tabId,
+      type: "popup",
+      focused: true,
+      width: 240,
+      height: 140,
+      ...(placed ? { left: home.left + home.width - 260, top: home.top + home.height - 160 } : {}),
+    })
+    .catch(() => null);
+  if (!popup) return;
+  chrome.scripting.executeScript({ target: { tabId }, world: "MAIN", func: keepPlaying }).catch(() => {});
+  await waitPlaying(tabId, 3000);
+  await chrome.tabs.move(tabId, { windowId: home.id, index: tab.index }).catch(() => {});
+  if (tab.active) await chrome.tabs.update(tabId, { active: true }).catch(() => {});
 }
 
 function navigateInApp(url) {
