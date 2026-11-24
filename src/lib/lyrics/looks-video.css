@@ -199,6 +199,7 @@
     text-transform: uppercase;
     line-height: 0.95;
     transform: rotate(-2deg);
+    --fit: 0.82;
   }
 
   .look-poster-bold .lyric-word {
@@ -215,7 +216,10 @@
   }
 
   .look-poster-bold .lyric-word[data-state="now"] {
-    transform: scale(1.12) rotate(-1deg);
+    transform: translateY(-0.08em) rotate(-1deg);
+    text-shadow:
+      0.05em 0.07em 0 rgba(10, 20, 60, 0.9),
+      0 0.16em 0.5em rgba(0, 0, 0, 0.5);
   }
 
   .look-pink-neon {

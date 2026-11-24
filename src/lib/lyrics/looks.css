@@ -29,7 +29,7 @@
   }
 
   .lyric-word[data-state="now"] {
-    transform: translateY(-0.05em) scale(1.06);
+    transform: translateY(-0.06em);
   }
 
   .lyric-word[data-state="future"] {
@@ -347,6 +347,6 @@
 
   .look-kinetic .lyric-word[data-state="now"] {
     color: var(--np-accent, #fff);
-    transform: translateY(-0.06em) scale(1.08);
+    transform: translateY(-0.1em);
   }
 }
