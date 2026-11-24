@@ -138,11 +138,13 @@ async function wakeIfStuck(tabId) {
   for (let check = 0; check < 3; check += 1) {
     await sleep(2000);
     const result = await probe(tabId);
+    ack("wake", `check ${check} ${JSON.stringify(result)}`);
     if (!result || result.playing || !result.hidden) return;
   }
   if (woken.has(tabId)) return;
   woken.add(tabId);
   await flashTab(tabId);
+  ack("wake", `done ${JSON.stringify(await probe(tabId))}`);
 }
 
 async function waitPlaying(tabId, limitMs) {
@@ -178,6 +180,7 @@ async function flashTab(tabId) {
       ...(placed ? { left: home.left + home.width - 260, top: home.top + home.height - 160 } : {}),
     })
     .catch(() => null);
+  ack("wake", popup ? `popup ${popup.id}` : "popup failed");
   if (!popup) return;
   chrome.scripting.executeScript({ target: { tabId }, world: "MAIN", func: keepPlaying }).catch(() => {});
   await waitPlaying(tabId, 3000);
