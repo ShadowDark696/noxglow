@@ -36,6 +36,14 @@
     filter: blur(0.4px);
   }
 
+  .letters .lyric-char {
+    transition: opacity 120ms linear;
+  }
+
+  .letters .lyric-word[data-state="now"] .lyric-char {
+    opacity: calc(0.3 + 0.7 * var(--cp, 1));
+  }
+
   .look-fade,
   .look-rise,
   .look-blur,

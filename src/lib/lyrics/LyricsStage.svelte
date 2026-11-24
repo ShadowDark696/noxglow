@@ -4,14 +4,28 @@
   import { interpolatedPositionMs, nowPlaying } from "@/lib/stores/nowPlaying.svelte";
   import { lyricsState } from "@/lib/stores/lyrics.svelte";
   import { settingsState } from "@/lib/stores/settings.svelte";
-  import { estimateWords, findActiveLineIndex, wordProgress } from "./engine";
+  import { estimateWords, findActiveLineIndex, sungEndMs, wordProgress } from "./engine";
   import { findLook } from "./looks/catalog";
   import { createClock, resetClock, stepClock } from "./clock";
   import LiquidLyrics from "./LiquidLyrics.svelte";
+  import InterludeDots from "./InterludeDots.svelte";
   import "./looks.css";
   import "./looks-video.css";
 
   const LEAD_MS = 220;
+  const INTERLUDE_MIN_MS = 7500;
+  const INTRO_MIN_MS = 3000;
+  const LETTER_LOOKS = new Set([
+    "poster-bold",
+    "neon-tube",
+    "pink-neon",
+    "chalk-slant",
+    "ember-serif",
+    "chrome",
+    "holo",
+    "fire",
+    "typewriter-ink",
+  ]);
 
   let positionMs = $state(0);
 
@@ -25,6 +39,39 @@
   const isLiquid = $derived(look.id === "liquid" || look.id === "karaoke");
   const currentWord = $derived([...words].reverse().find((word) => word.startMs <= positionMs) ?? words[0]);
   const shownWords = $derived(isSingleWord ? (currentWord ? [currentWord] : []) : words);
+  const byLetter = $derived(LETTER_LOOKS.has(look.id));
+  const synced = $derived(lyricsState.current?.synced ?? true);
+  const leadAgent = $derived(lines.find((line) => line.agent)?.agent ?? null);
+  const hasDuet = $derived(lines.some((line) => line.agent && line.agent !== leadAgent));
+  const side = $derived(
+    !hasDuet || !activeLine
+      ? "center"
+      : activeLine.agent && activeLine.agent !== leadAgent
+        ? "right"
+        : "left",
+  );
+  const gapStart = $derived(activeLine ? sungEndMs(activeLine) : 0);
+  const gapEnd = $derived(lines[activeIndex + 1]?.startMs ?? 0);
+  const firstStart = $derived(lines[0]?.startMs ?? 0);
+  const isIntro = $derived(synced && activeIndex < 0 && firstStart >= INTRO_MIN_MS);
+  const hasInterlude = $derived(
+    synced && activeIndex >= 0 && gapEnd - gapStart >= INTERLUDE_MIN_MS && positionMs >= gapStart,
+  );
+  const interlude = $derived(
+    isIntro
+      ? clamp01(positionMs / Math.max(1, firstStart))
+      : hasInterlude
+        ? clamp01((positionMs - gapStart) / Math.max(1, gapEnd - gapStart))
+        : 0,
+  );
+
+  function clamp01(value: number): number {
+    return Math.min(1, Math.max(0, value));
+  }
+
+  function letterProgress(progress: number, index: number, count: number): number {
+    return clamp01(progress * count - index);
+  }
 
   function wordState(startMs: number, endMs: number): string {
     if (positionMs >= endMs) return "past";
@@ -71,20 +118,42 @@
   {:else if isLiquid}
     <LiquidLyrics {lines} {activeIndex} {positionMs} synced={lyricsState.current?.synced ?? true} />
   {:else}
-    {#key isSingleWord ? `${activeIndex}:${currentWord?.startMs}` : activeIndex}
-      <div class="lyric-line look-{look.id}" style:--n={shownWords.length} use:playIn out:playOut>
-        {#each shownWords as word, index (word.startMs)}
-          <span
-            class="lyric-word"
-            data-state={wordState(word.startMs, word.endMs)}
-            style:--p={wordProgress(word, positionMs)}
-            style:--i={index}
-          >
-            {word.text}
-          </span>{WORD_GAP}
-        {/each}
+    {#if isIntro || hasInterlude}
+      <div class="pause">
+        <InterludeDots active progress={interlude} {positionMs} />
       </div>
-    {/key}
+    {:else}
+      {#key isSingleWord ? `${activeIndex}:${currentWord?.startMs}` : activeIndex}
+        <div
+          class="lyric-line look-{look.id} side-{side}"
+          class:letters={byLetter}
+          style:--n={shownWords.length}
+          use:playIn
+          out:playOut
+        >
+          {#each shownWords as word, index (word.startMs)}
+            {@const progress = wordProgress(word, positionMs)}
+            <span
+              class="lyric-word"
+              data-state={wordState(word.startMs, word.endMs)}
+              style:--p={progress}
+              style:--i={index}
+            >
+              {#if byLetter}
+                {@const letters = Array.from(word.text)}
+                {#each letters as letter, letterIndex (letterIndex)}
+                  <span class="lyric-char" style:--cp={letterProgress(progress, letterIndex, letters.length)}>
+                    {letter}
+                  </span>
+                {/each}
+              {:else}
+                {word.text}
+              {/if}
+            </span>{WORD_GAP}
+          {/each}
+        </div>
+      {/key}
+    {/if}
   {/if}
 </section>
 
@@ -112,6 +181,20 @@
     max-width: 100%;
     padding: 0.2em 0.3em;
     overflow-wrap: anywhere;
+  }
+
+  .side-left {
+    justify-self: start;
+    text-align: left;
+  }
+
+  .side-right {
+    justify-self: end;
+    text-align: right;
+  }
+
+  .pause {
+    grid-area: 1 / 1;
   }
 
   .empty {

@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { LyricLine, LyricWord } from "@shared/contract";
   import { estimateWords, splitVocals, sungEndMs, wordProgress } from "./engine";
+  import InterludeDots from "./InterludeDots.svelte";
 
   interface Props {
     lines: LyricLine[];
@@ -43,7 +44,6 @@
         ? clamp01((positionMs - gapStart) / Math.max(1, gapEnd - gapStart))
         : 0,
   );
-  const visibility = $derived(smooth(0, 0.12, interlude) * (1 - smooth(0.97, 1, interlude)));
   const lineProgress = $derived(
     activeLine ? clamp01((positionMs - activeLine.startMs) / Math.max(1, gapStart - activeLine.startMs)) : 0,
   );
@@ -87,15 +87,6 @@
     return `--letter-progress:${fill(clamp01(progress * count - index))};transform:translate3d(0,${(-0.15 * lift).toFixed(3)}em,0) scale(${(1 + 0.02 * lift).toFixed(4)})`;
   }
 
-  function dotStyle(index: number): string {
-    const from = index / 3;
-    const to = (index + 1) / 3;
-    const lift =
-      interlude >= from && interlude < to ? Math.sin(((interlude - from) / (to - from)) * Math.PI) : 0;
-    const breathe = 1 + 0.06 * Math.sin(positionMs / 420 + index);
-    return `transform:translateY(${(-8 * lift).toFixed(2)}px) scale(${breathe.toFixed(3)})`;
-  }
-
   function wordState(progress: number): string {
     if (progress >= 1) return "sung";
     if (progress > 0) return "singing";
@@ -117,15 +108,6 @@
   });
 </script>
 
-{#snippet dots(isActive: boolean)}
-  <div class="interlude" class:active={isActive} style:--interlude-visibility={isActive ? visibility : 0}>
-    {#each [0, 1, 2] as dot (dot)}
-      <span class="dot" class:lit={isActive && interlude >= dot / 3} style={isActive ? dotStyle(dot) : ""}
-      ></span>
-    {/each}
-  </div>
-{/snippet}
-
 {#snippet words(items: LyricWord[], extra: string)}
   {#each items as word, wordIndex (wordIndex)}
     {@const progress = wordProgress(word, positionMs)}
@@ -146,7 +128,7 @@
 <div class="liquid" class:static={!synced} bind:this={list}>
   <div class="track" style:transform={synced ? `translateY(${-offset}px)` : "none"}>
     {#if synced && firstStart >= INTRO_MIN_MS}
-      {@render dots(isIntro)}
+      <InterludeDots active={isIntro} progress={interlude} {positionMs} />
     {/if}
     {#each lines as line, index (index)}
       {@const isActive = synced && index === activeIndex && !hasInterlude}
@@ -178,7 +160,7 @@
         {/if}
       </div>
       {#if synced && index === activeIndex}
-        {@render dots(hasInterlude)}
+        <InterludeDots active={hasInterlude} progress={interlude} {positionMs} />
       {/if}
     {/each}
   </div>
@@ -378,46 +360,5 @@
   .word.singing .letter {
     will-change: transform;
     transition: transform 280ms var(--ease);
-  }
-
-  .interlude {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 15px;
-    height: 0;
-    overflow: visible;
-    opacity: var(--interlude-visibility);
-    transform: scale(calc(0.72 + 0.28 * var(--interlude-visibility)));
-    transition:
-      height 620ms var(--spring),
-      padding 620ms var(--spring),
-      opacity 420ms var(--ease);
-  }
-
-  .interlude.active {
-    height: 72px;
-    padding: 22px 0;
-  }
-
-  .dot {
-    width: 13px;
-    height: 13px;
-    border-radius: 50%;
-    background:
-      radial-gradient(circle at 35% 28%, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.28) 62%),
-      rgba(255, 255, 255, 0.24);
-    opacity: 0.55;
-    transition:
-      opacity 360ms var(--ease),
-      background 360ms var(--ease),
-      filter 420ms var(--ease);
-  }
-
-  .dot.lit {
-    opacity: 1;
-    background:
-      radial-gradient(circle at 35% 28%, #fff, rgba(255, 255, 255, 0.78) 58%), rgba(255, 255, 255, 0.94);
-    filter: drop-shadow(0 0 10px rgba(255, 255, 255, 0.38));
   }
 </style>
