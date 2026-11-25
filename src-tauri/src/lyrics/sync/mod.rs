@@ -1,6 +1,7 @@
 mod align;
 mod capture;
 mod engine;
+mod liquify;
 
 use crate::contract::{LyricSyncStage, LyricSyncStatus, Lyrics};
 use crate::error::{AppError, Result};
@@ -14,7 +15,7 @@ pub use capture::receive;
 static BUSY: AtomicBool = AtomicBool::new(false);
 
 pub fn ready(app: &AppHandle) -> bool {
-    engine::ready(app)
+    liquify::available() || engine::ready(app)
 }
 
 fn report(app: &AppHandle, stage: LyricSyncStage, percent: f64, message: Option<String>) {
@@ -52,6 +53,17 @@ pub async fn run(app: &AppHandle, state: &AppState, lyrics: &Lyrics) -> Result<L
 }
 
 async fn steps(app: &AppHandle, state: &AppState, lyrics: &Lyrics) -> Result<Lyrics> {
+    if liquify::available() {
+        report(app, LyricSyncStage::Listen, 0.0, None);
+        let samples = capture::request(state).await?;
+        report(app, LyricSyncStage::Transcribe, 0.0, None);
+        return liquify::align(lyrics, &samples, |name| {
+            if name == "alinear" {
+                report(app, LyricSyncStage::Align, 0.0, None);
+            }
+        })
+        .await;
+    }
     if !engine::ready(app) {
         let last = std::sync::atomic::AtomicU64::new(u64::MAX);
         engine::install(app, &state.http, |value| {

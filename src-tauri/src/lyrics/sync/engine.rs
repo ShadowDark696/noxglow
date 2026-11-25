@@ -130,14 +130,14 @@ async fn extract(archive: &Path, dir: &Path) -> Result<()> {
 }
 
 #[cfg(windows)]
-fn hide(command: &mut tokio::process::Command) {
+pub(super) fn hide(command: &mut tokio::process::Command) {
     command.creation_flags(0x0800_0000);
 }
 
 #[cfg(not(windows))]
-fn hide(_command: &mut tokio::process::Command) {}
+pub(super) fn hide(_command: &mut tokio::process::Command) {}
 
-fn wav(samples: &[i16]) -> Vec<u8> {
+pub(super) fn wav(samples: &[i16]) -> Vec<u8> {
     let data = (samples.len() * 2) as u32;
     let mut bytes = Vec::with_capacity(44 + data as usize);
     bytes.extend_from_slice(b"RIFF");
