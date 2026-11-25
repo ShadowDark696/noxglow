@@ -21,6 +21,10 @@
   });
 
   $effect(() => {
+    edgeLight.setScale((settingsState.current?.performance.edgeHalfRes ?? true) ? 0.5 : 1);
+  });
+
+  $effect(() => {
     edgeLight.setPlaying(nowPlaying.isPlaying);
   });
 

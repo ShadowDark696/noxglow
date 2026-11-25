@@ -162,6 +162,9 @@ export interface PerformanceSettings {
   batterySaver: boolean;
   hideOnFullscreen: boolean;
   fpsCap: 30 | 60 | 120;
+  singleVideo: boolean;
+  edgeHalfRes: boolean;
+  lazyTray: boolean;
 }
 
 export interface IntegrationSettings {

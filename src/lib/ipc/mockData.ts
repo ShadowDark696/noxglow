@@ -104,7 +104,14 @@ export const mockSettings: Settings = {
     translate: null,
   },
   glass: { enabled: true, distortion: 1, chromatic: true, blur: 2 },
-  performance: { batterySaver: false, hideOnFullscreen: true, fpsCap: 60 },
+  performance: {
+    batterySaver: false,
+    hideOnFullscreen: true,
+    fpsCap: 60,
+    singleVideo: true,
+    edgeHalfRes: true,
+    lazyTray: true,
+  },
   source: "auto",
   integrations: { lastfm: false, listenbrainz: false, discord: false },
 };

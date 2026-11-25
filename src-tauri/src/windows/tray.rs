@@ -13,7 +13,9 @@ pub const LABEL: &str = "tray";
 const TRAY_ID: &str = "noxglow";
 
 pub fn install(app: &AppHandle) -> Result<()> {
-    create_popover(app)?;
+    if !is_lazy(app) {
+        create_popover(app)?;
+    }
     let open = MenuItem::with_id(app, "open", "Open player", true, None::<&str>)?;
     let settings = MenuItem::with_id(app, "settings", "Settings", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit Noxglow", true, None::<&str>)?;
@@ -44,11 +46,18 @@ pub fn install(app: &AppHandle) -> Result<()> {
     Ok(())
 }
 
-fn create_popover(app: &AppHandle) -> Result<()> {
+fn is_lazy(app: &AppHandle) -> bool {
+    app.state::<Arc<AppState>>()
+        .settings()
+        .performance
+        .lazy_tray
+}
+
+pub fn create_popover(app: &AppHandle) -> Result<()> {
     if app.get_webview_window(LABEL).is_some() {
         return Ok(());
     }
-    crate::windows::awake(WebviewWindowBuilder::new(
+    let window = crate::windows::awake(WebviewWindowBuilder::new(
         app,
         LABEL,
         WebviewUrl::App("index.html".into()),
@@ -64,6 +73,22 @@ fn create_popover(app: &AppHandle) -> Result<()> {
     .focused(false)
     .visible(false)
     .build()?;
+    let handle = app.clone();
+    window.on_window_event(move |event| {
+        if matches!(event, tauri::WindowEvent::Focused(false)) && is_lazy(&handle) {
+            let app = handle.clone();
+            tokio::spawn(async move {
+                tokio::time::sleep(Duration::from_millis(250)).await;
+                crate::events::on_main(&app, |main| {
+                    if !is_popover_focused(main) {
+                        if let Some(window) = main.get_webview_window(LABEL) {
+                            let _ = window.destroy();
+                        }
+                    }
+                });
+            });
+        }
+    });
     Ok(())
 }
 

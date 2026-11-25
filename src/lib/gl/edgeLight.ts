@@ -64,6 +64,9 @@ export class EdgeLight {
   private program: Program;
   private mesh: Mesh;
   private frame = 0;
+  private scale = 1;
+  private width = 0;
+  private height = 0;
   private intensity = 0;
   private spark = 0;
   private target = 0;
@@ -101,9 +104,22 @@ export class EdgeLight {
   }
 
   resize(width: number, height: number): void {
-    this.renderer.setSize(width, height);
-    this.program.uniforms.uResolution!.value = [width, height];
+    this.width = width;
+    this.height = height;
+    const w = Math.max(2, Math.round(width * this.scale));
+    const h = Math.max(2, Math.round(height * this.scale));
+    this.renderer.setSize(w, h);
+    this.canvas.style.width = "100%";
+    this.canvas.style.height = "100%";
+    this.program.uniforms.uResolution!.value = [w, h];
+    this.program.uniforms.uThickness!.value = (this.settings?.thickness ?? 24) * this.scale;
     this.wake();
+  }
+
+  setScale(scale: number): void {
+    if (scale === this.scale) return;
+    this.scale = scale;
+    if (this.width > 0) this.resize(this.width, this.height);
   }
 
   setPalette(palette: Palette): void {
@@ -121,7 +137,7 @@ export class EdgeLight {
 
   setSettings(settings: EdgeSettings): void {
     this.settings = settings;
-    this.program.uniforms.uThickness!.value = settings.thickness;
+    this.program.uniforms.uThickness!.value = settings.thickness * this.scale;
     this.program.uniforms.uGlow!.value = settings.glow;
     this.wake();
   }

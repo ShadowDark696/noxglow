@@ -67,6 +67,9 @@ pub fn show_passive(window: &tauri::WebviewWindow) {
 }
 
 pub fn open_tray_popover(app: &AppHandle) {
+    if let Err(error) = tray::create_popover(app) {
+        tracing::warn!(%error, "tray popover failed");
+    }
     if let Some(window) = app.get_webview_window(tray::LABEL) {
         let _ = window.show();
         let _ = window.set_focus();

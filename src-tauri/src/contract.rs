@@ -327,6 +327,16 @@ pub struct PerformanceSettings {
     pub battery_saver: bool,
     pub hide_on_fullscreen: bool,
     pub fps_cap: u16,
+    #[serde(default = "enabled")]
+    pub single_video: bool,
+    #[serde(default = "enabled")]
+    pub edge_half_res: bool,
+    #[serde(default = "enabled")]
+    pub lazy_tray: bool,
+}
+
+fn enabled() -> bool {
+    true
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -394,6 +404,9 @@ impl Default for Settings {
                 battery_saver: false,
                 hide_on_fullscreen: true,
                 fps_cap: 60,
+                single_video: true,
+                edge_half_res: true,
+                lazy_tray: true,
             },
             source: SourceId::Auto,
             integrations: IntegrationSettings {

@@ -113,6 +113,9 @@ export const sections: { id: SectionId; label: Key; fields: Field[] }[] = [
     fields: [
       { kind: "toggle", group: "performance", key: "batterySaver", label: "batterySaver" },
       { kind: "toggle", group: "performance", key: "hideOnFullscreen", label: "hideOnFullscreen" },
+      { kind: "toggle", group: "performance", key: "singleVideo", label: "singleVideo" },
+      { kind: "toggle", group: "performance", key: "edgeHalfRes", label: "edgeHalfRes" },
+      { kind: "toggle", group: "performance", key: "lazyTray", label: "lazyTray" },
       {
         kind: "select",
         group: "performance",

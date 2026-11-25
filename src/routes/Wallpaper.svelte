@@ -15,7 +15,13 @@
   const settings = $derived(settingsState.current?.wallpaper);
   let failedUrl = $state<string | null>(null);
 
-  const wanted = $derived(settings?.enabled && settings.useMusicVideo ? wallpaperState.media : null);
+  const isCovered = $derived(
+    (settingsState.current?.performance.singleVideo ?? true) &&
+      (settingsState.current?.player.enabled ?? false),
+  );
+  const wanted = $derived(
+    settings?.enabled && settings.useMusicVideo && !isCovered ? wallpaperState.media : null,
+  );
   const media = $derived(wanted && wanted.url !== failedUrl ? wanted : null);
   const isVideoAllowed = $derived(!powerState.onBattery && !powerState.fullscreenApp);
   const fallback = $derived(settings?.fallback ?? "aurora");
