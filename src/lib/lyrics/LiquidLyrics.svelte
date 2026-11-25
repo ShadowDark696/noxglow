@@ -275,7 +275,7 @@
   }
 
   .line.active {
-    --dim: rgba(255, 255, 255, 0.5);
+    --dim: rgba(255, 255, 255, 0.28);
   }
 
   .line.active .vocal {
