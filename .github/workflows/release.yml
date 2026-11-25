@@ -17,6 +17,12 @@ jobs:
         os: [windows-latest, macos-latest, ubuntu-22.04]
     steps:
       - uses: actions/checkout@v6
+      - name: Version matches tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          app="$(node -p "require('./src-tauri/tauri.conf.json').version")"
+          test "v$app" = "${GITHUB_REF_NAME}" || { echo "tauri.conf.json $app != tag ${GITHUB_REF_NAME}"; exit 1; }
       - name: Linux system packages
         if: runner.os == 'Linux'
         run: |
@@ -58,3 +64,36 @@ jobs:
             src-tauri/target/release/bundle/deb/*.deb
             src-tauri/target/release/bundle/rpm/*.rpm
             src-tauri/target/release/bundle/appimage/*.AppImage
+
+  extension:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Zip the browser extension
+        run: |
+          version="$(node -p "require('./browser-extension/manifest.json').version")"
+          mkdir -p out
+          (cd browser-extension && zip -r "../out/noxglow-bridge-${version}.zip" . -x "*.md")
+      - uses: actions/upload-artifact@v4
+        with:
+          name: noxglow-bridge
+          if-no-files-found: error
+          path: out/*.zip
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [bundle, extension]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" assets/*             --draft --verify-tag             --title "Noxglow ${GITHUB_REF_NAME}"             --notes-file docs/release-notes.md

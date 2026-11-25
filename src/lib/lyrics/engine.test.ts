@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { estimateWords, findActiveLineIndex, lineProgress, splitVocals, wordProgress } from "./engine";
+import {
+  estimateWords,
+  findActiveLineIndex,
+  interludeAt,
+  lineProgress,
+  splitVocals,
+  sungEndMs,
+  wordProgress,
+} from "./engine";
 
 const lines = [
   { startMs: 0, endMs: 1000, text: "one" },
@@ -74,5 +82,83 @@ describe("syllables and backing vocals", () => {
     expect(split.lead.text).toBe("hello");
     expect(split.background?.text).toBe("ooh");
     expect(split.background?.words?.[0]?.startMs).toBe(1200);
+  });
+});
+
+const gapLines = [
+  { startMs: 4000, endMs: 6000, text: "first line", words: [{ text: "first", startMs: 4000, endMs: 4500 }] },
+  { startMs: 6000, endMs: 20000, text: "second", words: [{ text: "second", startMs: 6000, endMs: 7000 }] },
+  { startMs: 20000, endMs: 22000, text: "third" },
+];
+
+describe("interludeAt", () => {
+  const playing = { synced: true, paused: false };
+
+  it("shows the intro only when the song starts late enough", () => {
+    expect(interludeAt(gapLines, -1, 2000, playing)).toEqual({ kind: "intro", progress: 0.5 });
+    expect(interludeAt([{ ...gapLines[0]!, startMs: 1000 }], -1, 500, playing).kind).toBe("none");
+  });
+
+  it("opens a long gap after the sung end of the line", () => {
+    expect(interludeAt(gapLines, 1, 6500, playing).kind).toBe("none");
+    const gap = interludeAt(gapLines, 1, 13500, playing);
+    expect(gap.kind).toBe("gap");
+    expect(gap.progress).toBeCloseTo(0.5, 2);
+  });
+
+  it("keeps short gaps closed while playing and open while paused", () => {
+    expect(interludeAt(gapLines, 0, 5000, playing).kind).toBe("none");
+    expect(interludeAt(gapLines, 0, 5000, { synced: true, paused: true }).kind).toBe("gap");
+  });
+
+  it("never opens after the last line or for unsynced lyrics", () => {
+    expect(interludeAt(gapLines, 2, 30000, { synced: true, paused: true }).kind).toBe("none");
+    expect(interludeAt(gapLines, 1, 13500, { synced: false, paused: false }).kind).toBe("none");
+    expect(interludeAt([], -1, 0, playing).kind).toBe("none");
+  });
+});
+
+describe("estimateWords", () => {
+  const line = { startMs: 1000, endMs: 5000, text: "I will wait for you, under the burning sky" };
+
+  it("keeps words ordered, inside the line and never shorter than a blink", () => {
+    const words = estimateWords(line);
+    expect(words.map((word) => word.text).join(" ")).toBe(line.text);
+    words.forEach((word, index) => {
+      expect(word.startMs).toBeGreaterThanOrEqual(line.startMs);
+      expect(word.endMs).toBeLessThanOrEqual(line.endMs);
+      expect(word.endMs - word.startMs).toBeGreaterThanOrEqual(120);
+      if (index > 0) expect(word.startMs).toBeGreaterThan(words[index - 1]!.startMs);
+    });
+  });
+
+  it("gives long words more time than short ones", () => {
+    const words = estimateWords({ startMs: 0, endMs: 3000, text: "a beautiful day" });
+    const length = (index: number) => words[index]!.endMs - words[index]!.startMs;
+    expect(length(1)).toBeGreaterThan(length(0));
+  });
+
+  it("returns nothing for an empty line and keeps provider words", () => {
+    expect(estimateWords({ startMs: 0, endMs: 1000, text: "   " })).toEqual([]);
+    const timed = [{ text: "hey", startMs: 0, endMs: 300 }];
+    expect(estimateWords({ startMs: 0, endMs: 1000, text: "hey", words: timed })).toBe(timed);
+  });
+
+  it("does not stretch a lone line across a long instrumental", () => {
+    const words = estimateWords({ startMs: 0, endMs: 30000, text: "oh" });
+    expect(words[0]!.endMs).toBeLessThanOrEqual(4500);
+  });
+});
+
+describe("sweep timing", () => {
+  it("never sweeps a word faster than the minimum", () => {
+    const word = { text: "go", startMs: 1000, endMs: 1020 };
+    expect(wordProgress(word, 1080)).toBeCloseTo(0.5, 2);
+    expect(wordProgress(word, 1200)).toBe(1);
+  });
+
+  it("ends the sung part at the last word, not at the next line", () => {
+    expect(sungEndMs(gapLines[1]!)).toBe(7000);
+    expect(sungEndMs({ startMs: 0, endMs: 3000, text: "x" })).toBe(3000);
   });
 });

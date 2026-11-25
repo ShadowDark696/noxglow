@@ -5,7 +5,14 @@
   import { interpolatedPositionMs, nowPlaying } from "@/lib/stores/nowPlaying.svelte";
   import { lyricsState } from "@/lib/stores/lyrics.svelte";
   import { settingsState } from "@/lib/stores/settings.svelte";
-  import { estimateWords, findActiveLineIndex, splitVocals, sungEndMs, wordProgress } from "./engine";
+  import {
+    clamp01,
+    estimateWords,
+    findActiveLineIndex,
+    interludeAt,
+    splitVocals,
+    wordProgress,
+  } from "./engine";
   import { findLook, letterLooks } from "./looks/catalog";
   import { createClock, resetClock, stepClock } from "./clock";
   import LiquidLyrics from "./LiquidLyrics.svelte";
@@ -14,8 +21,6 @@
   import "./looks-video.css";
 
   const LEAD_MS = 220;
-  const INTERLUDE_MIN_MS = 7500;
-  const INTRO_MIN_MS = 3000;
 
   let positionMs = $state(0);
 
@@ -42,26 +47,11 @@
         ? "right"
         : "left",
   );
-  const gapStart = $derived(activeLine ? sungEndMs(activeLine) : 0);
-  const gapEnd = $derived(lines[activeIndex + 1]?.startMs ?? 0);
-  const firstStart = $derived(lines[0]?.startMs ?? 0);
-  const isIntro = $derived(synced && activeIndex < 0 && firstStart >= INTRO_MIN_MS);
   const isPaused = $derived(!nowPlaying.isPlaying);
-  const isHeld = $derived(isPaused && gapEnd > gapStart);
-  const hasInterlude = $derived(
-    synced && activeIndex >= 0 && positionMs >= gapStart && (gapEnd - gapStart >= INTERLUDE_MIN_MS || isHeld),
-  );
-  const interlude = $derived(
-    isIntro
-      ? clamp01(positionMs / Math.max(1, firstStart))
-      : hasInterlude
-        ? clamp01((positionMs - gapStart) / Math.max(1, gapEnd - gapStart))
-        : 0,
-  );
-
-  function clamp01(value: number): number {
-    return Math.min(1, Math.max(0, value));
-  }
+  const pause = $derived(interludeAt(lines, activeIndex, positionMs, { synced, paused: isPaused }));
+  const isIntro = $derived(pause.kind === "intro");
+  const hasInterlude = $derived(pause.kind === "gap");
+  const interlude = $derived(pause.progress);
 
   function letterProgress(progress: number, index: number, count: number): number {
     return clamp01(progress * count - index);
@@ -107,7 +97,7 @@
 </script>
 
 {#snippet sung(items: LyricWord[])}
-  {#each items as word, index (word.startMs)}
+  {#each items as word, index (index)}
     {@const progress = wordProgress(word, positionMs)}
     <span
       class="lyric-word"

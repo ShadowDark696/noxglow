@@ -327,8 +327,8 @@
 
   .look-chrome.letters .lyric-word .lyric-char {
     display: inline-block;
-    padding-right: 0.06em;
-    margin-right: -0.06em;
+    margin: -0.14em -0.06em;
+    padding: 0.14em 0.06em;
     opacity: 1;
   }
 

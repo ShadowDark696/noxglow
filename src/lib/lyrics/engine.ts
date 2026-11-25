@@ -179,3 +179,42 @@ export function splitVocals(line: LyricLine): VocalSplit {
     },
   };
 }
+
+export const INTERLUDE_MIN_MS = 7500;
+export const INTRO_MIN_MS = 3000;
+
+export interface Interlude {
+  kind: "none" | "intro" | "gap";
+  progress: number;
+}
+
+interface InterludeOptions {
+  synced: boolean;
+  paused: boolean;
+}
+
+export function clamp01(value: number): number {
+  return Math.min(1, Math.max(0, value));
+}
+
+export function interludeAt(
+  lines: LyricLine[],
+  activeIndex: number,
+  positionMs: number,
+  { synced, paused }: InterludeOptions,
+): Interlude {
+  if (!synced || lines.length === 0) return { kind: "none", progress: 0 };
+  const firstStart = lines[0]!.startMs;
+  if (activeIndex < 0) {
+    if (firstStart < INTRO_MIN_MS) return { kind: "none", progress: 0 };
+    return { kind: "intro", progress: clamp01(positionMs / firstStart) };
+  }
+  const active = lines[activeIndex];
+  const next = lines[activeIndex + 1];
+  if (!active || !next) return { kind: "none", progress: 0 };
+  const gapStart = sungEndMs(active);
+  const gap = next.startMs - gapStart;
+  const isOpen = gap >= INTERLUDE_MIN_MS || (paused && gap > 0);
+  if (!isOpen || positionMs < gapStart) return { kind: "none", progress: 0 };
+  return { kind: "gap", progress: clamp01((positionMs - gapStart) / Math.max(1, gap)) };
+}

@@ -1,6 +1,14 @@
 <script lang="ts">
   import type { LyricLine, LyricWord } from "@shared/contract";
-  import { estimateWords, splitVocals, sungEndMs, wordProgress } from "./engine";
+  import {
+    clamp01,
+    estimateWords,
+    interludeAt,
+    INTRO_MIN_MS,
+    splitVocals,
+    sungEndMs,
+    wordProgress,
+  } from "./engine";
   import InterludeDots from "./InterludeDots.svelte";
 
   interface Props {
@@ -13,8 +21,6 @@
 
   let { lines, activeIndex, positionMs, synced = true, paused = false }: Props = $props();
 
-  const INTERLUDE_MIN_MS = 7500;
-  const INTRO_MIN_MS = 3000;
   const GLOW_AT = 0.04;
 
   let list = $state<HTMLDivElement>();
@@ -29,29 +35,14 @@
   const leadWords = $derived(activeVocal ? estimateWords(activeVocal.lead) : []);
   const backgroundWords = $derived(activeVocal?.background ? estimateWords(activeVocal.background) : []);
   const gapStart = $derived(activeLine ? sungEndMs(activeLine) : 0);
-  const gapEnd = $derived(lines[activeIndex + 1]?.startMs ?? 0);
   const firstStart = $derived(lines[0]?.startMs ?? 0);
-  const isIntro = $derived(synced && activeIndex < 0 && firstStart >= INTRO_MIN_MS);
-  const hasInterlude = $derived(
-    synced &&
-      activeIndex >= 0 &&
-      positionMs >= gapStart &&
-      (gapEnd - gapStart >= INTERLUDE_MIN_MS || (paused && gapEnd > gapStart)),
-  );
-  const interlude = $derived(
-    isIntro
-      ? clamp01(positionMs / Math.max(1, firstStart))
-      : hasInterlude
-        ? clamp01((positionMs - gapStart) / Math.max(1, gapEnd - gapStart))
-        : 0,
-  );
+  const pause = $derived(interludeAt(lines, activeIndex, positionMs, { synced, paused }));
+  const isIntro = $derived(pause.kind === "intro");
+  const hasInterlude = $derived(pause.kind === "gap");
+  const interlude = $derived(pause.progress);
   const lineProgress = $derived(
     activeLine ? clamp01((positionMs - activeLine.startMs) / Math.max(1, gapStart - activeLine.startMs)) : 0,
   );
-
-  function clamp01(value: number): number {
-    return Math.min(1, Math.max(0, value));
-  }
 
   function smooth(edge0: number, edge1: number, value: number): number {
     const t = clamp01((value - edge0) / Math.max(1e-6, edge1 - edge0));
@@ -300,8 +291,8 @@
   .word {
     --syl-progress: -20;
     display: inline-block;
-    margin-inline-end: 0.3ch;
-    padding: 0.04em 0.06em;
+    margin: -0.14em calc(0.3ch - 0.1em) -0.14em -0.1em;
+    padding: 0.14em 0.1em;
     transform-origin: center bottom;
     background: linear-gradient(
       to right,
@@ -334,6 +325,8 @@
   .letter {
     --letter-progress: -20;
     display: inline-block;
+    margin: -0.14em -0.08em;
+    padding: 0.14em 0.08em;
     transform-origin: center bottom;
     background: linear-gradient(
       to right,
