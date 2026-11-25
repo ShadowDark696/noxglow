@@ -20,7 +20,8 @@ pub mod windows;
 use state::AppState;
 use std::sync::Arc;
 use tauri::Manager;
-use tracing_subscriber::EnvFilter;
+
+mod logs;
 
 pub use contract::*;
 
@@ -34,12 +35,7 @@ pub fn run() {
     };
     let _runtime_guard = runtime.enter();
     let _ = rustls::crypto::ring::default_provider().install_default();
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| EnvFilter::new("noxglow=info,warn")),
-        )
-        .init();
+    let _log_guard = logs::init();
 
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
@@ -93,6 +89,7 @@ pub fn run() {
             commands::system::sleep_timer,
             commands::system::monitors,
             commands::system::open_settings,
+            commands::system::open_logs,
         ])
         .run(tauri::generate_context!())
         .expect("noxglow failed to start");

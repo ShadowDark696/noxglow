@@ -1,6 +1,6 @@
 <script lang="ts">
   import { glass } from "@/lib/glass/glassAction";
-  import { setSettings } from "@/lib/ipc/client";
+  import { openLogs, setSettings } from "@/lib/ipc/client";
   import { t } from "@/lib/i18n/index.svelte";
   import PlaylistsPanel from "@/lib/player/PlaylistsPanel.svelte";
   import { settingsState } from "@/lib/stores/settings.svelte";
@@ -140,6 +140,9 @@
               onchange={(value) => writeValue(field, value)}
             />
           {/each}
+          {#if section.id === "performance"}
+            <button class="logs" onclick={() => openLogs()}>{t("openLogs")}</button>
+          {/if}
           {#if section.id === "playlists"}
             <PlaylistsPanel embedded />
           {/if}
@@ -324,6 +327,22 @@
 
   .scroll::-webkit-scrollbar-thumb:hover {
     background: oklch(from var(--np-accent) 0.8 max(c, 0.12) h / 0.7) padding-box;
+  }
+
+  .logs {
+    justify-self: start;
+    margin-top: var(--space-2);
+    padding: 8px 14px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.06);
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .logs:hover {
+    background: rgba(255, 255, 255, 0.12);
   }
 
   .fields {

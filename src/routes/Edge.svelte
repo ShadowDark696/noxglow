@@ -21,7 +21,7 @@
   });
 
   $effect(() => {
-    edgeLight.setScale((settingsState.current?.performance.edgeHalfRes ?? true) ? 0.5 : 1);
+    edgeLight.setScale((settingsState.current?.performance.edgeHalfRes ?? false) ? 0.5 : 1);
   });
 
   $effect(() => {

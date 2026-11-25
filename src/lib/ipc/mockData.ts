@@ -109,7 +109,7 @@ export const mockSettings: Settings = {
     hideOnFullscreen: true,
     fpsCap: 60,
     singleVideo: true,
-    edgeHalfRes: true,
+    edgeHalfRes: false,
     lazyTray: true,
   },
   source: "auto",

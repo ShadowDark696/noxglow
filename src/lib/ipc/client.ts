@@ -35,6 +35,7 @@ export async function invoke<K extends keyof CommandMap>(
 
 export const playPause = () => invoke("play_pause");
 export const openSettings = () => invoke("open_settings");
+export const openLogs = () => invoke("open_logs");
 export const next = () => invoke("next");
 export const previous = () => invoke("previous");
 export const seek = (positionMs: number) => invoke("seek", { positionMs });

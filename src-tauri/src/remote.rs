@@ -48,7 +48,7 @@ pub fn spawn(app: AppHandle) {
             tracing::warn!("remote control port unavailable");
             return;
         };
-        tracing::info!(url = %format!("http://{}:{PORT}/?token={token}", lan_ip()), "remote control ready");
+        tracing::info!(url = %format!("http://{}:{PORT}/", lan_ip()), "remote control ready");
         let _ = axum::serve(listener, router).await;
     });
 }

@@ -216,6 +216,7 @@ export interface EventMap {
 export interface CommandMap {
   play_pause: { args: void; result: void };
   open_settings: { args: void; result: void };
+  open_logs: { args: void; result: void };
   next: { args: void; result: void };
   previous: { args: void; result: void };
   seek: { args: { positionMs: number }; result: void };

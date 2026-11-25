@@ -50,5 +50,6 @@
   "favorites": "Favoritos",
   "empty": "Nada por aqui",
   "openSettings": "Abrir ajustes",
-  "quit": "Salir"
+  "quit": "Salir",
+  "openLogs": "Abrir carpeta de logs"
 }

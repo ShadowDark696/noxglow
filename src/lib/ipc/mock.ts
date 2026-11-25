@@ -126,6 +126,7 @@ export async function mockInvoke<K extends keyof CommandMap>(
   const input: MockInput = args ?? {};
   const byCommand: Record<string, () => unknown> = {
     open_settings: () => undefined,
+    open_logs: () => undefined,
     play_pause: () => publishNowPlaying({ isPlaying: !nowPlaying.isPlaying }),
     next: () => shiftTrack(1),
     previous: () => shiftTrack(-1),

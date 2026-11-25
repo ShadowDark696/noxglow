@@ -44,6 +44,22 @@ pub async fn sleep_timer(
 }
 
 #[tauri::command]
+pub fn open_logs() -> Result<()> {
+    let Some(dir) = crate::logs::dir() else {
+        return Ok(());
+    };
+    std::fs::create_dir_all(&dir)?;
+    #[cfg(target_os = "windows")]
+    let program = "explorer";
+    #[cfg(target_os = "macos")]
+    let program = "open";
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let program = "xdg-open";
+    std::process::Command::new(program).arg(&dir).spawn()?;
+    Ok(())
+}
+
+#[tauri::command]
 pub fn open_settings(app: tauri::AppHandle) {
     crate::windows::open_settings(&app);
 }

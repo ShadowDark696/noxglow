@@ -329,7 +329,7 @@ pub struct PerformanceSettings {
     pub fps_cap: u16,
     #[serde(default = "enabled")]
     pub single_video: bool,
-    #[serde(default = "enabled")]
+    #[serde(default)]
     pub edge_half_res: bool,
     #[serde(default = "enabled")]
     pub lazy_tray: bool,
@@ -405,7 +405,7 @@ impl Default for Settings {
                 hide_on_fullscreen: true,
                 fps_cap: 60,
                 single_video: true,
-                edge_half_res: true,
+                edge_half_res: false,
                 lazy_tray: true,
             },
             source: SourceId::Auto,
