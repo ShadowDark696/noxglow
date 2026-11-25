@@ -1,0 +1,102 @@
+use crate::error::{AppError, Result};
+use crate::state::AppState;
+use base64::Engine;
+use serde::Deserialize;
+use std::sync::Mutex;
+use std::time::Duration;
+use tokio::sync::oneshot;
+
+const WAIT: Duration = Duration::from_secs(150);
+
+struct Pending {
+    id: String,
+    parts: Vec<Option<Vec<u8>>>,
+    reply: Option<oneshot::Sender<Result<Vec<i16>>>>,
+}
+
+static PENDING: Mutex<Option<Pending>> = Mutex::new(None);
+
+#[derive(Debug, Deserialize)]
+struct Part {
+    id: String,
+    #[serde(default)]
+    index: Option<usize>,
+    #[serde(default)]
+    total: Option<usize>,
+    #[serde(default)]
+    data: Option<String>,
+    #[serde(default)]
+    error: Option<String>,
+}
+
+pub async fn request(state: &AppState) -> Result<Vec<i16>> {
+    let id = uuid::Uuid::new_v4().simple().to_string();
+    let (sender, receiver) = oneshot::channel();
+    if let Ok(mut slot) = PENDING.lock() {
+        *slot = Some(Pending {
+            id: id.clone(),
+            parts: Vec::new(),
+            reply: Some(sender),
+        });
+    }
+    crate::media::browser_bridge::send_action(
+        state,
+        "capture-audio",
+        serde_json::json!({ "id": id }),
+    )
+    .map_err(|_| AppError::Message("Conecta la extension del navegador".into()))?;
+    let outcome = tokio::time::timeout(WAIT, receiver).await;
+    if let Ok(mut slot) = PENDING.lock() {
+        *slot = None;
+    }
+    match outcome {
+        Ok(Ok(result)) => result,
+        Ok(Err(_)) => Err(AppError::Message("Se corto la captura de audio".into())),
+        Err(_) => Err(AppError::Message("El navegador no mando el audio".into())),
+    }
+}
+
+pub fn receive(text: &str) {
+    let Ok(part) = serde_json::from_str::<Part>(text) else {
+        return;
+    };
+    let Ok(mut slot) = PENDING.lock() else {
+        return;
+    };
+    let Some(pending) = slot.as_mut().filter(|pending| pending.id == part.id) else {
+        return;
+    };
+    if let Some(error) = part.error {
+        finish(pending, Err(AppError::Message(error)));
+        return;
+    }
+    let (Some(index), Some(total), Some(data)) = (part.index, part.total, part.data) else {
+        return;
+    };
+    let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(data) else {
+        finish(pending, Err(AppError::Message("Llego audio roto".into())));
+        return;
+    };
+    if pending.parts.len() != total {
+        pending.parts = vec![None; total];
+    }
+    if let Some(cell) = pending.parts.get_mut(index) {
+        *cell = Some(bytes);
+    }
+    if pending.parts.iter().all(Option::is_some) {
+        let samples = pending
+            .parts
+            .iter()
+            .flatten()
+            .flat_map(|bytes| bytes.chunks_exact(2))
+            .map(|pair| i16::from_le_bytes([pair[0], pair[1]]))
+            .collect();
+        finish(pending, Ok(samples));
+    }
+}
+
+fn finish(pending: &mut Pending, result: Result<Vec<i16>>) {
+    if let Some(reply) = pending.reply.take() {
+        let _ = reply.send(result);
+    }
+}

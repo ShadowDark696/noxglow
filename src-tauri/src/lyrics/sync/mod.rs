@@ -1,0 +1,76 @@
+mod align;
+mod capture;
+mod engine;
+
+use crate::contract::{LyricSyncStage, LyricSyncStatus, Lyrics};
+use crate::error::{AppError, Result};
+use crate::events::{self, Event};
+use crate::state::AppState;
+use std::sync::atomic::{AtomicBool, Ordering};
+use tauri::AppHandle;
+
+pub use capture::receive;
+
+static BUSY: AtomicBool = AtomicBool::new(false);
+
+pub fn ready(app: &AppHandle) -> bool {
+    engine::ready(app)
+}
+
+fn report(app: &AppHandle, stage: LyricSyncStage, percent: f64, message: Option<String>) {
+    events::emit(
+        app,
+        Event::LyricSync(LyricSyncStatus {
+            stage,
+            percent: (percent * 100.0).round().clamp(0.0, 100.0),
+            message,
+        }),
+    );
+}
+
+fn hint(lyrics: &Lyrics) -> String {
+    let joined = lyrics
+        .lines
+        .iter()
+        .map(|line| line.text.as_str())
+        .collect::<Vec<_>>()
+        .join(" ");
+    joined.chars().take(400).collect()
+}
+
+pub async fn run(app: &AppHandle, state: &AppState, lyrics: &Lyrics) -> Result<Lyrics> {
+    if BUSY.swap(true, Ordering::SeqCst) {
+        return Err(AppError::Message("Ya estoy sincronizando una letra".into()));
+    }
+    let result = steps(app, state, lyrics).await;
+    BUSY.store(false, Ordering::SeqCst);
+    match &result {
+        Ok(_) => report(app, LyricSyncStage::Done, 1.0, None),
+        Err(error) => report(app, LyricSyncStage::Error, 0.0, Some(error.to_string())),
+    }
+    result
+}
+
+async fn steps(app: &AppHandle, state: &AppState, lyrics: &Lyrics) -> Result<Lyrics> {
+    if !engine::ready(app) {
+        let last = std::sync::atomic::AtomicU64::new(u64::MAX);
+        engine::install(app, &state.http, |value| {
+            let percent = (value * 100.0) as u64;
+            if last.swap(percent, Ordering::Relaxed) != percent {
+                report(app, LyricSyncStage::Download, value, None);
+            }
+        })
+        .await?;
+    }
+    report(app, LyricSyncStage::Listen, 0.0, None);
+    let samples = capture::request(state).await?;
+    if samples.len() < 16_000 * 5 {
+        return Err(AppError::Message("La cancion es demasiado corta".into()));
+    }
+    report(app, LyricSyncStage::Transcribe, 0.0, None);
+    let heard = engine::transcribe(app, &samples, &hint(lyrics)).await?;
+    report(app, LyricSyncStage::Align, 0.0, None);
+    tracing::info!(words = heard.len(), "lyric sync heard words");
+    align::align(lyrics, &heard)
+        .ok_or_else(|| AppError::Message("No reconoci la letra en la cancion".into()))
+}

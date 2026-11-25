@@ -71,3 +71,5 @@ export const deletePlaylist = (id: string) => invoke("playlist_delete", { id });
 export const importPlaylist = (url: string) => invoke("playlist_import", { url });
 export const searchLyrics = (query: string) => invoke("lyrics_search", { query });
 export const applyLyrics = (lyrics: Lyrics) => invoke("lyrics_apply", { lyrics });
+export const syncLyrics = (lyrics: Lyrics) => invoke("lyrics_sync", { lyrics });
+export const lyricSyncReady = () => invoke("lyrics_sync_ready");

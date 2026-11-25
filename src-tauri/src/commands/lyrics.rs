@@ -15,12 +15,32 @@ pub async fn lyrics_apply(
     state: State<'_, Arc<AppState>>,
     lyrics: Lyrics,
 ) -> Result<()> {
-    let state = state.inner().clone();
+    store(&app, state.inner(), lyrics)
+}
+
+fn store(app: &AppHandle, state: &AppState, lyrics: Lyrics) -> Result<()> {
     if let Some(track) = state.now_playing().track {
         let key = crate::lyrics::cache::key_for(&track.artist, &track.title, track.duration_ms);
-        crate::lyrics::cache::put(&state, &key, &lyrics)?;
+        crate::lyrics::cache::put(state, &key, &lyrics)?;
         tracing::info!(title = %track.title, source = %lyrics.source, "lyrics replaced by hand");
     }
-    crate::events::emit(&app, crate::events::Event::Lyrics(Some(lyrics)));
+    crate::events::emit(app, crate::events::Event::Lyrics(Some(lyrics)));
     Ok(())
+}
+
+#[tauri::command]
+pub async fn lyrics_sync(
+    app: AppHandle,
+    state: State<'_, Arc<AppState>>,
+    lyrics: Lyrics,
+) -> Result<Lyrics> {
+    let state = state.inner().clone();
+    let timed = crate::lyrics::sync::run(&app, &state, &lyrics).await?;
+    store(&app, &state, timed.clone())?;
+    Ok(timed)
+}
+
+#[tauri::command]
+pub fn lyrics_sync_ready(app: AppHandle) -> bool {
+    crate::lyrics::sync::ready(&app)
 }

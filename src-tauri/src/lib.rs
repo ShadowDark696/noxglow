@@ -85,6 +85,8 @@ pub fn run() {
             commands::settings::set_source,
             commands::lyrics::lyrics_search,
             commands::lyrics::lyrics_apply,
+            commands::lyrics::lyrics_sync,
+            commands::lyrics::lyrics_sync_ready,
             commands::playlists::playlists_list,
             commands::playlists::playlist_save,
             commands::playlists::playlist_delete,

@@ -120,7 +120,8 @@ async fn handle(stream: tokio::net::TcpStream, app: AppHandle, token: String) ->
                 if !message.is_text() {
                     continue;
                 }
-                let Ok(payload) = serde_json::from_str::<Inbound>(message.to_text().unwrap_or_default()) else {
+                let text = message.to_text().unwrap_or_default();
+                let Ok(payload) = serde_json::from_str::<Inbound>(text) else {
                     continue;
                 };
                 if payload.kind == "hello" {
@@ -137,6 +138,10 @@ async fn handle(stream: tokio::net::TcpStream, app: AppHandle, token: String) ->
                     });
                     socket.send(Message::Text(effects.to_string().into())).await
                         .map_err(|error| AppError::Message(error.to_string()))?;
+                    continue;
+                }
+                if authorized && payload.kind == "audio" {
+                    crate::lyrics::sync::receive(text);
                     continue;
                 }
                 if authorized && payload.kind == "ack" {

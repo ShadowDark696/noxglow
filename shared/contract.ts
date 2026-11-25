@@ -274,6 +274,14 @@ export interface Conflict {
 
 export type ConflictChoice = "here" | "there" | "both";
 
+export type LyricSyncStage = "download" | "listen" | "transcribe" | "align" | "done" | "error";
+
+export interface LyricSyncStatus {
+  stage: LyricSyncStage;
+  percent: number;
+  message?: string;
+}
+
 export interface EventMap {
   "now-playing": NowPlaying;
   palette: Palette;
@@ -285,6 +293,7 @@ export interface EventMap {
   settings: Settings;
   power: PowerState;
   conflict: Conflict;
+  "lyric-sync": LyricSyncStatus;
 }
 
 export interface CommandMap {
@@ -313,6 +322,8 @@ export interface CommandMap {
   set_source: { args: { source: SourceId }; result: void };
   lyrics_search: { args: { query: string }; result: Lyrics[] };
   lyrics_apply: { args: { lyrics: Lyrics }; result: void };
+  lyrics_sync: { args: { lyrics: Lyrics }; result: Lyrics };
+  lyrics_sync_ready: { args: void; result: boolean };
   playlists_list: { args: void; result: Playlist[] };
   playlist_save: { args: { playlist: Playlist }; result: Playlist[] };
   playlist_delete: { args: { id: string }; result: Playlist[] };

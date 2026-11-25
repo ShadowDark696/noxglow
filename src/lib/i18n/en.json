@@ -103,5 +103,15 @@
   "myVideos": "My videos",
   "songVideo": "Song video",
   "addVideo": "+ Add video",
-  "remove": "Remove"
+  "remove": "Remove",
+  "lyricSyncAction": "Time to the song",
+  "lyricSyncAsk": "To time these lyrics, Noxglow listens to the song on this PC. It needs a 150 MB voice model, downloaded once. Works with YouTube Music and SoundCloud.",
+  "lyricSyncYes": "Download and time",
+  "lyricSyncNo": "Not now",
+  "lyricSyncDownload": "Downloading the voice model {percent}%",
+  "lyricSyncListen": "Grabbing the song audio…",
+  "lyricSyncTranscribe": "Listening to the song…",
+  "lyricSyncAlign": "Placing every word…",
+  "lyricSyncDone": "Lyrics timed",
+  "lyricSyncFailed": "Could not do it: {message}"
 }

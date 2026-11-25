@@ -1,6 +1,6 @@
 use crate::contract::{
-    Album, BeatFrame, Conflict, Lyrics, NowPlaying, Palette, PowerState, Settings, Track,
-    WallpaperMedia,
+    Album, BeatFrame, Conflict, LyricSyncStatus, Lyrics, NowPlaying, Palette, PowerState, Settings,
+    Track, WallpaperMedia,
 };
 use std::sync::OnceLock;
 use tauri::{AppHandle, Emitter};
@@ -18,6 +18,7 @@ pub enum Event {
     Settings(Settings),
     Power(PowerState),
     Conflict(Conflict),
+    LyricSync(LyricSyncStatus),
 }
 
 pub fn install(app: &AppHandle) {
@@ -51,6 +52,7 @@ fn deliver(app: &AppHandle, event: Event) {
         Event::Settings(payload) => app.emit("settings", payload),
         Event::Power(payload) => app.emit("power", payload),
         Event::Conflict(payload) => app.emit("conflict", payload),
+        Event::LyricSync(payload) => app.emit("lyric-sync", payload),
     };
     if let Err(error) = result {
         tracing::warn!(%error, "event delivery failed");

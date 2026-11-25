@@ -1,3 +1,5 @@
+importScripts("audio.js");
+
 const BRIDGE_URL = "ws://127.0.0.1:47831";
 
 let socket = null;
@@ -328,6 +330,10 @@ async function connect() {
       broadcastToPlayers(payload);
       return;
     }
+    if (payload.action === "capture-audio" && payload.id) {
+      captureAudio(payload.id);
+      return;
+    }
     if (payload.action === "open" && payload.url) {
       openInPlayerTab(payload.url);
       return;
@@ -345,6 +351,52 @@ async function connect() {
       socket.close();
     } catch {}
   });
+}
+
+const AUDIO_SLICE = 240000;
+
+function reply(message) {
+  if (socket && socket.readyState === 1) socket.send(JSON.stringify({ type: "audio", ...message }));
+}
+
+async function runInPage(tabId, request) {
+  const [result] = await chrome.scripting.executeScript({
+    target: { tabId },
+    world: "MAIN",
+    func: grabTrackAudio,
+    args: [request],
+  });
+  return (result && result.result) || { error: "no answer from the page" };
+}
+
+async function captureAudio(id) {
+  const tab = await findPlayerTab(
+    (tabHost) => tabHost === "music.youtube.com" || tabHost === "soundcloud.com",
+  );
+  if (!tab || !tab.id) {
+    reply({ id, error: "open the song in YouTube Music or SoundCloud" });
+    return;
+  }
+  try {
+    const prepared = await runInPage(tab.id, { step: "prepare" });
+    if (prepared.error) {
+      reply({ id, error: prepared.error });
+      return;
+    }
+    const total = Math.ceil(prepared.samples / AUDIO_SLICE);
+    for (let index = 0; index < total; index += 1) {
+      const part = await runInPage(tab.id, { step: "slice", from: index * AUDIO_SLICE, count: AUDIO_SLICE });
+      if (part.error) {
+        reply({ id, error: part.error });
+        return;
+      }
+      reply({ id, index, total, data: part.data });
+    }
+  } catch (error) {
+    reply({ id, error: String((error && error.message) || error).slice(0, 200) });
+  } finally {
+    runInPage(tab.id, { step: "clear" }).catch(() => {});
+  }
 }
 
 let lastEffects = null;

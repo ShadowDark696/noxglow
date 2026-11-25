@@ -163,6 +163,17 @@ export async function mockInvoke<K extends keyof CommandMap>(
     history_clear: () => undefined,
     lyrics_search: () => [mockLyrics, { ...mockLyrics, synced: false, source: "genius" }],
     lyrics_apply: () => emit("lyrics", input.lyrics ?? null),
+    lyrics_sync: async () => {
+      for (const stage of ["listen", "transcribe", "align"] as const) {
+        emit("lyric-sync", { stage, percent: 0 });
+        await new Promise((resolve) => setTimeout(resolve, 500));
+      }
+      const timed = { ...mockLyrics, source: `${input.lyrics?.source ?? "mock"} + voz` };
+      emit("lyric-sync", { stage: "done", percent: 100 });
+      emit("lyrics", timed);
+      return timed;
+    },
+    lyrics_sync_ready: () => false,
     playlists_list: () => playlists,
     playlist_save: () => {
       const playlist = input.playlist;

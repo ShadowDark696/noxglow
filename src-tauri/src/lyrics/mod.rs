@@ -2,6 +2,7 @@ pub mod cache;
 mod lrc;
 pub mod lrclib;
 pub mod providers;
+pub mod sync;
 pub mod translate;
 
 use crate::contract::{Lyrics, Track};
