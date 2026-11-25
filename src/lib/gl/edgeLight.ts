@@ -1,6 +1,7 @@
-import type { BeatFrame, EdgeSettings, EdgeStyle, Palette } from "@shared/contract";
+import type { BeatFrame, EdgePlace, EdgeSettings, EdgeStyle, Palette } from "@shared/contract";
 import { Mesh, Program, Renderer, Triangle } from "ogl";
 import { hexToRgb01 } from "@/lib/color";
+import { isSceneLook, sceneFragment, sceneShape } from "./edgeScenes";
 
 const vertex = /* glsl */ `#version 300 es
 in vec2 position;
@@ -145,7 +146,9 @@ void main() {
 }
 `;
 
-const STYLES: Record<EdgeStyle, number> = {
+const PLACES: Record<EdgePlace, number> = { all: 0, bottom: 1, top: 2, corners: 3 };
+
+const STYLES: Partial<Record<EdgeStyle, number>> = {
   neon: 0,
   aura: 1,
   line: 2,
@@ -161,6 +164,11 @@ export class EdgeLight {
   readonly canvas: HTMLCanvasElement;
   private renderer: Renderer;
   private program: Program;
+  private programs = new Map<string, Program>();
+  private uniforms: Record<string, { value: number | number[] }>;
+  private eventSlot = 0;
+  private lastEvent = -99;
+  private clock = 0;
   private mesh: Mesh;
   private frame = 0;
   private scale = 1;
@@ -180,32 +188,65 @@ export class EdgeLight {
     this.renderer = new Renderer({ alpha: true, premultipliedAlpha: true, antialias: false, dpr: 1 });
     this.canvas = this.renderer.gl.canvas as HTMLCanvasElement;
     this.renderer.gl.clearColor(0, 0, 0, 0);
-    this.program = new Program(this.renderer.gl, {
-      vertex,
-      fragment,
-      transparent: true,
-      depthTest: false,
-      uniforms: {
-        uResolution: { value: [1, 1] },
-        uTime: { value: 0 },
-        uIntensity: { value: 0 },
-        uThickness: { value: 24 },
-        uGlow: { value: 0.7 },
-        uSpark: { value: 0 },
-        uStyle: { value: 0 },
-        uBass: { value: 0 },
-        uMid: { value: 0 },
-        uHigh: { value: 0 },
-        uPhase: { value: 0 },
-        uColorA: { value: [0.48, 0.36, 1] },
-        uColorB: { value: [1, 0.48, 0.85] },
-        uColorC: { value: [0.23, 0.18, 0.56] },
-      },
-    });
+    this.uniforms = {
+      uResolution: { value: [1, 1] },
+      uTime: { value: 0 },
+      uIntensity: { value: 0 },
+      uThickness: { value: 24 },
+      uGlow: { value: 0.7 },
+      uSpark: { value: 0 },
+      uStyle: { value: 0 },
+      uBass: { value: 0 },
+      uMid: { value: 0 },
+      uHigh: { value: 0 },
+      uEnergy: { value: 0 },
+      uPhase: { value: 0 },
+      uPlace: { value: 0 },
+      uScale: { value: 1 },
+      uShape: { value: 0 },
+      uColorA: { value: [0.48, 0.36, 1] },
+      uColorB: { value: [1, 0.48, 0.85] },
+      uColorC: { value: [0.23, 0.18, 0.56] },
+      uEv0: { value: [0, -99, 0, 0] },
+      uEv1: { value: [0, -99, 0, 0] },
+      uEv2: { value: [0, -99, 0, 0] },
+      uEv3: { value: [0, -99, 0, 0] },
+    };
+    this.program = this.build(fragment);
+    this.programs.set("classic", this.program);
     this.mesh = new Mesh(this.renderer.gl, {
       geometry: new Triangle(this.renderer.gl),
       program: this.program,
     });
+  }
+
+  private build(source: string): Program {
+    return new Program(this.renderer.gl, {
+      vertex,
+      fragment: source,
+      transparent: true,
+      depthTest: false,
+      uniforms: this.uniforms,
+    });
+  }
+
+  private use(style: EdgeStyle): void {
+    const key = isSceneLook(style) ? style : "classic";
+    let program = this.programs.get(key);
+    if (!program) {
+      program = this.build(isSceneLook(style) ? sceneFragment(style) : fragment);
+      this.programs.set(key, program);
+    }
+    this.program = program;
+    this.mesh.program = program;
+    this.uniforms.uShape!.value = isSceneLook(style) ? sceneShape(style) : 0;
+  }
+
+  private pushEvent(time: number, strength: number): void {
+    const slot = `uEv${this.eventSlot}`;
+    this.eventSlot = (this.eventSlot + 1) % 4;
+    this.uniforms[slot]!.value = [Math.random(), time, Math.random(), Math.min(1, strength)];
+    this.lastEvent = time;
   }
 
   resize(width: number, height: number): void {
@@ -214,10 +255,11 @@ export class EdgeLight {
     const w = Math.max(2, Math.round(width * this.scale));
     const h = Math.max(2, Math.round(height * this.scale));
     this.renderer.setSize(w, h);
+    this.uniforms.uScale!.value = this.scale;
     this.canvas.style.width = "100%";
     this.canvas.style.height = "100%";
-    this.program.uniforms.uResolution!.value = [w, h];
-    this.program.uniforms.uThickness!.value = (this.settings?.thickness ?? 24) * this.scale;
+    this.uniforms.uResolution!.value = [w, h];
+    this.uniforms.uThickness!.value = (this.settings?.thickness ?? 24) * this.scale;
     this.wake();
   }
 
@@ -228,7 +270,7 @@ export class EdgeLight {
   }
 
   setPalette(palette: Palette): void {
-    const uniforms = this.program.uniforms;
+    const uniforms = this.uniforms;
     const colors = this.settings?.colorMode === "custom" ? this.settings.customColors : [];
     const [first, second, third] = [
       colors[0] ?? palette.primary,
@@ -242,9 +284,11 @@ export class EdgeLight {
 
   setSettings(settings: EdgeSettings): void {
     this.settings = settings;
-    this.program.uniforms.uThickness!.value = settings.thickness * this.scale;
-    this.program.uniforms.uGlow!.value = settings.glow;
-    this.program.uniforms.uStyle!.value = STYLES[settings.style] ?? 0;
+    this.uniforms.uThickness!.value = settings.thickness * this.scale;
+    this.uniforms.uGlow!.value = settings.glow;
+    this.uniforms.uStyle!.value = STYLES[settings.style] ?? 0;
+    this.uniforms.uPlace!.value = PLACES[settings.place ?? "all"] ?? 0;
+    this.use(settings.style);
     this.wake();
   }
 
@@ -274,12 +318,18 @@ export class EdgeLight {
     this.intensity += (this.target - this.intensity) * Math.min(1, rate * delta);
     this.spark = beat.onset ? 1 : this.spark * Math.exp(-delta * 6);
     this.phase = (this.phase + delta * (0.06 + beat.energy * 0.3)) % 1;
-    const uniforms = this.program.uniforms;
+    const uniforms = this.uniforms;
     uniforms.uBass!.value = beat.bass;
     uniforms.uMid!.value = beat.mid;
     uniforms.uHigh!.value = beat.high;
     uniforms.uPhase!.value = this.phase;
-    this.draw(time);
+    uniforms.uEnergy!.value = beat.energy;
+    const speed = this.settings?.speed ?? 1;
+    this.clock += delta * speed;
+    if (this.isPlaying && (beat.onset || this.clock - this.lastEvent > 1.3)) {
+      if (this.clock - this.lastEvent > 0.18) this.pushEvent(this.clock, beat.onset ? 0.4 + beat.bass : 0.3);
+    }
+    this.draw();
     const isIdle = this.target === 0 && this.intensity < 0.004;
     if (isIdle) {
       this.intensity = 0;
@@ -290,10 +340,9 @@ export class EdgeLight {
     this.frame = requestAnimationFrame((next) => this.tick(next));
   }
 
-  private draw(time: number): void {
-    const speed = this.settings?.speed ?? 1;
-    const uniforms = this.program.uniforms;
-    uniforms.uTime!.value = (time / 1000) * speed;
+  private draw(): void {
+    const uniforms = this.uniforms;
+    uniforms.uTime!.value = this.clock;
     uniforms.uIntensity!.value = this.intensity;
     uniforms.uSpark!.value = this.spark;
     this.renderer.render({ scene: this.mesh });

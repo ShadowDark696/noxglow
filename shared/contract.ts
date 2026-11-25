@@ -116,7 +116,36 @@ export type PlayerDesign =
 export type EdgeColorMode = "artwork" | "custom";
 
 export type EdgeStyle =
-  "neon" | "aura" | "line" | "pulse" | "comet" | "equalizer" | "rainbow" | "corners" | "double-neon";
+  | "neon"
+  | "aura"
+  | "line"
+  | "pulse"
+  | "comet"
+  | "equalizer"
+  | "rainbow"
+  | "corners"
+  | "double-neon"
+  | "lava"
+  | "fireflies"
+  | "ripple"
+  | "breath"
+  | "led"
+  | "leaks"
+  | "smoke"
+  | "fire"
+  | "rain"
+  | "lightning"
+  | "fireworks"
+  | "hearts"
+  | "bubbles"
+  | "stars"
+  | "confetti"
+  | "notes"
+  | "petals"
+  | "butterflies"
+  | "snow";
+
+export type EdgePlace = "all" | "bottom" | "top" | "corners";
 export type WallpaperFallback = "artwork-blur" | "aurora" | "system";
 
 export interface EdgeSettings {
@@ -127,6 +156,7 @@ export interface EdgeSettings {
   speed: number;
   colorMode: EdgeColorMode;
   style: EdgeStyle;
+  place: EdgePlace;
   customColors: string[];
 }
 

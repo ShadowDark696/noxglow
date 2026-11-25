@@ -265,6 +265,35 @@ pub enum EdgeStyle {
     Rainbow,
     Corners,
     DoubleNeon,
+    Lava,
+    Fireflies,
+    Ripple,
+    Breath,
+    Led,
+    Leaks,
+    Smoke,
+    Fire,
+    Rain,
+    Lightning,
+    Fireworks,
+    Hearts,
+    Bubbles,
+    Stars,
+    Confetti,
+    Notes,
+    Petals,
+    Butterflies,
+    Snow,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "kebab-case")]
+pub enum EdgePlace {
+    #[default]
+    All,
+    Bottom,
+    Top,
+    Corners,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -294,6 +323,8 @@ pub struct EdgeSettings {
     pub custom_colors: Vec<String>,
     #[serde(default)]
     pub style: EdgeStyle,
+    #[serde(default)]
+    pub place: EdgePlace,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -390,6 +421,7 @@ impl Default for Settings {
                 color_mode: EdgeColorMode::Artwork,
                 custom_colors: vec!["#7c5cff".into(), "#40e0d0".into()],
                 style: EdgeStyle::Neon,
+                place: EdgePlace::All,
             },
             clock: ClockSettings {
                 enabled: true,

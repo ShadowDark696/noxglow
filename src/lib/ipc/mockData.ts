@@ -89,6 +89,7 @@ export const mockSettings: Settings = {
     speed: 1,
     colorMode: "artwork",
     style: "neon",
+    place: "all",
     customColors: [],
   },
   clock: { enabled: true, format24h: true, font: "Bebas Neue" },
