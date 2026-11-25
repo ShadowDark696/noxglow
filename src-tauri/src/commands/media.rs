@@ -225,3 +225,16 @@ pub async fn resolve_conflict(app: AppHandle, keep: crate::contract::ConflictCho
     }
     Ok(())
 }
+
+#[tauri::command]
+pub async fn history_list(
+    state: State<'_, Arc<AppState>>,
+    limit: u32,
+) -> Result<Vec<crate::contract::HistoryEntry>> {
+    crate::playlists::history::list(state.inner(), limit.clamp(1, 500))
+}
+
+#[tauri::command]
+pub async fn history_clear(state: State<'_, Arc<AppState>>) -> Result<()> {
+    crate::playlists::history::clear(state.inner())
+}

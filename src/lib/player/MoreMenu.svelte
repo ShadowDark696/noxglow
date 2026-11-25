@@ -28,6 +28,10 @@
     <Icon name="plus" size={scaled(16)} />
     <span>{t("playlists")}</span>
   </button>
+  <button class="nx-item nx-hover" style:--k={3} role="menuitem" onclick={() => togglePanel("history")}>
+    <Icon name="refresh" size={scaled(16)} />
+    <span>{t("history")}</span>
+  </button>
   <button class="nx-item nx-hover" style:--k={3} role="menuitem" onclick={() => togglePanel("lyric-search")}>
     <Icon name="lyrics" size={scaled(16)} />
     <span>{t("lyricSearch")}</span>

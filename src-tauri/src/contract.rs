@@ -328,6 +328,13 @@ impl Default for EffectsSettings {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct HistoryEntry {
+    pub track: Track,
+    pub played_at: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Conflict {
     pub here: String,
     pub there: String,

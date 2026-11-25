@@ -156,6 +156,8 @@ export async function mockInvoke<K extends keyof CommandMap>(
     get_settings: () => settings,
     set_settings: () => mergeSettings(input.patch ?? {}),
     set_source: () => mergeSettings(input.source ? { source: input.source } : {}),
+    history_list: () => mockTracks.map((track, index) => ({ track, playedAt: Date.now() - index * 240_000 })),
+    history_clear: () => undefined,
     lyrics_search: () => [mockLyrics, { ...mockLyrics, synced: false, source: "genius" }],
     lyrics_apply: () => emit("lyrics", input.lyrics ?? null),
     playlists_list: () => playlists,

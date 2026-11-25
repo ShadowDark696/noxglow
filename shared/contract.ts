@@ -261,6 +261,11 @@ export interface MonitorInfo {
   primary: boolean;
 }
 
+export interface HistoryEntry {
+  track: Track;
+  playedAt: number;
+}
+
 export interface Conflict {
   here: string;
   there: string;
@@ -294,6 +299,8 @@ export interface CommandMap {
   set_repeat: { args: { value: RepeatMode }; result: void };
   like: { args: { track: Track }; result: boolean };
   liked_tracks: { args: void; result: Track[] };
+  history_list: { args: { limit: number }; result: HistoryEntry[] };
+  history_clear: { args: void; result: void };
   search: { args: { query: string; source: SourceId }; result: SearchResult };
   play_track: { args: { track: Track }; result: void };
   play_album: { args: { albumId: string; source: SourceId }; result: void };

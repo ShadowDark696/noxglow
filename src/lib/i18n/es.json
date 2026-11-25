@@ -81,5 +81,12 @@
   "lyricSearchEmpty": "No se encontró nada",
   "lyricSynced": "Sincronizada",
   "lyricPlain": "Sin tiempos",
-  "lyricUse": "Usar esta"
+  "lyricUse": "Usar esta",
+  "history": "Historial",
+  "historyEmpty": "Todavía no sonó nada",
+  "historyClear": "Borrar",
+  "minutesAgo": "hace {n} min",
+  "hoursAgo": "hace {n} h",
+  "daysAgo": "hace {n} d",
+  "justNow": "ahora"
 }

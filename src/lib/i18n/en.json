@@ -81,5 +81,12 @@
   "lyricSearchEmpty": "Nothing found",
   "lyricSynced": "Synced",
   "lyricPlain": "Plain",
-  "lyricUse": "Use these"
+  "lyricUse": "Use these",
+  "history": "History",
+  "historyEmpty": "Nothing played yet",
+  "historyClear": "Clear",
+  "minutesAgo": "{n} min ago",
+  "hoursAgo": "{n} h ago",
+  "daysAgo": "{n} d ago",
+  "justNow": "now"
 }

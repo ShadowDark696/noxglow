@@ -18,6 +18,9 @@ pub fn spawn(
 ) {
     tokio::spawn(async move {
         let state = app.state::<Arc<AppState>>().inner().clone();
+        if let Err(error) = crate::playlists::history::record(&state, &track) {
+            tracing::warn!(%error, "history write failed");
+        }
         let bytes = resolve_artwork_bytes(&state, &track, artwork).await;
         apply_artwork(&app, &state, &track, bytes.clone(), generation);
         let work = async {

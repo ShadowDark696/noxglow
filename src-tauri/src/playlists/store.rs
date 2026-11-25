@@ -30,6 +30,12 @@ fn init_schema(connection: &Connection) -> Result<()> {
              track_id TEXT PRIMARY KEY,
              created_at INTEGER NOT NULL
          );
+         CREATE TABLE IF NOT EXISTS history (
+             id INTEGER PRIMARY KEY AUTOINCREMENT,
+             track_id TEXT NOT NULL,
+             payload TEXT NOT NULL,
+             played_at INTEGER NOT NULL
+         );
          CREATE TABLE IF NOT EXISTS local_tracks (
              id TEXT PRIMARY KEY,
              path TEXT NOT NULL,
