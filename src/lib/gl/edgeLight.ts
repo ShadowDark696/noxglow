@@ -158,6 +158,7 @@ const STYLES: Partial<Record<EdgeStyle, number>> = {
   rainbow: 6,
   corners: 7,
   "double-neon": 8,
+  ticker: 2,
 };
 
 export class EdgeLight {
@@ -314,6 +315,7 @@ export class EdgeLight {
     const isEnabled = this.settings?.enabled ?? true;
     const beat = this.beatSource();
     this.target = isEnabled && this.isPlaying ? 0.35 + beat.bass * 0.9 + beat.energy * 0.2 : 0;
+    if (this.settings?.style === "ticker") this.target *= 0.3;
     const rate = this.target > this.intensity ? 14 : 2.2;
     this.intensity += (this.target - this.intensity) * Math.min(1, rate * delta);
     this.spark = beat.onset ? 1 : this.spark * Math.exp(-delta * 6);

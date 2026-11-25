@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import { windowLabel } from "@/lib/ipc/client";
   import { EdgeLight } from "@/lib/gl/edgeLight";
+  import LyricTicker from "@/lib/gl/LyricTicker.svelte";
   import { mountCanvas } from "@/lib/gl/mountCanvas";
   import { beat } from "@/lib/stores/beat";
   import { startStores } from "@/lib/stores/bootstrap";
@@ -11,6 +12,11 @@
 
   const edgeLight = new EdgeLight(() => beat);
   const monitorId = windowLabel().replace(/^edge-?/, "");
+  const showTicker = $derived(
+    settingsState.current?.edge.style === "ticker" &&
+      settingsState.current.edge.enabled &&
+      nowPlaying.isPlaying,
+  );
 
   $effect(() => {
     const edge = settingsState.current?.edge;
@@ -32,7 +38,7 @@
     const resize = () => edgeLight.resize(innerWidth, innerHeight);
     resize();
     addEventListener("resize", resize);
-    const stopping = startStores(["settings", "nowPlaying", "palette", "beat"]);
+    const stopping = startStores(["settings", "nowPlaying", "palette", "beat", "lyrics", "progress"]);
     return () => {
       removeEventListener("resize", resize);
       edgeLight.destroy();
@@ -42,6 +48,9 @@
 </script>
 
 <div class="edge" use:mountCanvas={edgeLight.canvas}></div>
+{#if showTicker}
+  <LyricTicker />
+{/if}
 
 <style>
   .edge {

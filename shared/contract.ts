@@ -143,7 +143,8 @@ export type EdgeStyle =
   | "notes"
   | "petals"
   | "butterflies"
-  | "snow";
+  | "snow"
+  | "ticker";
 
 export type EdgePlace = "all" | "bottom" | "top" | "corners";
 export type WallpaperFallback = "artwork-blur" | "aurora" | "system";

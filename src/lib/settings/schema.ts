@@ -72,6 +72,7 @@ export const sections: { id: SectionId; label: Key; fields: Field[] }[] = [
           { value: "petals", label: "Petals" },
           { value: "butterflies", label: "Butterflies" },
           { value: "snow", label: "Snow" },
+          { value: "ticker", label: "Lyrics ticker" },
         ],
       },
       {

@@ -284,6 +284,7 @@ pub enum EdgeStyle {
     Petals,
     Butterflies,
     Snow,
+    Ticker,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
