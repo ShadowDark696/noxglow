@@ -70,7 +70,27 @@ async fn steps(app: &AppHandle, state: &AppState, lyrics: &Lyrics) -> Result<Lyr
     report(app, LyricSyncStage::Transcribe, 0.0, None);
     let heard = engine::transcribe(app, &samples, &hint(lyrics)).await?;
     report(app, LyricSyncStage::Align, 0.0, None);
-    tracing::info!(words = heard.len(), "lyric sync heard words");
+    let sample = heard
+        .iter()
+        .take(40)
+        .map(|word| word.text.as_str())
+        .collect::<Vec<_>>()
+        .join(" ");
+    tracing::info!(
+        words = heard.len(),
+        seconds = samples.len() / 16_000,
+        sample,
+        "lyric sync heard words"
+    );
+    if cfg!(debug_assertions) {
+        let _ = std::fs::write(
+            std::env::temp_dir().join("noxglow-sync-last.pcm"),
+            samples
+                .iter()
+                .flat_map(|value| value.to_le_bytes())
+                .collect::<Vec<u8>>(),
+        );
+    }
     align::align(lyrics, &heard)
         .ok_or_else(|| AppError::Message("No reconoci la letra en la cancion".into()))
 }

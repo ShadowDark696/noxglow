@@ -9,8 +9,9 @@ use tokio::io::AsyncWriteExt;
 const ENGINE_URL: &str =
     "https://github.com/ggml-org/whisper.cpp/releases/download/b5907/whisper-bin-x64.zip";
 const ENGINE_SHA: &str = "ecca07b277d943e9b9f4712856a144b857271a6b333104e511e1988e80db582b";
-const MODEL_URL: &str = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin";
-const MODEL_SHA: &str = "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe";
+const MODEL_URL: &str =
+    "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin";
+const MODEL_SHA: &str = "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb";
 const RATE: u32 = 16_000;
 const STALL: std::time::Duration = std::time::Duration::from_secs(20);
 const CEILING: std::time::Duration = std::time::Duration::from_secs(600);
@@ -30,7 +31,7 @@ fn binary(dir: &Path) -> PathBuf {
 }
 
 fn model(dir: &Path) -> PathBuf {
-    dir.join("ggml-base.bin")
+    dir.join("ggml-small-q5_1.bin")
 }
 
 pub fn ready(app: &AppHandle) -> bool {

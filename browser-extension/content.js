@@ -335,7 +335,8 @@
       }
       const recorder = new MediaRecorder(new MediaStream(tracks), { mimeType: "audio/webm;codecs=opus" });
       const parts = [];
-      const startSrc = element.currentSrc;
+      const titleNow = () => (navigator.mediaSession.metadata && navigator.mediaSession.metadata.title) || "";
+      const startTitle = titleNow();
       let last = 0;
       let failure = null;
       recorder.ondataavailable = (event) => {
@@ -348,7 +349,8 @@
       const timer = setInterval(() => {
         const duration = Number.isFinite(element.duration) ? element.duration : 0;
         const now = element.currentTime;
-        if (element.currentSrc !== startSrc) failure = new Error("the song changed while listening");
+        if (startTitle && titleNow() && titleNow() !== startTitle)
+          failure = new Error("the song changed while listening");
         else if (Math.abs(now - last) > 4 && !element.paused)
           failure = new Error("the song was moved while listening");
         if (element.paused && recorder.state === "recording") recorder.pause();
