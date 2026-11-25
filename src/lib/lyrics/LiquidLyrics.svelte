@@ -275,7 +275,7 @@
   }
 
   .line.active {
-    --dim: rgba(255, 255, 255, 0.16);
+    --dim: rgba(150, 150, 150, 0.92);
   }
 
   .line.active .vocal {
@@ -298,7 +298,7 @@
     background: linear-gradient(
       to right,
       var(--bright) calc(var(--syl-progress) * 1%),
-      var(--dim) calc(var(--syl-progress) * 1% + max(20%, 0.9em)),
+      var(--dim) calc(var(--syl-progress) * 1% + 6%),
       var(--dim) 100%
     );
     -webkit-background-clip: text;
@@ -332,7 +332,7 @@
     background: linear-gradient(
       to right,
       var(--bright) calc(var(--letter-progress) * 1%),
-      var(--dim) calc(var(--letter-progress) * 1% + max(20%, 0.9em)),
+      var(--dim) calc(var(--letter-progress) * 1% + 6%),
       var(--dim) 100%
     );
     -webkit-background-clip: text;

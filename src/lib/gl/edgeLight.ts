@@ -33,7 +33,10 @@ float hash(vec2 p) {
 void main() {
   vec2 px = vUv * uResolution;
   vec2 toEdge = min(px, uResolution - px);
-  float dist = min(toEdge.x, toEdge.y);
+  vec2 half_ = uResolution * 0.5;
+  float radius = uThickness * 2.2;
+  vec2 q = abs(px - half_) - (half_ - vec2(radius));
+  float dist = max(0.0, -(length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius));
   float along = toEdge.x < toEdge.y ? px.y : px.x;
   float lane = toEdge.x < toEdge.y ? 1.0 : 0.0;
   float flame = 0.65 + 0.35 * sin(along * 0.045 + uTime * 2.3 + lane * 3.0) * sin(along * 0.013 - uTime * 1.4);
@@ -42,7 +45,7 @@ void main() {
   vec3 tint = mix(mix(uColorA, uColorB, wave), uColorC, 0.5 + 0.5 * sin(perimeter * 9.0 - uTime * 0.4));
   float core = exp(-dist / max(1.0, uThickness * 0.45)) * flame;
   float body = exp(-dist / max(1.0, uThickness)) * 0.8;
-  float halo = exp(-dist / max(1.0, uThickness * 3.2)) * 0.4 * uGlow;
+  float halo = exp(-dist / max(1.0, uThickness * 6.0)) * 0.55 * uGlow;
   vec2 cellSize = vec2(15.0);
   vec2 cell = floor(px / cellSize);
   vec2 local = fract(px / cellSize);
