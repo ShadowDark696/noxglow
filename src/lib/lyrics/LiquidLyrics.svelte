@@ -54,10 +54,7 @@
   }
 
   function isLetterWord(word: LyricWord): boolean {
-    const chars = Array.from(word.text.trim());
-    const span = word.endMs - word.startMs;
-    if (/(.)\1{2,}/i.test(word.text) && span >= 500) return true;
-    return chars.length >= 3 && span >= 750 && span / chars.length >= 90 && /[\p{L}\p{N}]/u.test(word.text);
+    return Array.from(word.text.trim()).length >= 2 && /[\p{L}\p{N}]/u.test(word.text);
   }
 
   function fill(progress: number): number {
