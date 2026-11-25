@@ -3,14 +3,17 @@ use crate::state::AppState;
 use base64::Engine;
 use serde::Deserialize;
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, Instant};
+use tauri::AppHandle;
 use tokio::sync::oneshot;
 
-const WAIT: Duration = Duration::from_secs(150);
+const STALL: Duration = Duration::from_secs(45);
+const LIMIT: Duration = Duration::from_secs(20 * 60);
 
 struct Pending {
     id: String,
     parts: Vec<Option<Vec<u8>>>,
+    touched: Instant,
     reply: Option<oneshot::Sender<Result<Vec<i16>>>>,
 }
 
@@ -27,6 +30,8 @@ struct Part {
     data: Option<String>,
     #[serde(default)]
     error: Option<String>,
+    #[serde(default)]
+    progress: Option<f64>,
 }
 
 pub async fn request(state: &AppState) -> Result<Vec<i16>> {
@@ -36,6 +41,7 @@ pub async fn request(state: &AppState) -> Result<Vec<i16>> {
         *slot = Some(Pending {
             id: id.clone(),
             parts: Vec::new(),
+            touched: Instant::now(),
             reply: Some(sender),
         });
     }
@@ -45,18 +51,36 @@ pub async fn request(state: &AppState) -> Result<Vec<i16>> {
         serde_json::json!({ "id": id }),
     )
     .map_err(|_| AppError::Message("Conecta la extension del navegador".into()))?;
-    let outcome = tokio::time::timeout(WAIT, receiver).await;
+    let outcome = wait(receiver).await;
     if let Ok(mut slot) = PENDING.lock() {
         *slot = None;
     }
-    match outcome {
-        Ok(Ok(result)) => result,
-        Ok(Err(_)) => Err(AppError::Message("Se corto la captura de audio".into())),
-        Err(_) => Err(AppError::Message("El navegador no mando el audio".into())),
+    outcome
+}
+
+fn idle() -> Duration {
+    PENDING
+        .lock()
+        .ok()
+        .and_then(|slot| slot.as_ref().map(|pending| pending.touched.elapsed()))
+        .unwrap_or_default()
+}
+
+async fn wait(mut receiver: oneshot::Receiver<Result<Vec<i16>>>) -> Result<Vec<i16>> {
+    let started = Instant::now();
+    loop {
+        match tokio::time::timeout(Duration::from_secs(2), &mut receiver).await {
+            Ok(Ok(result)) => return result,
+            Ok(Err(_)) => return Err(AppError::Message("Se corto la captura de audio".into())),
+            Err(_) if idle() > STALL || started.elapsed() > LIMIT => {
+                return Err(AppError::Message("El navegador no mando el audio".into()))
+            }
+            Err(_) => {}
+        }
     }
 }
 
-pub fn receive(text: &str) {
+pub fn receive(app: &AppHandle, text: &str) {
     let Ok(part) = serde_json::from_str::<Part>(text) else {
         return;
     };
@@ -66,6 +90,11 @@ pub fn receive(text: &str) {
     let Some(pending) = slot.as_mut().filter(|pending| pending.id == part.id) else {
         return;
     };
+    pending.touched = Instant::now();
+    if let Some(progress) = part.progress {
+        super::report(app, crate::contract::LyricSyncStage::Listen, progress, None);
+        return;
+    }
     if let Some(error) = part.error {
         finish(pending, Err(AppError::Message(error)));
         return;

@@ -141,7 +141,7 @@ async fn handle(stream: tokio::net::TcpStream, app: AppHandle, token: String) ->
                     continue;
                 }
                 if authorized && payload.kind == "audio" {
-                    crate::lyrics::sync::receive(text);
+                    crate::lyrics::sync::receive(&app, text);
                     continue;
                 }
                 if authorized && payload.kind == "ack" {

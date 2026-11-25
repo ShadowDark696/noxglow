@@ -311,6 +311,78 @@
     if (wanted && wanted.preset !== "original") applyEffects();
   }, 3000);
 
+  const SLICE = 240000;
+
+  const sendAudio = (payload) => chrome.runtime.sendMessage({ kind: "audio", payload }).catch(() => {});
+
+  const toBase64 = (pcm, from, count) => {
+    const end = Math.min(pcm.length, from + count);
+    const bytes = new Uint8Array(pcm.buffer, from * 2, Math.max(0, end - from) * 2);
+    let binary = "";
+    for (let offset = 0; offset < bytes.length; offset += 32768) {
+      binary += String.fromCharCode.apply(null, bytes.subarray(offset, offset + 32768));
+    }
+    return btoa(binary);
+  };
+
+  const listenToSong = (element, id) =>
+    new Promise((resolve, reject) => {
+      const capture = element.captureStream ? element.captureStream() : null;
+      const tracks = capture ? capture.getAudioTracks() : [];
+      if (!tracks.length) {
+        reject(new Error("the player gives no audio to record"));
+        return;
+      }
+      const recorder = new MediaRecorder(new MediaStream(tracks), { mimeType: "audio/webm;codecs=opus" });
+      const parts = [];
+      const startSrc = element.currentSrc;
+      let last = 0;
+      let failure = null;
+      recorder.ondataavailable = (event) => {
+        if (event.data.size) parts.push(event.data);
+      };
+      recorder.onstop = () => (failure ? reject(failure) : resolve(new Blob(parts)));
+      element.currentTime = 0;
+      element.play().catch(() => {});
+      recorder.start(1000);
+      const timer = setInterval(() => {
+        const duration = Number.isFinite(element.duration) ? element.duration : 0;
+        const now = element.currentTime;
+        if (element.currentSrc !== startSrc) failure = new Error("the song changed while listening");
+        else if (Math.abs(now - last) > 4 && !element.paused)
+          failure = new Error("the song was moved while listening");
+        if (element.paused && recorder.state === "recording") recorder.pause();
+        if (!element.paused && recorder.state === "paused") recorder.resume();
+        last = now;
+        sendAudio({ id, progress: duration ? now / duration : 0 });
+        if (failure || element.ended || (duration && now >= duration - 0.4)) {
+          clearInterval(timer);
+          recorder.stop();
+        }
+      }, 1000);
+    });
+
+  const recordSong = async (id) => {
+    const element = mediaElement();
+    try {
+      if (!element) throw new Error("no player in the page");
+      const blob = await listenToSong(element, id);
+      const decoder = new OfflineAudioContext(1, 16000, 16000);
+      const decoded = await decoder.decodeAudioData(await blob.arrayBuffer());
+      const channel = decoded.getChannelData(0);
+      const pcm = new Int16Array(channel.length);
+      for (let index = 0; index < channel.length; index += 1) {
+        pcm[index] = Math.max(-1, Math.min(1, channel[index])) * 32767;
+      }
+      const total = Math.max(1, Math.ceil(pcm.length / SLICE));
+      for (let index = 0; index < total; index += 1) {
+        sendAudio({ id, index, total, data: toBase64(pcm, index * SLICE, SLICE) });
+      }
+    } catch (error) {
+      sendAudio({ id, error: String((error && error.message) || error).slice(0, 200) });
+    }
+  };
+
   chrome.runtime.onMessage.addListener((message) => {
     if (!message || message.type !== "command") return;
     const element = mediaElement();
@@ -349,6 +421,9 @@
       }
       case "like":
         setLiked(message.liked !== false);
+        break;
+      case "record-audio":
+        if (message.id) recordSong(message.id);
         break;
       case "effects":
         wanted = message.effects || null;

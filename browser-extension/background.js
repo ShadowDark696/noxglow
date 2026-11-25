@@ -379,6 +379,12 @@ async function captureAudio(id) {
   }
   try {
     const prepared = await runInPage(tab.id, { step: "prepare" });
+    if (prepared.error && hostOf(tab.url || "") === "music.youtube.com") {
+      chrome.tabs.sendMessage(tab.id, { type: "command", action: "record-audio", id }).catch(() => {
+        reply({ id, error: "reload the YouTube Music tab" });
+      });
+      return;
+    }
     if (prepared.error) {
       reply({ id, error: prepared.error });
       return;
@@ -416,6 +422,10 @@ async function broadcastToPlayers(payload) {
 }
 
 chrome.runtime.onMessage.addListener((message, sender) => {
+  if (message && message.kind === "audio") {
+    reply(message.payload);
+    return;
+  }
   if (!message || message.kind !== "state") return;
   const tabId = sender && sender.tab && sender.tab.id;
   if (lastEffects && tabId && !seededTabs.has(tabId)) {

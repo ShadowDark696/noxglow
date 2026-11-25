@@ -83,20 +83,48 @@ async fn resolve_client_id(client: &reqwest::Client) -> Result<String> {
         .error_for_status()?
         .text()
         .await?;
-    let marker = "client_id:\"";
-    let start = html
-        .find(marker)
-        .map(|index| index + marker.len())
-        .ok_or_else(|| AppError::Message("soundcloud client id not found".into()))?;
-    let rest = &html[start..];
-    let end = rest
-        .find('"')
-        .ok_or_else(|| AppError::Message("soundcloud client id malformed".into()))?;
-    let value = rest[..end].to_string();
+    let mut found = client_id_in(&html);
+    if found.is_none() {
+        for script in asset_scripts(&html).into_iter().rev().take(8) {
+            let Ok(response) = client.get(&script).send().await else {
+                continue;
+            };
+            let Ok(body) = response.text().await else {
+                continue;
+            };
+            found = client_id_in(&body);
+            if found.is_some() {
+                break;
+            }
+        }
+    }
+    let value = found.ok_or_else(|| AppError::Message("soundcloud client id not found".into()))?;
     if let Ok(mut slot) = CLIENT_ID.lock() {
         *slot = Some(value.clone());
     }
     Ok(value)
+}
+
+fn client_id_in(text: &str) -> Option<String> {
+    ["client_id:\"", "client_id=", "\"client_id\":\""]
+        .iter()
+        .find_map(|marker| {
+            let start = text.find(marker)? + marker.len();
+            let value: String = text[start..]
+                .chars()
+                .take_while(char::is_ascii_alphanumeric)
+                .collect();
+            (value.len() >= 20).then_some(value)
+        })
+}
+
+fn asset_scripts(html: &str) -> Vec<String> {
+    html.split("src=\"")
+        .skip(1)
+        .filter_map(|part| part.split('"').next())
+        .filter(|url| url.contains("sndcdn.com/assets/") && url.ends_with(".js"))
+        .map(str::to_string)
+        .collect()
 }
 
 fn cached_client_id() -> Option<String> {

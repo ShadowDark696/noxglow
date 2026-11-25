@@ -113,5 +113,6 @@
   "lyricSyncTranscribe": "Listening to the song…",
   "lyricSyncAlign": "Placing every word…",
   "lyricSyncDone": "Lyrics timed",
-  "lyricSyncFailed": "Could not do it: {message}"
+  "lyricSyncFailed": "Could not do it: {message}",
+  "lyricSyncRecording": "Listening while it plays {percent}%"
 }

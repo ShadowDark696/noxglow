@@ -30,6 +30,8 @@
 
   function statusText(value: LyricSyncStatus): string {
     if (value.stage === "download") return t("lyricSyncDownload", { percent: value.percent });
+    if (value.stage === "listen" && value.percent > 0)
+      return t("lyricSyncRecording", { percent: value.percent });
     if (value.stage === "listen") return t("lyricSyncListen");
     if (value.stage === "transcribe") return t("lyricSyncTranscribe");
     if (value.stage === "align") return t("lyricSyncAlign");
@@ -107,7 +109,7 @@
   {:else if status && (working || status.stage === "error")}
     <div class="progress" class:failed={status.stage === "error"}>
       <span>{statusText(status)}</span>
-      {#if status.stage === "download"}
+      {#if status.stage === "download" || (status.stage === "listen" && status.percent > 0)}
         <span class="bar" style:--fill="{status.percent}%"></span>
       {/if}
     </div>
