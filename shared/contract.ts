@@ -115,7 +115,8 @@ export type PlayerDesign =
 
 export type EdgeColorMode = "artwork" | "custom";
 
-export type EdgeStyle = "neon" | "aura" | "line";
+export type EdgeStyle =
+  "neon" | "aura" | "line" | "pulse" | "comet" | "equalizer" | "rainbow" | "corners" | "double-neon";
 export type WallpaperFallback = "artwork-blur" | "aurora" | "system";
 
 export interface EdgeSettings {

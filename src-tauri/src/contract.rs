@@ -259,6 +259,12 @@ pub enum EdgeStyle {
     Neon,
     Aura,
     Line,
+    Pulse,
+    Comet,
+    Equalizer,
+    Rainbow,
+    Corners,
+    DoubleNeon,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
