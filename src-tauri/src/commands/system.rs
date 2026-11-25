@@ -63,3 +63,20 @@ pub fn open_logs() -> Result<()> {
 pub fn open_settings(app: tauri::AppHandle) {
     crate::windows::open_settings(&app);
 }
+
+#[tauri::command]
+pub async fn wallpaper_videos(app: tauri::AppHandle) -> Result<Vec<String>> {
+    crate::wallpaper::videos::list(&app)
+}
+
+#[tauri::command]
+pub async fn wallpaper_add_video(app: tauri::AppHandle) -> Result<Option<String>> {
+    tokio::task::spawn_blocking(move || crate::wallpaper::videos::add(&app))
+        .await
+        .map_err(|error| crate::error::AppError::Message(error.to_string()))?
+}
+
+#[tauri::command]
+pub async fn wallpaper_remove_video(app: tauri::AppHandle, path: String) -> Result<()> {
+    crate::wallpaper::videos::remove(&app, &path)
+}

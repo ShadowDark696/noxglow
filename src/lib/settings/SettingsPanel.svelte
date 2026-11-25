@@ -79,7 +79,7 @@
     localStorage.setItem(OFFSET_KEY, JSON.stringify(offset));
   }
 
-  function writeValue(field: Field, value: boolean | number | string): void {
+  function writeValue(field: Field, value: boolean | number | string | null): void {
     const group = settingsState.current?.[field.group];
     if (typeof group !== "object" || group === null) return;
     setSettings({ [field.group]: { ...group, [field.key]: value } });

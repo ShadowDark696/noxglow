@@ -4,13 +4,14 @@
   import Slider from "@/lib/ui/Slider.svelte";
   import Switch from "@/lib/ui/Switch.svelte";
   import LookPicker from "./LookPicker.svelte";
+  import VideoPicker from "./VideoPicker.svelte";
   import type { Field } from "./schema";
 
   interface Props {
     field: Field;
     value: unknown;
     order: number;
-    onchange: (value: boolean | number | string) => void;
+    onchange: (value: boolean | number | string | null) => void;
   }
 
   let { field, value, order, onchange }: Props = $props();
@@ -22,7 +23,12 @@
   }
 </script>
 
-{#if field.key === "look"}
+{#if field.key === "customVideo"}
+  <div class="block" style:--k={order}>
+    <span class="caption">{title}</span>
+    <VideoPicker value={(value as string | null) ?? null} {onchange} />
+  </div>
+{:else if field.key === "look"}
   <div class="block" style:--k={order}>
     <span class="caption">{title}</span>
     <LookPicker value={String(value)} {onchange} />

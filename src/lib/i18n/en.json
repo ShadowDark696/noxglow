@@ -99,5 +99,9 @@
   "welcomeTrayBody": "Click the Noxglow icon at the bottom right of the screen for the player, the light, the lyrics and the wallpaper.",
   "welcomeNext": "Next",
   "welcomeDone": "Start",
-  "welcomeSkip": "Skip"
+  "welcomeSkip": "Skip",
+  "myVideos": "My videos",
+  "songVideo": "Song video",
+  "addVideo": "+ Add video",
+  "remove": "Remove"
 }

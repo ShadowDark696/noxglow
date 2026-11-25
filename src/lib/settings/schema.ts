@@ -136,6 +136,7 @@ export const sections: { id: SectionId; label: Key; fields: Field[] }[] = [
         label: "fallback",
         options: ["artwork-blur", "aurora", "system"].map((value) => ({ value, label: value })),
       },
+      { kind: "select", group: "wallpaper", key: "customVideo", label: "myVideos", options: [] },
     ],
   },
   {

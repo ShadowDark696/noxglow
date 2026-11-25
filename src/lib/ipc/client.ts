@@ -36,6 +36,9 @@ export async function invoke<K extends keyof CommandMap>(
 export const playPause = () => invoke("play_pause");
 export const openSettings = () => invoke("open_settings");
 export const openLogs = () => invoke("open_logs");
+export const wallpaperVideos = () => invoke("wallpaper_videos");
+export const addWallpaperVideo = () => invoke("wallpaper_add_video");
+export const removeWallpaperVideo = (path: string) => invoke("wallpaper_remove_video", { path });
 export const resolveConflict = (keep: ConflictChoice) => invoke("resolve_conflict", { keep });
 export const next = () => invoke("next");
 export const previous = () => invoke("previous");

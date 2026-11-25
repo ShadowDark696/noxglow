@@ -18,6 +18,7 @@ pub fn set_settings(
 ) -> Result<Settings> {
     let state = state.inner().clone();
     let mut current = state.settings();
+    let previous_custom = current.wallpaper.custom_video.clone();
     crate::settings::apply_patch(&mut current, patch)?;
     crate::settings::save(&state.config_dir, &current)?;
     if let Ok(mut slot) = state.settings.write() {
@@ -31,6 +32,18 @@ pub fn set_settings(
     );
     if let Err(error) = crate::windows::edge::sync(&app) {
         tracing::warn!(%error, "edge windows could not be synced");
+    }
+    if current.wallpaper.custom_video.is_some() {
+        crate::wallpaper::refresh_custom(&app, &state);
+    } else if previous_custom.is_some() {
+        if let Some(track) = state.now_playing().track {
+            let generation = state.generation_now();
+            let app = app.clone();
+            let state = state.clone();
+            tokio::spawn(async move {
+                crate::wallpaper::publish(&app, &state, &track, generation).await;
+            });
+        }
     }
     if let Some(window) = app.get_webview_window(crate::windows::wallpaper::LABEL) {
         if current.wallpaper.enabled {

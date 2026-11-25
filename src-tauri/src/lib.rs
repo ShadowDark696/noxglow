@@ -42,6 +42,7 @@ pub fn run() {
             crate::windows::show_desktop(app);
         }))
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             None,
@@ -93,6 +94,9 @@ pub fn run() {
             commands::system::monitors,
             commands::system::open_settings,
             commands::system::open_logs,
+            commands::system::wallpaper_videos,
+            commands::system::wallpaper_add_video,
+            commands::system::wallpaper_remove_video,
             commands::media::resolve_conflict,
         ])
         .run(tauri::generate_context!())

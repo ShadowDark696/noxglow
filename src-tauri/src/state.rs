@@ -102,6 +102,10 @@ impl AppState {
         (generation, token)
     }
 
+    pub fn generation_now(&self) -> u64 {
+        self.generation.load(Ordering::SeqCst)
+    }
+
     pub fn is_current(&self, generation: u64) -> bool {
         self.generation.load(Ordering::SeqCst) == generation
     }

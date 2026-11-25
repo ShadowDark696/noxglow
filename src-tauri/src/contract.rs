@@ -411,6 +411,8 @@ pub struct WallpaperSettings {
     pub enabled: bool,
     pub use_music_video: bool,
     pub fallback: WallpaperFallback,
+    #[serde(default)]
+    pub custom_video: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -501,6 +503,7 @@ impl Default for Settings {
                 enabled: true,
                 use_music_video: true,
                 fallback: WallpaperFallback::System,
+                custom_video: None,
             },
             lyrics: LyricsSettings {
                 enabled: true,

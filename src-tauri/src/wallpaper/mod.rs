@@ -1,6 +1,7 @@
 pub mod motion;
 pub mod proxy;
 pub mod resolver;
+pub mod videos;
 
 use crate::contract::Track;
 use crate::events::{self, Event};
@@ -33,7 +34,9 @@ pub async fn publish(app: &AppHandle, state: &AppState, track: &Track, generatio
         }
         return;
     }
-    let media = if settings.wallpaper.use_music_video {
+    let media = if let Some(path) = settings.wallpaper.custom_video.as_deref() {
+        Some(custom_media(path))
+    } else if settings.wallpaper.use_music_video {
         resolver::video(state, track).await
     } else {
         None
@@ -44,4 +47,23 @@ pub async fn publish(app: &AppHandle, state: &AppState, track: &Track, generatio
         }
         events::emit(app, Event::WallpaperMedia(media));
     }
+}
+
+pub fn custom_media(path: &str) -> crate::contract::WallpaperMedia {
+    crate::contract::WallpaperMedia {
+        kind: crate::contract::WallpaperKind::Video,
+        url: videos::asset_url(path),
+    }
+}
+
+pub fn refresh_custom(app: &AppHandle, state: &AppState) {
+    let settings = state.settings();
+    let Some(path) = settings.wallpaper.custom_video.as_deref() else {
+        return;
+    };
+    let media = Some(custom_media(path));
+    if let Ok(mut last) = LAST.lock() {
+        last.clone_from(&media);
+    }
+    events::emit(app, Event::WallpaperMedia(media));
 }

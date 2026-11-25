@@ -98,6 +98,7 @@ export const mockSettings: Settings = {
     enabled: new URLSearchParams(location.search).get("wall") !== "off",
     useMusicVideo: true,
     fallback: "aurora",
+    customVideo: null,
   },
   lyrics: {
     enabled: true,

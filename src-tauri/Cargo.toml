@@ -46,6 +46,7 @@ hex = "=0.4.3"
 md5 = "=0.8.1"
 keyring = "=4.2.0"
 discord-rich-presence = "=1.1.0"
+tauri-plugin-dialog = "=2.8.4"
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "=0.62.2", features = [

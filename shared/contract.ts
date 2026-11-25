@@ -177,6 +177,7 @@ export interface WallpaperSettings {
   enabled: boolean;
   useMusicVideo: boolean;
   fallback: WallpaperFallback;
+  customVideo: string | null;
 }
 
 export interface LyricsSettings {
@@ -290,6 +291,9 @@ export interface CommandMap {
   play_pause: { args: void; result: void };
   open_settings: { args: void; result: void };
   open_logs: { args: void; result: void };
+  wallpaper_videos: { args: void; result: string[] };
+  wallpaper_add_video: { args: void; result: string | null };
+  wallpaper_remove_video: { args: { path: string }; result: void };
   resolve_conflict: { args: { keep: ConflictChoice }; result: void };
   next: { args: void; result: void };
   previous: { args: void; result: void };

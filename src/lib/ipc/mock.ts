@@ -135,6 +135,9 @@ export async function mockInvoke<K extends keyof CommandMap>(
   const byCommand: Record<string, () => unknown> = {
     open_settings: () => undefined,
     open_logs: () => undefined,
+    wallpaper_videos: () => [],
+    wallpaper_add_video: () => null,
+    wallpaper_remove_video: () => undefined,
     resolve_conflict: () => undefined,
     play_pause: () => publishNowPlaying({ isPlaying: !nowPlaying.isPlaying }),
     next: () => shiftTrack(1),
