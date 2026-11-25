@@ -114,6 +114,8 @@ export type PlayerDesign =
   | "stage";
 
 export type EdgeColorMode = "artwork" | "custom";
+
+export type EdgeStyle = "neon" | "aura" | "line";
 export type WallpaperFallback = "artwork-blur" | "aurora" | "system";
 
 export interface EdgeSettings {
@@ -123,6 +125,7 @@ export interface EdgeSettings {
   glow: number;
   speed: number;
   colorMode: EdgeColorMode;
+  style: EdgeStyle;
   customColors: string[];
 }
 

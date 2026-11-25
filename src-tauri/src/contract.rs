@@ -254,6 +254,15 @@ pub enum EdgeColorMode {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "kebab-case")]
+pub enum EdgeStyle {
+    #[default]
+    Neon,
+    Aura,
+    Line,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "kebab-case")]
 pub enum WallpaperFallback {
     ArtworkBlur,
     Aurora,
@@ -277,6 +286,8 @@ pub struct EdgeSettings {
     pub speed: f64,
     pub color_mode: EdgeColorMode,
     pub custom_colors: Vec<String>,
+    #[serde(default)]
+    pub style: EdgeStyle,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -372,6 +383,7 @@ impl Default for Settings {
                 speed: 1.0,
                 color_mode: EdgeColorMode::Artwork,
                 custom_colors: vec!["#7c5cff".into(), "#40e0d0".into()],
+                style: EdgeStyle::Neon,
             },
             clock: ClockSettings {
                 enabled: true,

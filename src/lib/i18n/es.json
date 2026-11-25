@@ -51,5 +51,6 @@
   "empty": "Nada por aqui",
   "openSettings": "Abrir ajustes",
   "quit": "Salir",
-  "openLogs": "Abrir carpeta de logs"
+  "openLogs": "Abrir carpeta de logs",
+  "edgeStyle": "Estilo"
 }

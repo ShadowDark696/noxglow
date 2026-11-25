@@ -38,6 +38,17 @@ export const sections: { id: SectionId; label: Key; fields: Field[] }[] = [
     label: "light",
     fields: [
       { kind: "toggle", group: "edge", key: "enabled", label: "enabled", title: "Edge light" },
+      {
+        kind: "select",
+        group: "edge",
+        key: "style",
+        label: "edgeStyle",
+        options: [
+          { value: "neon", label: "Neon" },
+          { value: "aura", label: "Aura" },
+          { value: "line", label: "Line" },
+        ],
+      },
       { kind: "slider", group: "edge", key: "thickness", label: "thickness", min: 4, max: 80, step: 1 },
       { kind: "slider", group: "edge", key: "glow", label: "glow", min: 0, max: 1.5, step: 0.05 },
       { kind: "slider", group: "edge", key: "speed", label: "speed", min: 0.2, max: 3, step: 0.1 },

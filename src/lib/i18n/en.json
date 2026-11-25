@@ -51,5 +51,6 @@
   "empty": "Nothing here yet",
   "openSettings": "Open settings",
   "quit": "Quit",
-  "openLogs": "Open logs folder"
+  "openLogs": "Open logs folder",
+  "edgeStyle": "Style"
 }

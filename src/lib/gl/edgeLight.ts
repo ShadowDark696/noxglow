@@ -1,4 +1,4 @@
-import type { BeatFrame, EdgeSettings, Palette } from "@shared/contract";
+import type { BeatFrame, EdgeSettings, EdgeStyle, Palette } from "@shared/contract";
 import { Mesh, Program, Renderer, Triangle } from "ogl";
 import { hexToRgb01 } from "@/lib/color";
 
@@ -22,6 +22,7 @@ uniform float uIntensity;
 uniform float uThickness;
 uniform float uGlow;
 uniform float uSpark;
+uniform float uStyle;
 uniform vec3 uColorA;
 uniform vec3 uColorB;
 uniform vec3 uColorC;
@@ -30,11 +31,17 @@ float hash(vec2 p) {
   return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 }
 
+vec3 vivid(vec3 color) {
+  float luma = dot(color, vec3(0.299, 0.587, 0.114));
+  vec3 punchy = clamp(mix(vec3(luma), color, 2.2), 0.0, 1.0);
+  return punchy / max(max(punchy.r, max(punchy.g, punchy.b)), 0.05);
+}
+
 void main() {
   vec2 px = vUv * uResolution;
   vec2 toEdge = min(px, uResolution - px);
   vec2 half_ = uResolution * 0.5;
-  float radius = uThickness * 2.2;
+  float radius = uStyle < 0.5 ? uThickness * 1.4 : uStyle < 1.5 ? uThickness * 2.0 : 0.0;
   vec2 q = abs(px - half_) - (half_ - vec2(radius));
   float dist = max(0.0, -(length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius));
   float along = toEdge.x < toEdge.y ? px.y : px.x;
@@ -42,24 +49,47 @@ void main() {
   float flame = 0.65 + 0.35 * sin(along * 0.045 + uTime * 2.3 + lane * 3.0) * sin(along * 0.013 - uTime * 1.4);
   float perimeter = (px.x / uResolution.x + px.y / uResolution.y) * 0.5;
   float wave = 0.5 + 0.5 * sin(perimeter * 6.2831 * 1.5 + uTime * 0.6);
-  vec3 tint = mix(mix(uColorA, uColorB, wave), uColorC, 0.5 + 0.5 * sin(perimeter * 9.0 - uTime * 0.4));
-  float core = exp(-dist / max(1.0, uThickness * 0.45)) * flame;
-  float body = exp(-dist / max(1.0, uThickness)) * 0.8;
-  float halo = exp(-dist / max(1.0, uThickness * 6.0)) * 0.55 * uGlow;
+  vec3 tint = vivid(mix(mix(uColorA, uColorB, wave), uColorC, 0.5 + 0.5 * sin(perimeter * 9.0 - uTime * 0.4)));
+  float t = max(1.0, uThickness);
+  float light;
+  vec3 hot;
+  float sparkleReach;
+  if (uStyle < 0.5) {
+    float tube = 1.0 - smoothstep(t * 0.12, t * 0.4, dist);
+    float glow = exp(-dist / (t * 0.8)) * 1.1 + exp(-dist / (t * 2.2)) * 0.5 * uGlow;
+    light = (tube * 1.4 + glow) * (0.8 + 0.2 * flame);
+    hot = mix(tint, vec3(1.0), tube * 0.55);
+    sparkleReach = t * 1.6;
+  } else if (uStyle < 1.5) {
+    float body = exp(-dist / (t * 0.9)) * flame;
+    float halo = exp(-dist / (t * 2.4)) * 0.45 * uGlow;
+    light = body * 1.2 + halo;
+    hot = mix(tint, vec3(1.0), clamp(body * 0.25, 0.0, 1.0));
+    sparkleReach = t * 4.0;
+  } else {
+    float core = exp(-dist / (t * 0.45)) * flame;
+    float body = exp(-dist / t) * 0.8;
+    float halo = exp(-dist / (t * 3.2)) * 0.4 * uGlow;
+    light = core * 1.6 + body + halo;
+    hot = mix(tint, vec3(1.0, 0.92, 0.7), clamp(core * 0.7, 0.0, 1.0));
+    sparkleReach = t * 2.6;
+  }
+  vec2 drift = uStyle > 0.5 && uStyle < 1.5 ? vec2(0.0, uTime * 6.0) : vec2(0.0);
   vec2 cellSize = vec2(15.0);
-  vec2 cell = floor(px / cellSize);
-  vec2 local = fract(px / cellSize);
+  vec2 cell = floor((px + drift) / cellSize);
+  vec2 local = fract((px + drift) / cellSize);
   float seed = hash(cell + lane * 31.0);
   vec2 center = vec2(hash(cell + 3.1), hash(cell + 7.7));
   float point = smoothstep(2.2, 0.0, length(local - center) * cellSize.x);
   float twinkle = 0.5 + 0.5 * sin(uTime * 3.0 + seed * 50.0);
-  float sparkle = point * step(0.62, seed) * twinkle * exp(-dist / (uThickness * 2.6)) * (1.2 + uSpark * 1.5);
-  float light = (core * 1.6 + body + halo) * uIntensity;
-  vec3 hot = mix(tint, vec3(1.0, 0.92, 0.7), clamp(core * 0.7, 0.0, 1.0));
+  float sparkle = point * step(0.62, seed) * twinkle * exp(-dist / sparkleReach) * (1.2 + uSpark * 1.5);
+  light *= uIntensity;
   float alpha = clamp(light + sparkle * uIntensity, 0.0, 1.0);
-  outColor = vec4((hot * light + vec3(1.0, 0.86, 0.6) * sparkle * uIntensity), alpha);
+  outColor = vec4(hot * light + mix(tint, vec3(1.0), 0.5) * sparkle * uIntensity, alpha);
 }
 `;
+
+const STYLES: Record<EdgeStyle, number> = { neon: 0, aura: 1, line: 2 };
 
 export class EdgeLight {
   readonly canvas: HTMLCanvasElement;
@@ -95,6 +125,7 @@ export class EdgeLight {
         uThickness: { value: 24 },
         uGlow: { value: 0.7 },
         uSpark: { value: 0 },
+        uStyle: { value: 0 },
         uColorA: { value: [0.48, 0.36, 1] },
         uColorB: { value: [1, 0.48, 0.85] },
         uColorC: { value: [0.23, 0.18, 0.56] },
@@ -142,6 +173,7 @@ export class EdgeLight {
     this.settings = settings;
     this.program.uniforms.uThickness!.value = settings.thickness * this.scale;
     this.program.uniforms.uGlow!.value = settings.glow;
+    this.program.uniforms.uStyle!.value = STYLES[settings.style] ?? 0;
     this.wake();
   }
 
