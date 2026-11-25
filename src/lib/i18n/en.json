@@ -75,5 +75,11 @@
   "fxWide": "Wide stereo",
   "fxEcho": "Echo",
   "fxCustom": "Custom",
-  "fxNote": "Effects work on YouTube Music and SoundCloud in the browser."
+  "fxNote": "Effects work on YouTube Music and SoundCloud in the browser.",
+  "lyricSearch": "Find other lyrics",
+  "lyricSearchHint": "Artist and song",
+  "lyricSearchEmpty": "Nothing found",
+  "lyricSynced": "Synced",
+  "lyricPlain": "Plain",
+  "lyricUse": "Use these"
 }

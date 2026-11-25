@@ -2,6 +2,7 @@ import type {
   BeatFrame,
   CommandMap,
   EventMap,
+  Lyrics,
   NowPlaying,
   Playlist,
   RepeatMode,
@@ -30,6 +31,7 @@ interface MockInput {
   playlist?: Playlist;
   id?: string;
   track?: Track;
+  lyrics?: Lyrics;
   [key: string]: unknown;
 }
 
@@ -154,7 +156,8 @@ export async function mockInvoke<K extends keyof CommandMap>(
     get_settings: () => settings,
     set_settings: () => mergeSettings(input.patch ?? {}),
     set_source: () => mergeSettings(input.source ? { source: input.source } : {}),
-    lyrics_search: () => [mockLyrics],
+    lyrics_search: () => [mockLyrics, { ...mockLyrics, synced: false, source: "genius" }],
+    lyrics_apply: () => emit("lyrics", input.lyrics ?? null),
     playlists_list: () => playlists,
     playlist_save: () => {
       const playlist = input.playlist;

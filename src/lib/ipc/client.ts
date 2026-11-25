@@ -1,4 +1,4 @@
-import type { CommandMap, ConflictChoice, EventMap } from "@shared/contract";
+import type { CommandMap, ConflictChoice, EventMap, Lyrics } from "@shared/contract";
 import { invoke as tauriInvoke, isTauri } from "@tauri-apps/api/core";
 import { listen as tauriListen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -65,3 +65,4 @@ export const savePlaylist = (playlist: CommandMap["playlist_save"]["args"]["play
 export const deletePlaylist = (id: string) => invoke("playlist_delete", { id });
 export const importPlaylist = (url: string) => invoke("playlist_import", { url });
 export const searchLyrics = (query: string) => invoke("lyrics_search", { query });
+export const applyLyrics = (lyrics: Lyrics) => invoke("lyrics_apply", { lyrics });

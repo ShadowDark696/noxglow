@@ -300,6 +300,7 @@ export interface CommandMap {
   set_settings: { args: { patch: Partial<Settings> }; result: Settings };
   set_source: { args: { source: SourceId }; result: void };
   lyrics_search: { args: { query: string }; result: Lyrics[] };
+  lyrics_apply: { args: { lyrics: Lyrics }; result: void };
   playlists_list: { args: void; result: Playlist[] };
   playlist_save: { args: { playlist: Playlist }; result: Playlist[] };
   playlist_delete: { args: { id: string }; result: Playlist[] };

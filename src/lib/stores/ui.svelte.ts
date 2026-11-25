@@ -9,7 +9,8 @@ export type PanelName =
   | "source"
   | "volume"
   | "more"
-  | "settings";
+  | "settings"
+  | "lyric-search";
 
 const LYRICS_KEY = "noxglow.lyricsOpen";
 

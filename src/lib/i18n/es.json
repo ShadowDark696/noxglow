@@ -75,5 +75,11 @@
   "fxWide": "Estéreo amplio",
   "fxEcho": "Eco",
   "fxCustom": "Personalizado",
-  "fxNote": "Los efectos funcionan con YouTube Music y SoundCloud en el navegador."
+  "fxNote": "Los efectos funcionan con YouTube Music y SoundCloud en el navegador.",
+  "lyricSearch": "Buscar otra letra",
+  "lyricSearchHint": "Artista y canción",
+  "lyricSearchEmpty": "No se encontró nada",
+  "lyricSynced": "Sincronizada",
+  "lyricPlain": "Sin tiempos",
+  "lyricUse": "Usar esta"
 }
