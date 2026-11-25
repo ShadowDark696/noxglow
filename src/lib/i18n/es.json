@@ -53,5 +53,9 @@
   "quit": "Salir",
   "openLogs": "Abrir carpeta de logs",
   "edgePlace": "Ubicación",
-  "edgeStyle": "Estilo"
+  "edgeStyle": "Estilo",
+  "conflictTitle": "Hay música sonando en dos lugares",
+  "conflictDetail": "{here} y {there} están sonando a la vez.",
+  "conflictKeep": "Seguir con {name}",
+  "conflictBoth": "Dejar ambas"
 }

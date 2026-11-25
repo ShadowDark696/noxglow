@@ -82,6 +82,12 @@ function publishSnapshot(): void {
   emit("wallpaper-media", { kind: "image", url: mockWallpaperUrl });
   emit("settings", settings);
   emit("power", { onBattery: false, fullscreenApp: false });
+  if (new URLSearchParams(location.search).has("conflict")) {
+    setTimeout(
+      () => emit("conflict", { here: nowPlaying.track?.source ?? "ytmusic", there: "Spotify" }),
+      1200,
+    );
+  }
 }
 
 function ensureRunning(): void {
@@ -127,6 +133,7 @@ export async function mockInvoke<K extends keyof CommandMap>(
   const byCommand: Record<string, () => unknown> = {
     open_settings: () => undefined,
     open_logs: () => undefined,
+    resolve_conflict: () => undefined,
     play_pause: () => publishNowPlaying({ isPlaying: !nowPlaying.isPlaying }),
     next: () => shiftTrack(1),
     previous: () => shiftTrack(-1),

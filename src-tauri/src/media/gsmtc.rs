@@ -163,6 +163,31 @@ fn thumbnail(session: &Session) -> Option<Vec<u8>> {
     Some(buffer)
 }
 
+fn app_name(session: &Session) -> String {
+    let id = session
+        .SourceAppUserModelId()
+        .map(|value| value.to_string_lossy())
+        .unwrap_or_default();
+    let tail = id.rsplit(['\\', '!']).next().unwrap_or(&id);
+    let name = tail.trim_end_matches(".exe").trim_end_matches(".EXE");
+    let short = name.rsplit('.').next().unwrap_or(name);
+    if short.is_empty() {
+        "Otra app".into()
+    } else {
+        short.to_string()
+    }
+}
+
+fn elsewhere() -> Option<Session> {
+    initialize_com();
+    let manager: Manager = Manager::RequestAsync().ok()?.join().ok()?;
+    let sessions = manager.GetSessions().ok()?;
+    let size = sessions.Size().ok()?;
+    (0..size)
+        .filter_map(|index| sessions.GetAt(index).ok())
+        .find(|session| is_playing(session) && usable(session))
+}
+
 fn apply<F>(action: F) -> Result<()>
 where
     F: FnOnce(&Session) -> windows::core::Result<bool>,
@@ -200,6 +225,21 @@ impl MediaSource for WindowsMedia {
             volume: 0.7,
             liked: false,
         })
+    }
+
+    fn playing_elsewhere(&self) -> Option<String> {
+        elsewhere().map(|session| app_name(&session))
+    }
+
+    fn pause_elsewhere(&self) -> Result<()> {
+        let Some(session) = elsewhere() else {
+            return Ok(());
+        };
+        session
+            .TryPauseAsync()
+            .and_then(|operation| operation.join())
+            .map_err(map_error)?;
+        Ok(())
     }
 
     fn artwork(&self) -> Option<Vec<u8>> {

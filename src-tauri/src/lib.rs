@@ -90,6 +90,7 @@ pub fn run() {
             commands::system::monitors,
             commands::system::open_settings,
             commands::system::open_logs,
+            commands::media::resolve_conflict,
         ])
         .run(tauri::generate_context!())
         .expect("noxglow failed to start");

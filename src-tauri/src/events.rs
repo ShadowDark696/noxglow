@@ -1,5 +1,6 @@
 use crate::contract::{
-    Album, BeatFrame, Lyrics, NowPlaying, Palette, PowerState, Settings, Track, WallpaperMedia,
+    Album, BeatFrame, Conflict, Lyrics, NowPlaying, Palette, PowerState, Settings, Track,
+    WallpaperMedia,
 };
 use std::sync::OnceLock;
 use tauri::{AppHandle, Emitter};
@@ -16,6 +17,7 @@ pub enum Event {
     WallpaperMedia(Option<WallpaperMedia>),
     Settings(Settings),
     Power(PowerState),
+    Conflict(Conflict),
 }
 
 pub fn install(app: &AppHandle) {
@@ -48,6 +50,7 @@ fn deliver(app: &AppHandle, event: Event) {
         Event::WallpaperMedia(payload) => app.emit("wallpaper-media", payload),
         Event::Settings(payload) => app.emit("settings", payload),
         Event::Power(payload) => app.emit("power", payload),
+        Event::Conflict(payload) => app.emit("conflict", payload),
     };
     if let Err(error) = result {
         tracing::warn!(%error, "event delivery failed");

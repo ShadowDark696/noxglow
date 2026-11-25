@@ -53,5 +53,9 @@
   "quit": "Quit",
   "openLogs": "Open logs folder",
   "edgePlace": "Placement",
-  "edgeStyle": "Style"
+  "edgeStyle": "Style",
+  "conflictTitle": "Music is playing in two places",
+  "conflictDetail": "{here} and {there} are both playing.",
+  "conflictKeep": "Keep {name}",
+  "conflictBoth": "Keep both"
 }

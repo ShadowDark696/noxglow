@@ -210,3 +210,18 @@ pub async fn like(app: AppHandle, track: Track) -> Result<bool> {
 pub async fn liked_tracks(state: State<'_, Arc<AppState>>) -> Result<Vec<Track>> {
     crate::playlists::liked_tracks(state.inner())
 }
+
+#[tauri::command]
+pub async fn resolve_conflict(app: AppHandle, keep: crate::contract::ConflictChoice) -> Result<()> {
+    use crate::contract::ConflictChoice;
+    match keep {
+        ConflictChoice::Here => {
+            tokio::task::spawn_blocking(|| media::current().pause_elsewhere())
+                .await
+                .map_err(|error| crate::error::AppError::Message(error.to_string()))??;
+        }
+        ConflictChoice::There => pause_from(&app)?,
+        ConflictChoice::Both => crate::media::conflict::keep_both(),
+    }
+    Ok(())
+}

@@ -1,4 +1,4 @@
-import type { CommandMap, EventMap } from "@shared/contract";
+import type { CommandMap, ConflictChoice, EventMap } from "@shared/contract";
 import { invoke as tauriInvoke, isTauri } from "@tauri-apps/api/core";
 import { listen as tauriListen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -36,6 +36,7 @@ export async function invoke<K extends keyof CommandMap>(
 export const playPause = () => invoke("play_pause");
 export const openSettings = () => invoke("open_settings");
 export const openLogs = () => invoke("open_logs");
+export const resolveConflict = (keep: ConflictChoice) => invoke("resolve_conflict", { keep });
 export const next = () => invoke("next");
 export const previous = () => invoke("previous");
 export const seek = (positionMs: number) => invoke("seek", { positionMs });

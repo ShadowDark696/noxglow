@@ -1,4 +1,5 @@
 pub mod browser_bridge;
+pub mod conflict;
 pub mod pipeline;
 
 #[cfg(target_os = "macos")]
@@ -25,6 +26,12 @@ pub trait MediaSource: Send + Sync {
     fn seek(&self, position_ms: u64) -> Result<()>;
     fn set_shuffle(&self, value: bool) -> Result<()>;
     fn set_repeat(&self, value: RepeatMode) -> Result<()>;
+    fn playing_elsewhere(&self) -> Option<String> {
+        None
+    }
+    fn pause_elsewhere(&self) -> Result<()> {
+        Ok(())
+    }
 }
 
 pub fn current() -> &'static dyn MediaSource {
@@ -48,9 +55,11 @@ pub fn spawn(app: AppHandle) {
         let mut last_key = String::new();
         loop {
             if is_browser_active(&app) || is_local_active(&app) {
-                tokio::time::sleep(Duration::from_millis(400)).await;
+                check_conflict(&app, source).await;
+                tokio::time::sleep(Duration::from_millis(1500)).await;
                 continue;
             }
+            conflict::clear();
             let snapshot = tokio::task::spawn_blocking(move || source.now_playing()).await;
             match snapshot {
                 Ok(Ok(mut playing)) => {
@@ -82,6 +91,34 @@ pub fn spawn(app: AppHandle) {
             tokio::time::sleep(Duration::from_millis(1000)).await;
         }
     });
+}
+
+async fn check_conflict(app: &AppHandle, source: &'static dyn MediaSource) {
+    let here = app.state::<Arc<AppState>>().now_playing();
+    if !here.is_playing {
+        return;
+    }
+    let other = tokio::task::spawn_blocking(move || source.playing_elsewhere())
+        .await
+        .ok()
+        .flatten();
+    let Some(there) = other else {
+        conflict::clear();
+        return;
+    };
+    if !conflict::should_raise(&there) {
+        return;
+    }
+    let label = here
+        .track
+        .as_ref()
+        .map(|track| track.source.as_str().to_string())
+        .unwrap_or_default();
+    tracing::info!(here = %label, there = %there, "music playing in two places");
+    events::emit(
+        app,
+        Event::Conflict(crate::contract::Conflict { here: label, there }),
+    );
 }
 
 fn is_browser_active(app: &AppHandle) -> bool {

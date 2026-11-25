@@ -3,6 +3,7 @@
   import Clock from "@/lib/clock/Clock.svelte";
   import Backdrop from "@/lib/gl/Backdrop.svelte";
   import { applyGlassSettings } from "@/lib/glass/glassContext";
+  import ConflictPrompt from "@/lib/player/ConflictPrompt.svelte";
   import DesignHost from "@/lib/player/DesignHost.svelte";
   import { startStores } from "@/lib/stores/bootstrap";
   import { settingsState } from "@/lib/stores/settings.svelte";
@@ -48,6 +49,7 @@
     {#if showPlayer}
       <DesignHost />
     {/if}
+    <ConflictPrompt />
   </main>
 {/if}
 

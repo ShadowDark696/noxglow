@@ -235,6 +235,13 @@ export interface MonitorInfo {
   primary: boolean;
 }
 
+export interface Conflict {
+  here: string;
+  there: string;
+}
+
+export type ConflictChoice = "here" | "there" | "both";
+
 export interface EventMap {
   "now-playing": NowPlaying;
   palette: Palette;
@@ -245,12 +252,14 @@ export interface EventMap {
   "wallpaper-media": WallpaperMedia | null;
   settings: Settings;
   power: PowerState;
+  conflict: Conflict;
 }
 
 export interface CommandMap {
   play_pause: { args: void; result: void };
   open_settings: { args: void; result: void };
   open_logs: { args: void; result: void };
+  resolve_conflict: { args: { keep: ConflictChoice }; result: void };
   next: { args: void; result: void };
   previous: { args: void; result: void };
   seek: { args: { positionMs: number }; result: void };
