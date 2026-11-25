@@ -17,6 +17,8 @@
   import { createClock, resetClock, stepClock } from "./clock";
   import LiquidLyrics from "./LiquidLyrics.svelte";
   import InterludeDots from "./InterludeDots.svelte";
+  import LyricFxLayer from "./LyricFxLayer.svelte";
+  import type { LyricFxMode } from "@/lib/gl/lyricFx";
   import "./looks.css";
   import "./looks-video.css";
 
@@ -34,6 +36,7 @@
   const backing = $derived(vocal?.background ? estimateWords(vocal.background) : []);
   const isSingleWord = $derived(look.id === "word-pop");
   const isLiquid = $derived(look.id === "liquid");
+  const fxMode = $derived(look.renderer === "webgl" ? (look.id as LyricFxMode) : undefined);
   const currentWord = $derived([...words].reverse().find((word) => word.startMs <= positionMs) ?? words[0]);
   const shownWords = $derived(isSingleWord ? (currentWord ? [currentWord] : []) : words);
   const byLetter = $derived(letterLooks.has(look.id));
@@ -157,6 +160,9 @@
         </div>
       {/key}
     {/if}
+  {/if}
+  {#if fxMode && lines.length > 0 && !isLiquid}
+    <LyricFxLayer mode={fxMode} />
   {/if}
 </section>
 
