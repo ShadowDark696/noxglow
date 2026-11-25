@@ -12,6 +12,8 @@ const ENGINE_SHA: &str = "ecca07b277d943e9b9f4712856a144b857271a6b333104e511e198
 const MODEL_URL: &str = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin";
 const MODEL_SHA: &str = "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe";
 const RATE: u32 = 16_000;
+const STALL: std::time::Duration = std::time::Duration::from_secs(20);
+const CEILING: std::time::Duration = std::time::Duration::from_secs(600);
 
 pub struct HeardWord {
     pub start_ms: u64,
@@ -73,14 +75,28 @@ async fn download(
     target: &Path,
     progress: impl Fn(f64),
 ) -> Result<()> {
-    let response = http.get(url).send().await?.error_for_status()?;
+    let response = http
+        .get(url)
+        .timeout(CEILING)
+        .send()
+        .await?
+        .error_for_status()?;
     let size = response.content_length().unwrap_or(0).max(1) as f64;
     let partial = target.with_extension("part");
     let mut file = tokio::fs::File::create(&partial).await?;
     let mut hasher = Sha256::new();
     let mut received = 0u64;
     let mut stream = response.bytes_stream();
-    while let Some(chunk) = stream.next().await {
+    loop {
+        let Ok(next) = tokio::time::timeout(STALL, stream.next()).await else {
+            let _ = tokio::fs::remove_file(&partial).await;
+            return Err(AppError::Message(
+                "La descarga se trabo, proba de nuevo".into(),
+            ));
+        };
+        let Some(chunk) = next else {
+            break;
+        };
         let chunk = chunk?;
         hasher.update(&chunk);
         file.write_all(&chunk).await?;
