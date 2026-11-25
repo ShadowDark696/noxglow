@@ -47,7 +47,9 @@
     const duration = element && Number.isFinite(element.duration) ? Math.round(element.duration * 1000) : 0;
     const position =
       element && Number.isFinite(element.currentTime) ? Math.round(element.currentTime * 1000) : 0;
-    const playing = element ? !element.paused : navigator.mediaSession.playbackState === "playing";
+    const playing = element
+      ? !element.paused && (element.readyState >= 3 || element.currentTime > 0)
+      : navigator.mediaSession.playbackState === "playing";
     return {
       track: {
         id: `${source}:${videoId() || `${metadata.title}|${metadata.artist || ""}`}`,

@@ -117,10 +117,16 @@ async function sendToPlayerTab(payload) {
 
 function keepPlaying() {
   let tries = 0;
+  let stalled = 0;
   const tick = () => {
     const player = document.querySelector("#movie_player");
     const state = player && typeof player.getPlayerState === "function" ? player.getPlayerState() : -2;
     if (state === 1) return;
+    if (state === 3) stalled += 1;
+    if (stalled >= 6 && typeof player.seekTo === "function") {
+      player.seekTo(player.getCurrentTime(), true);
+      stalled = 0;
+    }
     if (state !== 3 && player && typeof player.playVideo === "function") player.playVideo();
     tries += 1;
     if (tries < 20) setTimeout(tick, 500);
@@ -172,7 +178,10 @@ async function wakeIfStuck(tabId) {
     await sleep(2000);
     const result = await probe(tabId);
     ack("wake", `check ${check} ${JSON.stringify(result)}`);
-    if (!result || result.playing || !result.hidden) return;
+    if (!result || result.playing) return;
+    if (!result.hidden) {
+      chrome.scripting.executeScript({ target: { tabId }, world: "MAIN", func: keepPlaying }).catch(() => {});
+    }
   }
   if (woken.has(tabId)) return;
   woken.add(tabId);
