@@ -245,7 +245,7 @@
     text-transform: uppercase;
     line-height: 0.92;
     letter-spacing: -0.01em;
-    --fit: min(1.15, 7 / var(--n, 1));
+    --fit: min(1.15, 5 / var(--n, 1));
   }
 
   .look-negative-stack .lyric-word {
