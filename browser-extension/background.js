@@ -308,13 +308,17 @@ function startWhenLoaded(tabId) {
   setTimeout(() => chrome.tabs.onUpdated.removeListener(onUpdated), 30000);
 }
 
+let connecting = false;
+
 async function connect() {
-  if (socket && (socket.readyState === 0 || socket.readyState === 1)) return;
-  const token = await readToken();
-  socket = new WebSocket(BRIDGE_URL);
+  if (connecting || (socket && (socket.readyState === 0 || socket.readyState === 1))) return;
+  connecting = true;
+  const token = await readToken().finally(() => (connecting = false));
+  const opened = new WebSocket(BRIDGE_URL);
+  socket = opened;
   socket.addEventListener("open", () => {
     attempts = 0;
-    socket.send(JSON.stringify({ type: "hello", token }));
+    opened.send(JSON.stringify({ type: "hello", token }));
     chrome.action.setBadgeText({ text: "" });
   });
   socket.addEventListener("message", (event) => {
