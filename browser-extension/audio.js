@@ -30,7 +30,16 @@ async function grabTrackAudio(request) {
       return !seconds || Math.abs(duration - seconds) < 3;
     });
     const url = matching.pop();
-    if (!url) return { error: "no audio stream found in the page" };
+    if (!url) {
+      const all = performance.getEntriesByType("resource");
+      const video = all.map((entry) => entry.name).filter((name) => name.includes("googlevideo.com"));
+      const keys = video.length
+        ? Array.from(new URL(video[video.length - 1]).searchParams.keys()).join(",")
+        : "";
+      return {
+        error: `no audio stream found (resources ${all.length}, googlevideo ${video.length}, audio ${candidates.length}, keys ${keys})`,
+      };
+    }
     const total = Number(url.searchParams.get("clen") || 0);
     ["range", "rn", "rbuf", "ump", "srfvp"].forEach((key) => url.searchParams.delete(key));
     url.searchParams.set("range", `0-${total > 0 ? total - 1 : 199999999}`);

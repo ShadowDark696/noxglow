@@ -1,4 +1,7 @@
 (() => {
+  try {
+    performance.setResourceTimingBufferSize(5000);
+  } catch {}
   const HOSTS = [
     ["music.youtube.com", "ytmusic"],
     ["soundcloud.com", "soundcloud"],
