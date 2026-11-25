@@ -277,6 +277,10 @@
     transform: translate3d(0, -2px, 0) scale(1.03);
   }
 
+  .line.active {
+    --dim: rgba(255, 255, 255, 0.5);
+  }
+
   .line.active .vocal {
     background: none;
     -webkit-text-fill-color: currentColor;
@@ -297,7 +301,7 @@
     background: linear-gradient(
       to right,
       var(--bright) calc(var(--syl-progress) * 1%),
-      var(--dim) calc(var(--syl-progress) * 1% + 20%),
+      var(--dim) calc(var(--syl-progress) * 1% + max(20%, 0.9em)),
       var(--dim) 100%
     );
     -webkit-background-clip: text;
@@ -331,7 +335,7 @@
     background: linear-gradient(
       to right,
       var(--bright) calc(var(--letter-progress) * 1%),
-      var(--dim) calc(var(--letter-progress) * 1% + 20%),
+      var(--dim) calc(var(--letter-progress) * 1% + max(20%, 0.9em)),
       var(--dim) 100%
     );
     -webkit-background-clip: text;
