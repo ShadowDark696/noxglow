@@ -88,5 +88,16 @@
   "minutesAgo": "{n} min ago",
   "hoursAgo": "{n} h ago",
   "daysAgo": "{n} d ago",
-  "justNow": "now"
+  "justNow": "now",
+  "welcomeTitle": "Welcome to Noxglow",
+  "welcomeBody": "Your desktop now follows the music: a light around the screen, lyrics that move with the song and a wallpaper that matches it.",
+  "welcomePlayTitle": "Play something",
+  "welcomePlayBody": "Put on music in Spotify, YouTube Music, SoundCloud or your own files. Noxglow picks it up by itself; for the browser, install the extension.",
+  "welcomeOwnTitle": "Make it yours",
+  "welcomeOwnBody": "Drag the player anywhere, pick a design and a lyrics look, and choose a style for the edge light in Settings.",
+  "welcomeTrayTitle": "Always one click away",
+  "welcomeTrayBody": "Click the Noxglow icon at the bottom right of the screen for the player, the light, the lyrics and the wallpaper.",
+  "welcomeNext": "Next",
+  "welcomeDone": "Start",
+  "welcomeSkip": "Skip"
 }

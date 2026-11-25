@@ -5,6 +5,7 @@
   import { applyGlassSettings } from "@/lib/glass/glassContext";
   import ConflictPrompt from "@/lib/player/ConflictPrompt.svelte";
   import DesignHost from "@/lib/player/DesignHost.svelte";
+  import WelcomeTour from "@/lib/player/WelcomeTour.svelte";
   import { startStores } from "@/lib/stores/bootstrap";
   import { settingsState } from "@/lib/stores/settings.svelte";
   import { closePanel } from "@/lib/stores/ui.svelte";
@@ -50,6 +51,7 @@
       <DesignHost />
     {/if}
     <ConflictPrompt />
+    <WelcomeTour />
   </main>
 {/if}
 
