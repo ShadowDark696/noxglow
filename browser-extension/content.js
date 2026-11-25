@@ -345,27 +345,30 @@
       element.currentTime = 0;
       element.play().catch(() => {});
       recorder.start(1000);
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        clearInterval(timer);
+        recorder.stop();
+      };
+      element.addEventListener("ended", finish, { once: true });
       const timer = setInterval(() => {
         const duration = Number.isFinite(element.duration) ? element.duration : 0;
         const now = element.currentTime;
-        if (
-          startDuration &&
-          Number.isFinite(element.duration) &&
-          Math.abs(element.duration - startDuration) > 2
-        )
-          failure = new Error(
-            `song changed (${Math.round(startDuration)}s to ${Math.round(element.duration)}s)`,
-          );
+        const switched = startDuration && duration && Math.abs(duration - startDuration) > 2;
+        if (switched && last >= startDuration - 4) {
+          finish();
+          return;
+        }
+        if (switched) failure = new Error("the song changed while listening");
         else if (Math.abs(now - last) > 4 && !element.paused)
           failure = new Error("the song was moved while listening");
         if (element.paused && recorder.state === "recording") recorder.pause();
         if (!element.paused && recorder.state === "paused") recorder.resume();
         last = now;
         sendAudio({ id, progress: duration ? now / duration : 0 });
-        if (failure || element.ended || (duration && now >= duration - 0.4)) {
-          clearInterval(timer);
-          recorder.stop();
-        }
+        if (failure || element.ended || (duration && now >= duration - 0.4)) finish();
       }, 1000);
     });
 
