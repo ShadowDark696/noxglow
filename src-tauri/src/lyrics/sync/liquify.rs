@@ -1,5 +1,5 @@
 use super::engine;
-use crate::contract::{LyricLine, LyricWord, Lyrics};
+use crate::contract::{LyricLine, LyricWord, Lyrics, Track};
 use crate::error::{AppError, Result};
 use serde::Deserialize;
 use std::path::PathBuf;
@@ -65,7 +65,12 @@ fn words(items: Vec<Word>) -> Vec<LyricWord> {
         .collect()
 }
 
-pub async fn align(lyrics: &Lyrics, samples: &[i16], stage: impl Fn(&str)) -> Result<Lyrics> {
+pub async fn align(
+    track: &Track,
+    lyrics: &Lyrics,
+    samples: &[i16],
+    stage: impl Fn(&str),
+) -> Result<Lyrics> {
     let base =
         root().ok_or_else(|| AppError::Message("No encontre el alineador de Liquify".into()))?;
     let work =
@@ -84,7 +89,8 @@ pub async fn align(lyrics: &Lyrics, samples: &[i16], stage: impl Fn(&str)) -> Re
         .join("\n");
     tokio::fs::write(&text, joined).await?;
     tokio::fs::write(&script, BRIDGE).await?;
-    let result = tokio::time::timeout(LIMIT, run(&base, &script, &audio, &text, stage)).await;
+    let result =
+        tokio::time::timeout(LIMIT, run(&base, &[&script, &audio, &text], track, stage)).await;
     let _ = tokio::fs::remove_dir_all(&work).await;
     let output = result.map_err(|_| AppError::Message("El alineador tardo demasiado".into()))??;
     if output.verdict.as_deref() == Some("dudosa") {
@@ -117,9 +123,8 @@ pub async fn align(lyrics: &Lyrics, samples: &[i16], stage: impl Fn(&str)) -> Re
 
 async fn run(
     base: &std::path::Path,
-    script: &std::path::Path,
-    audio: &std::path::Path,
-    text: &std::path::Path,
+    files: &[&std::path::Path; 3],
+    track: &Track,
     stage: impl Fn(&str),
 ) -> Result<Output> {
     let mut command = tokio::process::Command::new(python(base));
@@ -127,9 +132,10 @@ async fn run(
         .current_dir(base)
         .env("PYTHONPATH", base)
         .env("PYTHONIOENCODING", "utf-8")
-        .arg(script)
-        .arg(audio)
-        .arg(text)
+        .args(files)
+        .arg(&track.title)
+        .arg(&track.artist)
+        .arg((track.duration_ms as f64 / 1000.0).to_string())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .kill_on_drop(true);
@@ -142,7 +148,9 @@ async fn run(
     let mut reader = BufReader::new(stdout).lines();
     let mut output = None;
     while let Some(line) = reader.next_line().await? {
-        if let Some(name) = line.strip_prefix("stage:") {
+        if let Some(path) = line.strip_prefix("saved:") {
+            tracing::info!(path, "lyrics saved to the liquify database");
+        } else if let Some(name) = line.strip_prefix("stage:") {
             stage(name);
         } else if let Some(json) = line.strip_prefix("result:") {
             output = Some(serde_json::from_str::<Output>(json)?);

@@ -57,7 +57,8 @@ async fn steps(app: &AppHandle, state: &AppState, lyrics: &Lyrics) -> Result<Lyr
         report(app, LyricSyncStage::Listen, 0.0, None);
         let samples = capture::request(state).await?;
         report(app, LyricSyncStage::Transcribe, 0.0, None);
-        return liquify::align(lyrics, &samples, |name| {
+        let track = state.now_playing().track.ok_or(AppError::NoSession)?;
+        return liquify::align(&track, lyrics, &samples, |name| {
             if name == "alinear" {
                 report(app, LyricSyncStage::Align, 0.0, None);
             }

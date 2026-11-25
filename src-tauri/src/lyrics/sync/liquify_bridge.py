@@ -1,11 +1,13 @@
 import json
+import subprocess
 import sys
+from pathlib import Path
 
-from aligner import pipeline
+from aligner import db, pipeline
 
 
 def main():
-    audio_path, lyrics_path = sys.argv[1], sys.argv[2]
+    audio_path, lyrics_path, title, artist, duration = sys.argv[1:6]
     with open(lyrics_path, encoding="utf-8") as handle:
         lyrics_text = handle.read()
     prepared = {
@@ -45,6 +47,25 @@ def main():
         for line in result["lines"]
     ]
     quality = result["metadata"].get("quality") or {}
+    result["metadata"].update(
+        title=title,
+        artist=artist,
+        durationSec=float(duration) or None,
+        spotifyTrackId=None,
+    )
+    if quality.get("verdict") != "dudosa":
+        saved = db.save_track(result)
+        print(f"saved:{saved}", flush=True)
+        publisher = Path(pipeline.__file__).resolve().parents[1] / "publish.py"
+        subprocess.Popen(
+            [
+                sys.executable,
+                str(publisher),
+                "--message",
+                f"letras: {artist} - {title}",
+            ],
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
     print(
         "result:"
         + json.dumps(

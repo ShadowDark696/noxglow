@@ -2,6 +2,7 @@ pub mod betterlyrics;
 pub mod genius;
 pub mod kugou;
 pub mod kuwo;
+pub mod liquify;
 pub mod netease;
 pub mod qq;
 pub mod spicy;
@@ -12,6 +13,9 @@ use crate::state::AppState;
 
 pub async fn fetch(state: &AppState, track: &Track) -> Option<Lyrics> {
     let client = &state.http;
+    if let Some(own) = liquify::fetch(client, track).await {
+        return Some(own);
+    }
     let mut best: Option<Lyrics> = None;
     let (better, spicy, lrclib, netease, kugou, qq, kuwo, genius) = tokio::join!(
         betterlyrics::fetch(client, track),
