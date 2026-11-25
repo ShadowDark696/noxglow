@@ -367,7 +367,7 @@ impl Default for Settings {
             edge: EdgeSettings {
                 enabled: true,
                 per_monitor: HashMap::new(),
-                thickness: 6.0,
+                thickness: 24.0,
                 glow: 0.8,
                 speed: 1.0,
                 color_mode: EdgeColorMode::Artwork,
