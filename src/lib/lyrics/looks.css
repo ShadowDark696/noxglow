@@ -277,6 +277,85 @@
     transform: scale(1.08);
   }
 
+  .look-word-block {
+    --fill: #fff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.02em;
+    line-height: 0.92;
+    text-transform: uppercase;
+  }
+
+  .look-word-block .lyric-word {
+    display: block;
+    font-family: Georgia, serif;
+    font-size: 1em;
+    clip-path: inset(0 0 100% 0);
+    transition:
+      clip-path 260ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 260ms ease;
+  }
+
+  .look-word-block .lyric-word:nth-child(8n + 2) {
+    align-self: flex-start;
+    font-family: Impact, "Arial Black", sans-serif;
+    font-size: 1.45em;
+    letter-spacing: 0.02em;
+  }
+
+  .look-word-block .lyric-word:nth-child(8n + 3) {
+    align-self: flex-end;
+    font-family: "Segoe Print", cursive;
+    font-size: 0.8em;
+    text-transform: none;
+  }
+
+  .look-word-block .lyric-word:nth-child(8n + 4) {
+    font-family: Bahnschrift, "Arial Narrow", sans-serif;
+    font-size: 1.7em;
+    font-weight: 300;
+    letter-spacing: 0.12em;
+  }
+
+  .look-word-block .lyric-word:nth-child(8n + 5) {
+    align-self: flex-start;
+    font-family: Consolas, monospace;
+    font-size: 0.75em;
+    text-transform: lowercase;
+  }
+
+  .look-word-block .lyric-word:nth-child(8n + 6) {
+    align-self: flex-end;
+    font-family: Constantia, Palatino, serif;
+    font-size: 1.3em;
+    font-style: italic;
+    text-transform: none;
+  }
+
+  .look-word-block .lyric-word:nth-child(8n + 7) {
+    font-family: Gabriola, Palatino, serif;
+    font-size: 1.6em;
+    text-transform: none;
+  }
+
+  .look-word-block .lyric-word:nth-child(8n) {
+    align-self: flex-start;
+    font-family: "Arial Black", Impact, sans-serif;
+    font-size: 1.1em;
+    -webkit-text-stroke: 0.03em #fff;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .look-word-block .lyric-word[data-state="now"],
+  .look-word-block .lyric-word[data-state="past"] {
+    clip-path: inset(0 0 0 0);
+  }
+
+  .look-word-block .lyric-word[data-state="past"] {
+    opacity: 0.85;
+  }
+
   .look-word-pile {
     --fill: #fff;
     font-weight: 900;

@@ -101,6 +101,7 @@ export const kineticLooks: LyricLook[] = [
   look("glow-stack", "Glow Stack", "blurIn", "blur", 620),
   look("word-pop", "Word Pop", "pop", "shrink", 260),
   look("kinetic", "Kinetic", "fade", "fade", 360),
+  look("word-block", "Word Block", "fade", "blur", 420),
 ];
 
 export const videoLooks: LyricLook[] = [
