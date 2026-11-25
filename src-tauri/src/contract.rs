@@ -286,6 +286,45 @@ pub enum EdgeStyle {
     Snow,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "kebab-case")]
+pub enum EffectPreset {
+    #[default]
+    Original,
+    BassBoost,
+    Treble,
+    Vocal,
+    Acoustic,
+    Electronic,
+    HipHop,
+    Pop,
+    Rock,
+    LateNight,
+    Nightcore,
+    Slowed,
+    EightD,
+    NextRoom,
+    WideStereo,
+    Echo,
+    Custom,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EffectsSettings {
+    pub preset: EffectPreset,
+    pub gains: Vec<f64>,
+}
+
+impl Default for EffectsSettings {
+    fn default() -> Self {
+        Self {
+            preset: EffectPreset::Original,
+            gains: vec![0.0; 10],
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Conflict {
@@ -422,6 +461,8 @@ pub struct Settings {
     pub performance: PerformanceSettings,
     pub source: SourceId,
     pub integrations: IntegrationSettings,
+    #[serde(default)]
+    pub effects: EffectsSettings,
 }
 
 impl Default for Settings {
@@ -479,6 +520,7 @@ impl Default for Settings {
                 listenbrainz: false,
                 discord: false,
             },
+            effects: EffectsSettings::default(),
         }
     }
 }

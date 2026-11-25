@@ -207,6 +207,30 @@ export interface IntegrationSettings {
   discord: boolean;
 }
 
+export type EffectPreset =
+  | "original"
+  | "bass-boost"
+  | "treble"
+  | "vocal"
+  | "acoustic"
+  | "electronic"
+  | "hip-hop"
+  | "pop"
+  | "rock"
+  | "late-night"
+  | "nightcore"
+  | "slowed"
+  | "eight-d"
+  | "next-room"
+  | "wide-stereo"
+  | "echo"
+  | "custom";
+
+export interface EffectsSettings {
+  preset: EffectPreset;
+  gains: number[];
+}
+
 export interface Settings {
   edge: EdgeSettings;
   clock: ClockSettings;
@@ -217,6 +241,7 @@ export interface Settings {
   performance: PerformanceSettings;
   source: SourceId;
   integrations: IntegrationSettings;
+  effects: EffectsSettings;
 }
 
 export interface WallpaperMedia {

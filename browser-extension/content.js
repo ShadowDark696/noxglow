@@ -183,6 +183,131 @@
     if (tries > 0) setTimeout(() => ensurePlay(tries - 1), 700);
   };
 
+  const BANDS = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
+  const CURVES = {
+    original: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    "bass-boost": [7, 6, 5, 3, 1, 0, 0, 0, 0, 0],
+    treble: [0, 0, 0, 0, 0, 1, 3, 5, 6, 7],
+    vocal: [-2, -2, -1, 1, 3, 4, 4, 3, 1, 0],
+    acoustic: [3, 3, 2, 1, 1, 1, 2, 3, 3, 2],
+    electronic: [5, 4, 1, 0, -2, 1, 1, 2, 4, 5],
+    "hip-hop": [6, 5, 2, 3, -1, -1, 1, 0, 2, 3],
+    pop: [-1, 0, 2, 4, 5, 4, 2, 0, -1, -1],
+    rock: [5, 4, 3, 1, -1, -1, 1, 3, 4, 5],
+    "late-night": [3, 2, 1, 0, -1, -2, -2, -3, -4, -5],
+    "next-room": [2, 2, 1, 0, -3, -8, -14, -20, -24, -24],
+  };
+  const SHAPES = {
+    nightcore: { rate: 1.25 },
+    slowed: { rate: 0.85, reverb: 0.35 },
+    "eight-d": { orbit: true, reverb: 0.15 },
+    "next-room": { reverb: 0.3 },
+    "wide-stereo": { wide: true },
+    echo: { echo: 0.35 },
+  };
+  let wanted = null;
+  let graph = null;
+
+  const impulse = (context, seconds, decay) => {
+    const length = Math.floor(context.sampleRate * seconds);
+    const buffer = context.createBuffer(2, length, context.sampleRate);
+    for (let channel = 0; channel < 2; channel++) {
+      const data = buffer.getChannelData(channel);
+      for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, decay);
+    }
+    return buffer;
+  };
+
+  const buildGraph = async (element) => {
+    if (graph && graph.element === element) return graph;
+    if (graph) return null;
+    const context = new AudioContext();
+    try {
+      await context.resume();
+    } catch {}
+    if (context.state !== "running") {
+      context.close().catch(() => {});
+      return null;
+    }
+    const input = context.createMediaElementSource(element);
+    const filters = BANDS.map((frequency, index) => {
+      const filter = context.createBiquadFilter();
+      filter.type = index === 0 ? "lowshelf" : index === BANDS.length - 1 ? "highshelf" : "peaking";
+      filter.frequency.value = frequency;
+      filter.Q.value = 1.1;
+      return filter;
+    });
+    filters.reduce((previous, filter) => (previous.connect(filter), filter), input);
+    const tail = filters[filters.length - 1];
+    const panner = context.createStereoPanner();
+    tail.connect(panner);
+    const orbit = context.createOscillator();
+    const orbitDepth = context.createGain();
+    orbit.frequency.value = 0.12;
+    orbitDepth.gain.value = 0;
+    orbit.connect(orbitDepth).connect(panner.pan);
+    orbit.start();
+    const dry = context.createGain();
+    panner.connect(dry).connect(context.destination);
+    const reverb = context.createConvolver();
+    reverb.buffer = impulse(context, 2.6, 2.8);
+    const reverbGain = context.createGain();
+    reverbGain.gain.value = 0;
+    panner.connect(reverb).connect(reverbGain).connect(context.destination);
+    const delay = context.createDelay(1);
+    delay.delayTime.value = 0.32;
+    const feedback = context.createGain();
+    feedback.gain.value = 0.35;
+    const echoGain = context.createGain();
+    echoGain.gain.value = 0;
+    panner.connect(delay);
+    delay.connect(feedback).connect(delay);
+    delay.connect(echoGain).connect(context.destination);
+    const splitter = context.createChannelSplitter(2);
+    const merger = context.createChannelMerger(2);
+    const haas = context.createDelay(0.05);
+    haas.delayTime.value = 0.016;
+    const wideGain = context.createGain();
+    wideGain.gain.value = 0;
+    panner.connect(splitter);
+    splitter.connect(merger, 0, 0);
+    splitter.connect(haas, 1).connect(merger, 0, 1);
+    merger.connect(wideGain).connect(context.destination);
+    graph = { element, context, filters, orbitDepth, dry, reverbGain, echoGain, wideGain };
+    return graph;
+  };
+
+  const applyEffects = async () => {
+    const element = mediaElement();
+    if (!wanted || !element || source === "spotify-web" || source === "amazon") return;
+    const preset = wanted.preset || "original";
+    const isOriginal = preset === "original";
+    if (isOriginal && !graph) {
+      element.playbackRate = 1;
+      return;
+    }
+    const nodes = await buildGraph(element);
+    const shape = SHAPES[preset] || {};
+    const rate = shape.rate || 1;
+    element.preservesPitch = rate === 1;
+    element.playbackRate = rate;
+    if (!nodes) return;
+    const gains = preset === "custom" ? wanted.gains || [] : CURVES[preset] || CURVES.original;
+    const now = nodes.context.currentTime;
+    nodes.filters.forEach((filter, index) =>
+      filter.gain.setTargetAtTime(Number(gains[index]) || 0, now, 0.05),
+    );
+    nodes.orbitDepth.gain.setTargetAtTime(shape.orbit ? 0.95 : 0, now, 0.1);
+    nodes.reverbGain.gain.setTargetAtTime(shape.reverb || 0, now, 0.1);
+    nodes.echoGain.gain.setTargetAtTime(shape.echo || 0, now, 0.1);
+    nodes.wideGain.gain.setTargetAtTime(shape.wide ? 1 : 0, now, 0.1);
+    nodes.dry.gain.setTargetAtTime(shape.wide ? 0 : 1, now, 0.1);
+  };
+
+  setInterval(() => {
+    if (wanted && wanted.preset !== "original") applyEffects();
+  }, 3000);
+
   chrome.runtime.onMessage.addListener((message) => {
     if (!message || message.type !== "command") return;
     const element = mediaElement();
@@ -221,6 +346,10 @@
       }
       case "like":
         setLiked(message.liked !== false);
+        break;
+      case "effects":
+        wanted = message.effects || null;
+        applyEffects();
         break;
       case "volume":
         if (element && typeof message.volume === "number") {

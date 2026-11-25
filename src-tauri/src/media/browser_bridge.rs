@@ -130,6 +130,13 @@ async fn handle(stream: tokio::net::TcpStream, app: AppHandle, token: String) ->
                         break;
                     }
                     connection.count();
+                    let effects = serde_json::json!({
+                        "type": "command",
+                        "action": "effects",
+                        "effects": state.settings().effects,
+                    });
+                    socket.send(Message::Text(effects.to_string().into())).await
+                        .map_err(|error| AppError::Message(error.to_string()))?;
                     continue;
                 }
                 if authorized && payload.kind == "ack" {

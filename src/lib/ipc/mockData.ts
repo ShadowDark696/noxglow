@@ -116,6 +116,7 @@ export const mockSettings: Settings = {
   },
   source: "auto",
   integrations: { lastfm: false, listenbrainz: false, discord: false },
+  effects: { preset: "original", gains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
 };
 
 export const mockWallpaperUrl = createNightCityWallpaper();

@@ -323,6 +323,11 @@ async function connect() {
       return;
     }
     if (!payload || payload.type !== "command") return;
+    if (payload.action === "effects") {
+      lastEffects = payload;
+      broadcastToPlayers(payload);
+      return;
+    }
     if (payload.action === "open" && payload.url) {
       openInPlayerTab(payload.url);
       return;
@@ -342,8 +347,29 @@ async function connect() {
   });
 }
 
-chrome.runtime.onMessage.addListener((message) => {
+let lastEffects = null;
+const seededTabs = new Set();
+
+chrome.tabs.onUpdated.addListener((tabId, change) => {
+  if (change.status === "loading") seededTabs.delete(tabId);
+});
+chrome.tabs.onRemoved.addListener((tabId) => seededTabs.delete(tabId));
+
+async function broadcastToPlayers(payload) {
+  const tabs = await chrome.tabs.query({});
+  for (const tab of tabs) {
+    if (!tab.id || !PLAYER_HOSTS.includes(hostOf(tab.url || ""))) continue;
+    chrome.tabs.sendMessage(tab.id, payload).catch(() => {});
+  }
+}
+
+chrome.runtime.onMessage.addListener((message, sender) => {
   if (!message || message.kind !== "state") return;
+  const tabId = sender && sender.tab && sender.tab.id;
+  if (lastEffects && tabId && !seededTabs.has(tabId)) {
+    seededTabs.add(tabId);
+    chrome.tabs.sendMessage(tabId, lastEffects).catch(() => {});
+  }
   if (!socket || socket.readyState !== 1) {
     connect();
     return;

@@ -24,6 +24,11 @@ pub fn set_settings(
         *slot = current.clone();
     }
     events::emit(&app, Event::Settings(current.clone()));
+    let _ = crate::media::browser_bridge::send_action(
+        &state,
+        "effects",
+        serde_json::json!({ "effects": current.effects }),
+    );
     if let Err(error) = crate::windows::edge::sync(&app) {
         tracing::warn!(%error, "edge windows could not be synced");
     }

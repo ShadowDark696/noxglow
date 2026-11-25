@@ -1,9 +1,47 @@
 <script lang="ts">
+  import type { EffectPreset } from "@shared/contract";
   import { onMount } from "svelte";
   import { glass } from "@/lib/glass/glassAction";
+  import { t, type Key } from "@/lib/i18n/index.svelte";
+  import { setSettings } from "@/lib/ipc/client";
   import { beat } from "@/lib/stores/beat";
+  import { settingsState } from "@/lib/stores/settings.svelte";
 
-  const BAR_COUNT = 24;
+  const PRESETS: { id: EffectPreset; label: Key }[] = [
+    { id: "original", label: "fxOriginal" },
+    { id: "bass-boost", label: "fxBassBoost" },
+    { id: "treble", label: "fxTreble" },
+    { id: "vocal", label: "fxVocal" },
+    { id: "acoustic", label: "fxAcoustic" },
+    { id: "electronic", label: "fxElectronic" },
+    { id: "hip-hop", label: "fxHipHop" },
+    { id: "pop", label: "fxPop" },
+    { id: "rock", label: "fxRock" },
+    { id: "late-night", label: "fxLateNight" },
+    { id: "nightcore", label: "fxNightcore" },
+    { id: "slowed", label: "fxSlowed" },
+    { id: "eight-d", label: "fxEightD" },
+    { id: "next-room", label: "fxNextRoom" },
+    { id: "wide-stereo", label: "fxWide" },
+    { id: "echo", label: "fxEcho" },
+    { id: "custom", label: "fxCustom" },
+  ];
+  const BANDS = ["32", "64", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"];
+
+  const effects = $derived(
+    settingsState.current?.effects ?? { preset: "original" as EffectPreset, gains: [] },
+  );
+
+  function choose(preset: EffectPreset) {
+    setSettings({ effects: { ...effects, preset } });
+  }
+
+  function setGain(index: number, value: number) {
+    const gains = BANDS.map((_, band) => (band === index ? value : (effects.gains[band] ?? 0)));
+    setSettings({ effects: { preset: "custom", gains } });
+  }
+
+  const BAR_COUNT = 18;
   const PEAK_FALL = 0.012;
 
   let levels = $state<number[]>(Array.from({ length: BAR_COUNT }, () => 0));
@@ -34,20 +72,57 @@
       </span>
     {/each}
   </div>
+  <div class="controls">
+    <div class="presets">
+      {#each PRESETS as preset (preset.id)}
+        <button type="button" class:active={effects.preset === preset.id} onclick={() => choose(preset.id)}>
+          {t(preset.label)}
+        </button>
+      {/each}
+    </div>
+    {#if effects.preset === "custom"}
+      <div class="gains">
+        {#each BANDS as band, index (band)}
+          <label class="gain">
+            <input
+              type="range"
+              min="-12"
+              max="12"
+              step="1"
+              value={effects.gains[index] ?? 0}
+              oninput={(event) => setGain(index, Number(event.currentTarget.value))}
+            />
+            <span>{band}</span>
+          </label>
+        {/each}
+      </div>
+    {/if}
+    <p class="note">{t("fxNote")}</p>
+  </div>
 </div>
 
 <style>
   .eq {
-    width: 420px;
-    height: 160px;
-    padding: var(--space-4) var(--space-4) 0;
+    display: grid;
+    grid-template-columns: 180px 1fr;
+    gap: 18px;
+    align-items: start;
+    width: min(920px, 94vw);
+    padding: var(--space-4);
+    color: #fff;
+  }
+
+  .controls {
+    display: grid;
+    gap: 8px;
   }
 
   .bars {
     display: flex;
     align-items: flex-end;
-    gap: 5px;
-    height: 74%;
+    gap: 3px;
+    height: 104px;
+    margin-bottom: 30px;
     -webkit-box-reflect: below 3px linear-gradient(transparent 50%, rgba(255, 255, 255, 0.3));
   }
 
@@ -78,6 +153,68 @@
     border-radius: var(--radius-pill);
     background: #fff;
     box-shadow: 0 0 8px var(--hue);
+  }
+
+  .presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .presets button {
+    padding: 5px 11px;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: rgba(255, 255, 255, 0.1);
+    color: inherit;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition:
+      background 160ms ease,
+      color 160ms ease;
+  }
+
+  .presets button:hover {
+    background: rgba(255, 255, 255, 0.2);
+  }
+
+  .presets button.active {
+    background: #fff;
+    color: #111;
+  }
+
+  .gains {
+    display: grid;
+    grid-template-columns: repeat(10, 1fr);
+    gap: 4px;
+    height: 70px;
+  }
+
+  .gain {
+    display: grid;
+    grid-template-rows: 1fr auto;
+    justify-items: center;
+    gap: 4px;
+    font-size: 10px;
+    opacity: 0.85;
+  }
+
+  .gain input {
+    width: 56px;
+    height: 16px;
+    margin: 0;
+    transform: rotate(-90deg);
+    transform-origin: center;
+    accent-color: var(--np-accent, #fff);
+    align-self: center;
+  }
+
+  .note {
+    margin: 0;
+    font-size: 11px;
+    opacity: 0.55;
   }
 
   @keyframes column-in {
