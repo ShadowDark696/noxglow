@@ -17,6 +17,18 @@ fn is_art_track(text: &str) -> bool {
     text.contains("provided to youtube by") || text.contains(" - topic")
 }
 
+fn is_still_audio(text: &str) -> bool {
+    const MARKERS: [&str; 6] = [
+        "official audio",
+        "audio oficial",
+        "(audio)",
+        "[audio]",
+        "visualizer",
+        "visualiser",
+    ];
+    MARKERS.iter().any(|marker| text.contains(marker))
+}
+
 fn looks_like_music_video(text: &str) -> bool {
     const MARKERS: [&str; 8] = [
         "official video",
@@ -249,6 +261,13 @@ pub async fn search_id(client: &reqwest::Client, track: &Track) -> Option<String
         .into_iter()
         .filter(|candidate| !is_art_track(&candidate.text))
         .collect();
+    let moving: Vec<&Candidate> = fits
+        .iter()
+        .copied()
+        .filter(|candidate| !is_still_audio(&candidate.text))
+        .collect();
+    let mut fits = if moving.is_empty() { fits } else { moving };
+    fits.sort_by_key(|candidate| !looks_like_music_video(&candidate.text));
     let mut matched = fits
         .iter()
         .copied()
@@ -324,6 +343,17 @@ pub async fn stream_url(client: &reqwest::Client, id: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn still_audio_uploads_are_spotted() {
+        assert!(is_still_audio(
+            "sabrina carpenter - espresso (official audio)"
+        ));
+        assert!(is_still_audio("espresso (official visualizer)"));
+        assert!(!is_still_audio(
+            "sabrina carpenter - espresso (official video)"
+        ));
+    }
 
     #[test]
     fn translator_channels_are_not_official() {
