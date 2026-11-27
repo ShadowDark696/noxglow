@@ -8,6 +8,7 @@ import type {
   RepeatMode,
   Settings,
   SourceId,
+  Sticker,
   Track,
 } from "@shared/contract";
 import {
@@ -40,6 +41,35 @@ let nowPlaying: NowPlaying = initialNowPlaying();
 let settings: Settings = structuredClone(mockSettings);
 let playlists: Playlist[] = [];
 let likedMock: Track[] = [];
+
+const stickerArt = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240"><circle cx="120" cy="120" r="112" fill="#ffcf6b"/><circle cx="86" cy="98" r="13" fill="#231f20"/><circle cx="154" cy="98" r="13" fill="#231f20"/><path d="M74 154c28 28 64 28 92 0" stroke="#231f20" stroke-width="12" fill="none" stroke-linecap="round"/></svg>',
+)}`;
+
+let mockStickers: Sticker[] = new URLSearchParams(location.search).has("stickers")
+  ? [
+      {
+        id: "mock-player",
+        file: "mock-player.png",
+        aspect: 1,
+        spot: "player",
+        x: 0.82,
+        y: 0.8,
+        size: 0.11,
+        angle: 0,
+      },
+      {
+        id: "mock-playlist",
+        file: "mock-playlist.png",
+        aspect: 1,
+        spot: "playlist",
+        x: 0.28,
+        y: 0.34,
+        size: 0.1,
+        angle: -12,
+      },
+    ]
+  : [];
 let isRunning = false;
 let startedAt = 0;
 
@@ -186,6 +216,47 @@ export async function mockInvoke<K extends keyof CommandMap>(
     },
     playlist_import: () => playlists,
     monitors: () => [{ id: "primary", name: "Primary", primary: true }],
+    local_add_folder: () => mockTracks.slice(0, 3),
+    local_pick_folder: () => mockTracks.slice(0, 3),
+    stickers_list: () => mockStickers,
+    sticker_add: () => null,
+    sticker_update: () => {
+      const sticker = input.sticker as Sticker;
+      mockStickers = mockStickers.map((entry) => (entry.id === sticker.id ? sticker : entry));
+      return mockStickers;
+    },
+    sticker_remove: () => {
+      mockStickers = mockStickers.filter((entry) => entry.id !== input.id);
+      return mockStickers;
+    },
+    stickers_clear: () => {
+      mockStickers = [];
+      return mockStickers;
+    },
+    sticker_url: () => stickerArt,
+    artist_page: () => ({
+      name: String(input.name ?? ""),
+      bio: "Mock artist biography used while the backend is not running.",
+      imageUrl: mockAlbums[0]?.artworkUrl ?? null,
+      topSongs: mockTracks,
+      albums: mockAlbums,
+    }),
+    extension_state: () => ({
+      connected: false,
+      copied: false,
+      version: "0.4.5",
+      browser: "Brave",
+      page: "brave://extensions",
+      folder: null,
+    }),
+    extension_open_folder: () => undefined,
+    update_check: () => ({
+      current: "0.1.0",
+      latest: "0.1.0",
+      available: false,
+      notes: null,
+      url: null,
+    }),
   };
   return byCommand[command]?.() as CommandMap[K]["result"];
 }

@@ -584,3 +584,75 @@ pub struct MonitorInfo {
     pub name: String,
     pub primary: bool,
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum StickerSpot {
+    Player,
+    Clock,
+    Playlist,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Sticker {
+    pub id: String,
+    pub file: String,
+    pub aspect: f32,
+    pub spot: StickerSpot,
+    pub x: f32,
+    pub y: f32,
+    pub size: f32,
+    pub angle: f32,
+}
+
+impl Sticker {
+    pub fn placed(spot: StickerSpot, id: String, file: String, aspect: f32) -> Self {
+        let (x, y, size) = match spot {
+            StickerSpot::Player => (0.83, 0.78, 0.11),
+            StickerSpot::Clock => (0.5, 0.5, 0.3),
+            StickerSpot::Playlist => (0.5, 0.5, 0.3),
+        };
+        Self {
+            id,
+            file,
+            aspect,
+            spot,
+            x,
+            y,
+            size,
+            angle: 0.0,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ArtistPage {
+    pub name: String,
+    pub bio: Option<String>,
+    pub image_url: Option<String>,
+    pub top_songs: Vec<Track>,
+    pub albums: Vec<Album>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExtensionSetup {
+    pub connected: bool,
+    pub copied: bool,
+    pub version: Option<String>,
+    pub browser: Option<String>,
+    pub page: Option<String>,
+    pub folder: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateInfo {
+    pub current: String,
+    pub latest: String,
+    pub available: bool,
+    pub notes: Option<String>,
+    pub url: Option<String>,
+}

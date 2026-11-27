@@ -1,7 +1,11 @@
+pub mod artist;
+pub mod extension;
 pub mod local;
 pub mod lyrics;
 pub mod media;
 pub mod playlists;
 pub mod search;
 pub mod settings;
+pub mod stickers;
 pub mod system;
+pub mod update;

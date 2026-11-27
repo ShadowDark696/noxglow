@@ -86,6 +86,23 @@ pub async fn up_next(client: &reqwest::Client, track: &Track) -> Result<Vec<Trac
     Ok(queue)
 }
 
+pub async fn artist_songs(
+    client: &reqwest::Client,
+    artist: &str,
+    limit: usize,
+) -> Result<Vec<Track>> {
+    let items = request(client, artist, "song", limit.clamp(1, 50)).await?;
+    let wanted = artist.to_ascii_lowercase();
+    let mut songs: Vec<Track> = items
+        .iter()
+        .filter_map(map_track)
+        .filter(|track| track.artist.to_ascii_lowercase().contains(&wanted))
+        .collect();
+    let mut seen = HashSet::new();
+    songs.retain(|track| seen.insert(track.id.clone()));
+    Ok(songs)
+}
+
 pub async fn artwork_url(client: &reqwest::Client, track: &Track) -> Option<String> {
     let term = format!("{} {}", track.artist, track.title);
     let items = request(client, &term, "song", 1).await.ok()?;

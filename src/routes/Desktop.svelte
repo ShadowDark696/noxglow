@@ -5,16 +5,23 @@
   import { applyGlassSettings } from "@/lib/glass/glassContext";
   import ConflictPrompt from "@/lib/player/ConflictPrompt.svelte";
   import DesignHost from "@/lib/player/DesignHost.svelte";
+  import Stickers from "@/lib/player/Stickers.svelte";
   import WelcomeTour from "@/lib/player/WelcomeTour.svelte";
   import { startStores } from "@/lib/stores/bootstrap";
   import { settingsState } from "@/lib/stores/settings.svelte";
-  import { closePanel } from "@/lib/stores/ui.svelte";
+  import { closePanel, ui } from "@/lib/stores/ui.svelte";
+  import type { StickerSpot } from "@shared/contract";
   import "@/styles/glass.css";
 
   let isReady = $state(false);
 
   const showClock = $derived(settingsState.current?.clock.enabled ?? true);
   const showPlayer = $derived(settingsState.current?.player.enabled ?? true);
+  const stickerSpots = $derived<StickerSpot[]>([
+    ...(showPlayer ? (["player"] as const) : []),
+    ...(showClock ? (["clock"] as const) : []),
+    ...(ui.panel === "queue" ? (["playlist"] as const) : []),
+  ]);
 
   onMount(() => {
     const stopping = startStores([
@@ -50,6 +57,7 @@
     {#if showPlayer}
       <DesignHost />
     {/if}
+    <Stickers spots={stickerSpots} />
     <ConflictPrompt />
     <WelcomeTour />
   </main>

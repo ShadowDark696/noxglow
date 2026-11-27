@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { closePanel } from "@/lib/stores/ui.svelte";
+  import { closePanel, openArtist } from "@/lib/stores/ui.svelte";
   import type { SearchResult } from "@shared/contract";
   import { popIn, popOut } from "@/lib/ui/motion";
   import { glass } from "@/lib/glass/glassAction";
@@ -112,9 +112,15 @@
         <h4>{t("artists")}</h4>
         <div class="row">
           {#each result.artists.slice(0, 10) as artist, index (artist.id)}
-            <div class="card artist nx-item" style:--k={index + 2} title={artist.name}>
+            <button
+              class="card artist nx-item"
+              style:--k={index + 2}
+              title={artist.name}
+              onclick={() => openArtist(artist.name)}
+            >
               <Cover url={artist.imageUrl || null} title={artist.name} radius={999} />
-            </div>
+              <b>{artist.name}</b>
+            </button>
           {/each}
         </div>
       {/if}
@@ -316,7 +322,8 @@
   }
 
   .artist {
-    cursor: default;
+    justify-items: center;
+    text-align: center;
   }
 
   b,

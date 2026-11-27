@@ -1,13 +1,30 @@
 use crate::contract::Track;
-use crate::error::Result;
+use crate::error::{AppError, Result};
 use crate::state::AppState;
 use std::sync::Arc;
-use tauri::State;
+use tauri::{AppHandle, State};
+use tauri_plugin_dialog::DialogExt;
 
 #[tauri::command]
 pub async fn local_add_folder(state: State<'_, Arc<AppState>>, path: String) -> Result<Vec<Track>> {
     let state = state.inner().clone();
     tokio::task::spawn_blocking(move || crate::sources::local::add_folder(&state, &path))
         .await
-        .map_err(|error| crate::error::AppError::Message(error.to_string()))?
+        .map_err(|error| AppError::Message(error.to_string()))?
+}
+
+#[tauri::command]
+pub async fn local_pick_folder(app: AppHandle, state: State<'_, Arc<AppState>>) -> Result<Vec<Track>> {
+    let state = state.inner().clone();
+    tokio::task::spawn_blocking(move || {
+        let Some(picked) = app.dialog().file().blocking_pick_folder() else {
+            return Ok(Vec::new());
+        };
+        let path = picked
+            .into_path()
+            .map_err(|error| AppError::Message(error.to_string()))?;
+        crate::sources::local::add_folder(&state, &path.to_string_lossy())
+    })
+    .await
+    .map_err(|error| AppError::Message(error.to_string()))?
 }

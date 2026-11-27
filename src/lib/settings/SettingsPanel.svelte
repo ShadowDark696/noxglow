@@ -6,7 +6,11 @@
   import { settingsState } from "@/lib/stores/settings.svelte";
   import Icon from "@/lib/ui/Icon.svelte";
   import { slideSection } from "@/lib/ui/motion";
+  import ExtensionNotice from "./ExtensionNotice.svelte";
   import FieldRow from "./FieldRow.svelte";
+  import LocalFolders from "./LocalFolders.svelte";
+  import StickersPanel from "./StickersPanel.svelte";
+  import UpdateButton from "./UpdateButton.svelte";
   import { sections, type Field, type SectionId } from "./schema";
 
   interface Props {
@@ -145,6 +149,12 @@
           {/if}
           {#if section.id === "playlists"}
             <PlaylistsPanel embedded />
+          {/if}
+          {#if section.id === "extras"}
+            <LocalFolders />
+            <StickersPanel />
+            <ExtensionNotice />
+            <UpdateButton />
           {/if}
         </div>
       {/key}

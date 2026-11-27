@@ -4,6 +4,7 @@
   import SettingsPanel from "@/lib/settings/SettingsPanel.svelte";
   import { closePanel, ui } from "@/lib/stores/ui.svelte";
   import { popIn, popOut } from "@/lib/ui/motion";
+  import ArtistPanel from "./ArtistPanel.svelte";
   import Equalizer from "./Equalizer.svelte";
   import HistoryPanel from "./HistoryPanel.svelte";
   import LyricSearch from "./LyricSearch.svelte";
@@ -17,14 +18,23 @@
 
   let { inline = [] }: Props = $props();
 
+  const panelKey = $derived(`${ui.panel}:${ui.artist}`);
   const hosted = $derived(
-    ["queue", "equalizer", "search", "playlists", "lyrics", "settings", "lyric-search", "history"].filter(
-      (name) => !inline.includes(name),
-    ),
+    [
+      "queue",
+      "equalizer",
+      "search",
+      "playlists",
+      "lyrics",
+      "settings",
+      "lyric-search",
+      "history",
+      "artist",
+    ].filter((name) => !inline.includes(name)),
   );
 </script>
 
-{#key ui.panel}
+{#key panelKey}
   {#if hosted.includes(ui.panel)}
     <div
       class="host"
@@ -40,6 +50,8 @@
         <Equalizer />
       {:else if ui.panel === "history"}
         <HistoryPanel />
+      {:else if ui.panel === "artist"}
+        <ArtistPanel />
       {:else if ui.panel === "lyric-search"}
         <LyricSearch />
       {:else if ui.panel === "search"}

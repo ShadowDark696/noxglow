@@ -282,6 +282,44 @@ export interface LyricSyncStatus {
   message?: string;
 }
 
+export type StickerSpot = "player" | "clock" | "playlist";
+
+export interface Sticker {
+  id: string;
+  file: string;
+  aspect: number;
+  spot: StickerSpot;
+  x: number;
+  y: number;
+  size: number;
+  angle: number;
+}
+
+export interface ArtistPage {
+  name: string;
+  bio: string | null;
+  imageUrl: string | null;
+  topSongs: Track[];
+  albums: Album[];
+}
+
+export interface ExtensionSetup {
+  connected: boolean;
+  copied: boolean;
+  version: string | null;
+  browser: string | null;
+  page: string | null;
+  folder: string | null;
+}
+
+export interface UpdateInfo {
+  current: string;
+  latest: string;
+  available: boolean;
+  notes: string | null;
+  url: string | null;
+}
+
 export interface EventMap {
   "now-playing": NowPlaying;
   palette: Palette;
@@ -329,8 +367,19 @@ export interface CommandMap {
   playlist_delete: { args: { id: string }; result: Playlist[] };
   playlist_import: { args: { url: string }; result: Playlist[] };
   local_add_folder: { args: { path: string }; result: Track[] };
+  local_pick_folder: { args: void; result: Track[] };
   sleep_timer: { args: { minutes: number | null }; result: void };
   monitors: { args: void; result: MonitorInfo[] };
+  stickers_list: { args: void; result: Sticker[] };
+  sticker_add: { args: { spot?: StickerSpot }; result: Sticker | null };
+  sticker_update: { args: { sticker: Sticker }; result: Sticker[] };
+  sticker_remove: { args: { id: string }; result: Sticker[] };
+  stickers_clear: { args: void; result: Sticker[] };
+  sticker_url: { args: { id: string }; result: string | null };
+  artist_page: { args: { name: string }; result: ArtistPage };
+  extension_state: { args: void; result: ExtensionSetup };
+  extension_open_folder: { args: void; result: void };
+  update_check: { args: void; result: UpdateInfo };
 }
 
 export interface AppErrorPayload {

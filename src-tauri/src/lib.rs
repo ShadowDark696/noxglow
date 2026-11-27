@@ -14,6 +14,7 @@ pub mod remote;
 pub mod settings;
 pub mod sources;
 pub mod state;
+pub mod stickers;
 pub mod wallpaper;
 pub mod windows;
 
@@ -92,6 +93,7 @@ pub fn run() {
             commands::playlists::playlist_delete,
             commands::playlists::playlist_import,
             commands::local::local_add_folder,
+            commands::local::local_pick_folder,
             commands::system::sleep_timer,
             commands::system::monitors,
             commands::system::open_settings,
@@ -100,6 +102,16 @@ pub fn run() {
             commands::system::wallpaper_add_video,
             commands::system::wallpaper_remove_video,
             commands::media::resolve_conflict,
+            commands::stickers::stickers_list,
+            commands::stickers::sticker_add,
+            commands::stickers::sticker_update,
+            commands::stickers::sticker_remove,
+            commands::stickers::stickers_clear,
+            commands::stickers::sticker_url,
+            commands::artist::artist_page,
+            commands::extension::extension_state,
+            commands::extension::extension_open_folder,
+            commands::update::update_check,
         ])
         .run(tauri::generate_context!())
         .expect("noxglow failed to start");

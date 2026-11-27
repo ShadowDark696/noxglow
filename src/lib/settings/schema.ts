@@ -3,7 +3,15 @@ import type { Key } from "@/lib/i18n/index.svelte";
 import { allLooks } from "@/lib/lyrics/looks/catalog";
 
 export type SectionId =
-  "light" | "player" | "lyrics" | "wallpaper" | "glass" | "performance" | "integrations" | "playlists";
+  | "light"
+  | "player"
+  | "lyrics"
+  | "wallpaper"
+  | "glass"
+  | "performance"
+  | "integrations"
+  | "playlists"
+  | "extras";
 
 interface BaseField {
   group: keyof Settings;
@@ -185,4 +193,5 @@ export const sections: { id: SectionId; label: Key; fields: Field[] }[] = [
     ],
   },
   { id: "playlists", label: "playlists", fields: [] },
+  { id: "extras", label: "extras", fields: [] },
 ];

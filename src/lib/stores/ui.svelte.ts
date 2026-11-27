@@ -11,7 +11,8 @@ export type PanelName =
   | "more"
   | "settings"
   | "lyric-search"
-  | "history";
+  | "history"
+  | "artist";
 
 const LYRICS_KEY = "noxglow.lyricsOpen";
 
@@ -25,10 +26,11 @@ function storedBase(): PanelName {
 
 const base = storedBase();
 
-export const ui = $state<{ panel: PanelName; base: PanelName; isCompact: boolean }>({
+export const ui = $state<{ panel: PanelName; base: PanelName; isCompact: boolean; artist: string }>({
   panel: base,
   base,
   isCompact: false,
+  artist: "",
 });
 
 function setBase(value: PanelName): void {
@@ -51,6 +53,11 @@ export function togglePanel(name: PanelName): void {
 
 export function closePanel(): void {
   ui.panel = ui.base;
+}
+
+export function openArtist(name: string): void {
+  ui.artist = name;
+  ui.panel = "artist";
 }
 
 export function toggleCompact(): void {
