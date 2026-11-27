@@ -41,6 +41,7 @@ let nowPlaying: NowPlaying = initialNowPlaying();
 let settings: Settings = structuredClone(mockSettings);
 let playlists: Playlist[] = [];
 let likedMock: Track[] = [];
+let upNextMock: Track[] = mockTracks.slice(1);
 
 const stickerArt = `data:image/svg+xml,${encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240"><circle cx="120" cy="120" r="112" fill="#ffcf6b"/><circle cx="86" cy="98" r="13" fill="#231f20"/><circle cx="154" cy="98" r="13" fill="#231f20"/><path d="M74 154c28 28 64 28 92 0" stroke="#231f20" stroke-width="12" fill="none" stroke-linecap="round"/></svg>',
@@ -110,7 +111,7 @@ function publishSnapshot(): void {
   emit("palette", mockPalette);
   emit("lyrics", mockLyrics);
   emit("artist-albums", mockAlbums);
-  emit("up-next", mockTracks.slice(1));
+  emit("up-next", upNextMock);
   emit("wallpaper-media", { kind: "image", url: mockWallpaperUrl });
   emit("settings", settings);
   emit("power", { onBattery: false, fullscreenApp: false });
@@ -145,10 +146,8 @@ function shiftTrack(step: number): void {
   const index = mockTracks.findIndex((track) => track.id === nowPlaying.track?.id);
   const target = mockTracks[(index + step + mockTracks.length) % mockTracks.length] ?? null;
   publishNowPlaying({ track: target, positionMs: 0, isPlaying: true });
-  emit(
-    "up-next",
-    mockTracks.filter((track) => track.id !== target?.id),
-  );
+  upNextMock = mockTracks.filter((track) => track.id !== target?.id);
+  emit("up-next", upNextMock);
 }
 
 function mergeSettings(patch: Partial<Settings>): Settings {
@@ -189,6 +188,21 @@ export async function mockInvoke<K extends keyof CommandMap>(
     get_settings: () => settings,
     set_settings: () => mergeSettings(input.patch ?? {}),
     set_source: () => mergeSettings(input.source ? { source: input.source } : {}),
+    queue_reorder: () => {
+      const from = Number(input.from);
+      const to = Number(input.to);
+      const track = upNextMock[from];
+      if (!track || to < 0 || to >= upNextMock.length || from === to) return upNextMock;
+      upNextMock = upNextMock.filter((_, index) => index !== from);
+      upNextMock.splice(to, 0, track);
+      emit("up-next", upNextMock);
+      return upNextMock;
+    },
+    queue_remove: () => {
+      upNextMock = upNextMock.filter((_, index) => index !== Number(input.index));
+      emit("up-next", upNextMock);
+      return upNextMock;
+    },
     history_list: () => mockTracks.map((track, index) => ({ track, playedAt: Date.now() - index * 240_000 })),
     history_clear: () => undefined,
     lyrics_search: () => [mockLyrics, { ...mockLyrics, synced: false, source: "genius" }],
@@ -255,7 +269,7 @@ export async function mockInvoke<K extends keyof CommandMap>(
       qr: `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240"><rect width="240" height="240" fill="#fff"/><rect x="20" y="20" width="60" height="60" fill="#000"/><rect x="160" y="20" width="60" height="60" fill="#000"/><rect x="20" y="160" width="60" height="60" fill="#000"/></svg>')}`,
       online: true,
     }),
-    translate_ready: () => false,
+    lyrics_translate_ready: () => false,
     update_check: () => ({
       current: "0.1.0",
       latest: "0.1.0",

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { t } from "@/lib/i18n/index.svelte";
-  import { translateReady } from "@/lib/ipc/client";
+  import { lyricsTranslateReady } from "@/lib/ipc/client";
   import { settingsState } from "@/lib/stores/settings.svelte";
 
   let ready = $state(true);
@@ -9,7 +9,7 @@
   const chosen = $derived(settingsState.current?.lyrics.translate ?? null);
 
   onMount(async () => {
-    ready = await translateReady().catch(() => false);
+    ready = await lyricsTranslateReady().catch(() => false);
   });
 </script>
 

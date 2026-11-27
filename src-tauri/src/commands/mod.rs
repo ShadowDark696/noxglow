@@ -4,6 +4,7 @@ pub mod local;
 pub mod lyrics;
 pub mod media;
 pub mod playlists;
+pub mod queue;
 pub mod remote;
 pub mod search;
 pub mod settings;

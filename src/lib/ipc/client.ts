@@ -57,6 +57,8 @@ export const playTrack = (track: CommandMap["play_track"]["args"]["track"]) =>
   invoke("play_track", { track });
 export const playAlbum = (albumId: string, source: CommandMap["play_album"]["args"]["source"]) =>
   invoke("play_album", { albumId, source });
+export const queueReorder = (from: number, to: number) => invoke("queue_reorder", { from, to });
+export const queueRemove = (index: number) => invoke("queue_remove", { index });
 export const setSource = (source: CommandMap["set_source"]["args"]["source"]) =>
   invoke("set_source", { source });
 export const like = (track: CommandMap["like"]["args"]["track"]) => invoke("like", { track });
@@ -85,4 +87,4 @@ export const openExtensionFolder = () => invoke("extension_open_folder");
 export const checkUpdates = () => invoke("update_check");
 export const localPickFolder = () => invoke("local_pick_folder");
 export const remoteInfo = () => invoke("remote_info");
-export const translateReady = () => invoke("translate_ready");
+export const lyricsTranslateReady = () => invoke("lyrics_translate_ready");

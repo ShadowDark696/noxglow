@@ -361,6 +361,8 @@ export interface CommandMap {
   search: { args: { query: string; source: SourceId }; result: SearchResult };
   play_track: { args: { track: Track }; result: void };
   play_album: { args: { albumId: string; source: SourceId }; result: void };
+  queue_reorder: { args: { from: number; to: number }; result: Track[] };
+  queue_remove: { args: { index: number }; result: Track[] };
   get_settings: { args: void; result: Settings };
   set_settings: { args: { patch: Partial<Settings> }; result: Settings };
   set_source: { args: { source: SourceId }; result: void };
@@ -387,7 +389,7 @@ export interface CommandMap {
   extension_open_folder: { args: void; result: void };
   update_check: { args: void; result: UpdateInfo };
   remote_info: { args: void; result: RemoteInfo };
-  translate_ready: { args: void; result: boolean };
+  lyrics_translate_ready: { args: void; result: boolean };
 }
 
 export interface AppErrorPayload {

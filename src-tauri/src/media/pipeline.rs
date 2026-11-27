@@ -167,6 +167,9 @@ async fn publish_albums(app: &AppHandle, state: &AppState, track: &Track, genera
 async fn publish_queue(app: &AppHandle, state: &AppState, track: &Track, generation: u64) {
     let queue = crate::sources::up_next(state, track).await;
     if state.is_current(generation) {
+        if let Ok(mut slot) = state.up_next.lock() {
+            *slot = queue.clone();
+        }
         events::emit(app, Event::UpNext(queue));
     }
 }

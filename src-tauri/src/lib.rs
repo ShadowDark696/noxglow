@@ -88,10 +88,13 @@ pub fn run() {
             commands::lyrics::lyrics_apply,
             commands::lyrics::lyrics_sync,
             commands::lyrics::lyrics_sync_ready,
+            commands::lyrics::lyrics_translate_ready,
             commands::playlists::playlists_list,
             commands::playlists::playlist_save,
             commands::playlists::playlist_delete,
             commands::playlists::playlist_import,
+            commands::queue::queue_reorder,
+            commands::queue::queue_remove,
             commands::local::local_add_folder,
             commands::local::local_pick_folder,
             commands::system::sleep_timer,
@@ -113,7 +116,6 @@ pub fn run() {
             commands::extension::extension_open_folder,
             commands::update::update_check,
             commands::remote::remote_info,
-            commands::remote::translate_ready,
         ])
         .run(tauri::generate_context!())
         .expect("noxglow failed to start");

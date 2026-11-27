@@ -1,6 +1,7 @@
 <script lang="ts">
+  import { onDestroy } from "svelte";
   import { flip } from "svelte/animate";
-  import { playTrack } from "@/lib/ipc/client";
+  import { playTrack, queueRemove, queueReorder } from "@/lib/ipc/client";
   import { t } from "@/lib/i18n/index.svelte";
   import { library } from "@/lib/stores/library.svelte";
   import { nowPlaying } from "@/lib/stores/nowPlaying.svelte";
@@ -15,10 +16,59 @@
   const chosen = $derived(settingsState.current?.source ?? "auto");
   const source = $derived(sourceName(chosen === "auto" ? (nowPlaying.track?.source ?? "auto") : chosen));
   const mosaic = $derived(entries.slice(0, 4));
+  const base = $derived(nowPlaying.track ? 1 : 0);
+  let dragFrom = $state<number | null>(null);
+  let dragTo = $state<number | null>(null);
 
   function springy(t: number): number {
     return 1 - Math.pow(1 - t, 3) * Math.cos(t * Math.PI * 1.4);
   }
+
+  function queueIndex(listIndex: number): number {
+    return listIndex - base;
+  }
+
+  function indexAt(event: PointerEvent): number | null {
+    const item = document.elementFromPoint(event.clientX, event.clientY)?.closest("li");
+    const raw = item?.getAttribute("data-index");
+    if (raw === null || raw === undefined) return null;
+    return Math.max(0, queueIndex(Number(raw)));
+  }
+
+  function onMove(event: PointerEvent): void {
+    if (dragFrom === null) return;
+    const over = indexAt(event);
+    if (over !== null) dragTo = over;
+  }
+
+  function onRelease(event: PointerEvent): void {
+    const from = dragFrom;
+    const to = dragFrom === null ? null : (indexAt(event) ?? dragTo);
+    stopDrag();
+    if (from === null || to === null || from === to) return;
+    queueReorder(from, to);
+  }
+
+  function stopDrag(): void {
+    dragFrom = null;
+    dragTo = null;
+    window.removeEventListener("pointermove", onMove);
+    window.removeEventListener("pointerup", onRelease);
+    window.removeEventListener("pointercancel", stopDrag);
+  }
+
+  function beginDrag(event: PointerEvent, listIndex: number): void {
+    const from = queueIndex(listIndex);
+    if (from < 0) return;
+    event.preventDefault();
+    dragFrom = from;
+    dragTo = from;
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onRelease);
+    window.addEventListener("pointercancel", stopDrag);
+  }
+
+  onDestroy(stopDrag);
 </script>
 
 <aside class="up-next">
@@ -40,7 +90,17 @@
   {/if}
   <ul>
     {#each entries as track, index (track.id)}
-      <li animate:flip={{ duration: 520, easing: springy }} out:popOut style:--k={Math.min(index, 12)}>
+      <li
+        animate:flip={{ duration: 520, easing: springy }}
+        out:popOut
+        style:--k={Math.min(index, 12)}
+        data-index={index}
+        class:dragging={dragFrom !== null && dragFrom === queueIndex(index)}
+        class:drop={dragFrom !== null &&
+          dragTo !== null &&
+          dragFrom !== dragTo &&
+          dragTo === queueIndex(index)}
+      >
         <button class:active={index === 0 && nowPlaying.track !== null} onclick={() => playTrack(track)}>
           <Cover url={track.artworkUrl} title={track.title} size={scaled(32)} radius={scaled(5)} />
           <span class="text">
@@ -51,6 +111,29 @@
             <span class="bars" class:playing={nowPlaying.isPlaying}><s></s><s></s><s></s></span>
           {/if}
         </button>
+        {#if queueIndex(index) >= 0}
+          <span class="actions">
+            <button
+              class="handle"
+              title={t("reorder")}
+              aria-label={t("reorder")}
+              onpointerdown={(event) => beginDrag(event, index)}
+            >
+              <Icon name="queue" size={scaled(13)} />
+            </button>
+            <button
+              class="remove"
+              title={t("remove")}
+              aria-label={t("remove")}
+              onclick={(event) => {
+                event.stopPropagation();
+                queueRemove(queueIndex(index));
+              }}
+            >
+              <Icon name="close" size={scaled(11)} />
+            </button>
+          </span>
+        {/if}
       </li>
     {/each}
   </ul>
@@ -125,9 +208,66 @@
   }
 
   li {
+    position: relative;
     animation: deal-in 620ms cubic-bezier(0.22, 1.2, 0.36, 1) both;
     animation-delay: calc(var(--k) * 45ms);
     transform-origin: left top;
+    transition: opacity 180ms var(--ease-out);
+  }
+
+  li.dragging {
+    opacity: 0.45;
+  }
+
+  li.drop > button {
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u, 1px)) var(--np-accent);
+  }
+
+  .actions {
+    position: absolute;
+    top: 50%;
+    right: calc(6 * var(--u, 1px));
+    display: flex;
+    gap: calc(3 * var(--u, 1px));
+    transform: translateY(-50%);
+    opacity: 0;
+    transition: opacity 160ms var(--ease-out);
+  }
+
+  li:hover .actions,
+  li:focus-within .actions {
+    opacity: 1;
+  }
+
+  .actions button {
+    display: grid;
+    place-items: center;
+    width: calc(20 * var(--u, 1px));
+    height: calc(20 * var(--u, 1px));
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.14);
+    color: rgba(255, 255, 255, 0.78);
+    font: inherit;
+    cursor: pointer;
+    transition:
+      background 160ms var(--ease-out),
+      color 160ms var(--ease-out);
+  }
+
+  .actions button:hover {
+    background: rgba(255, 255, 255, 0.26);
+    color: #fff;
+  }
+
+  .actions .handle {
+    cursor: grab;
+    touch-action: none;
+  }
+
+  .actions .handle:active {
+    cursor: grabbing;
   }
 
   ul {
@@ -142,7 +282,7 @@
     list-style: none;
   }
 
-  button {
+  li > button {
     display: flex;
     align-items: center;
     gap: calc(10 * var(--u, 1px));
@@ -163,33 +303,33 @@
       padding 420ms cubic-bezier(0.34, 1.3, 0.5, 1);
   }
 
-  button :global(.cover),
-  button > :global(:first-child) {
+  li > button :global(.cover),
+  li > button > :global(:first-child) {
     transition:
       transform 420ms cubic-bezier(0.34, 1.6, 0.5, 1),
       box-shadow 300ms var(--ease-out);
   }
 
-  button:hover {
+  li > button:hover {
     background: rgba(255, 255, 255, 0.08);
     transform: translateX(calc(8 * var(--u, 1px)));
   }
 
-  button:hover > :global(:first-child) {
+  li > button:hover > :global(:first-child) {
     transform: scale(1.12) rotate(-3deg);
     box-shadow: 0 calc(6 * var(--u, 1px)) calc(16 * var(--u, 1px)) rgba(0, 0, 0, 0.45);
   }
 
-  li:has(+ li > button:hover) button:not(.active),
-  li:has(button:hover) + li button:not(.active) {
+  li:has(+ li > button:hover) > button:not(.active),
+  li:has(button:hover) + li > button:not(.active) {
     transform: translateX(calc(3 * var(--u, 1px)));
   }
 
-  button:active {
+  li > button:active {
     transform: translateX(calc(6 * var(--u, 1px))) scale(0.97);
   }
 
-  button.active {
+  li > button.active {
     height: calc(56 * var(--u, 1px));
     margin: calc(2 * var(--u, 1px)) 0;
     padding-left: calc(10 * var(--u, 1px));

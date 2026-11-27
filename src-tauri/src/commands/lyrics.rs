@@ -44,3 +44,8 @@ pub async fn lyrics_sync(
 pub fn lyrics_sync_ready(app: AppHandle) -> bool {
     crate::lyrics::sync::ready(&app)
 }
+
+#[tauri::command]
+pub fn lyrics_translate_ready() -> bool {
+    crate::lyrics::translate::configured()
+}

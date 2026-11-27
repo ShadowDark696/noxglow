@@ -145,6 +145,7 @@
   "songVideo": "Video de la canción",
   "addVideo": "+ Agregar video",
   "remove": "Quitar",
+  "reorder": "Reordenar",
   "lyricSyncAction": "Sincronizar con la canción",
   "lyricSyncAsk": "Para ponerle tiempo a la letra, Noxglow escucha la canción en tu PC. Hace falta bajar un modelo de voz de 190 MB una sola vez. Funciona con YouTube Music y SoundCloud.",
   "lyricSyncYes": "Bajar y sincronizar",
