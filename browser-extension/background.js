@@ -451,7 +451,38 @@ chrome.runtime.onMessage.addListener((message, sender) => {
     connect();
     return;
   }
+  if (!ownsSession(tabId, message.payload)) return;
   socket.send(JSON.stringify({ type: "state", ...message.payload }));
+});
+
+const tabStates = new Map();
+let ownerTab = null;
+const OWNER_STALE_MS = 6000;
+
+function ownsSession(tabId, payload) {
+  if (!tabId) return true;
+  const now = Date.now();
+  const playing = Boolean(payload && payload.playing);
+  const before = tabStates.get(tabId);
+  const started = playing && before !== undefined && !before.playing;
+  tabStates.set(tabId, { playing, at: now });
+  if (started) ownerTab = tabId;
+  if (ownerTab === tabId || ownerTab === null) {
+    ownerTab = tabId;
+    return true;
+  }
+  const owner = tabStates.get(ownerTab);
+  const ownerIdle = !owner || !owner.playing || now - owner.at > OWNER_STALE_MS;
+  if (playing && ownerIdle) {
+    ownerTab = tabId;
+    return true;
+  }
+  return false;
+}
+
+chrome.tabs.onRemoved.addListener((tabId) => {
+  tabStates.delete(tabId);
+  if (ownerTab === tabId) ownerTab = null;
 });
 
 async function reinjectPlayers() {
