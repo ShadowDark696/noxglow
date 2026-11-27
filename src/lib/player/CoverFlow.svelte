@@ -10,6 +10,7 @@
   import { clamp } from "@/lib/time";
   import Cover from "@/lib/ui/Cover.svelte";
   import Icon from "@/lib/ui/Icon.svelte";
+  import PlayingAura from "./PlayingAura.svelte";
   import { albumSubtitle, cardStyle } from "./coverFlowLayout";
 
   interface Props {
@@ -222,6 +223,9 @@
           </span>
         </div>
       {/each}
+    {/if}
+    {#if items.length > 0}
+      <PlayingAura />
     {/if}
     {#each items as item, index (item.id)}
       <button
