@@ -310,9 +310,28 @@ function startWhenLoaded(tabId) {
 
 let connecting = false;
 
+async function bridgeAlive() {
+  const probe = BRIDGE_URL.replace("ws://", "http://");
+  try {
+    await fetch(probe, { mode: "no-cors", cache: "no-store" });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function connect() {
   if (connecting || (socket && (socket.readyState === 0 || socket.readyState === 1))) return;
   connecting = true;
+  const alive = await bridgeAlive();
+  if (!alive) {
+    connecting = false;
+    chrome.action.setBadgeText({ text: "off" });
+    chrome.action.setBadgeBackgroundColor({ color: "#5b3fa8" });
+    attempts += 1;
+    setTimeout(connect, Math.min(15000, 1000 * attempts));
+    return;
+  }
   const token = await readToken().finally(() => (connecting = false));
   const opened = new WebSocket(BRIDGE_URL);
   socket = opened;

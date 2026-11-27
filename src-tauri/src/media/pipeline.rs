@@ -54,6 +54,21 @@ async fn resolve_artwork_bytes(
             }
         }
     }
+    let artwork = match artwork {
+        Some(bytes) if from_video_site(track) && is_tiny(&bytes) => {
+            match sharper_thumbnail(state, track).await {
+                Some(sharp) => {
+                    tracing::info!(
+                        size = sharp.len(),
+                        "artwork upgraded from a tiny media session thumbnail"
+                    );
+                    return Some(sharp);
+                }
+                None => Some(bytes),
+            }
+        }
+        other => other,
+    };
     if let Some(bytes) = artwork.filter(|bytes| !(from_browser && is_square(bytes))) {
         tracing::info!(size = bytes.len(), "artwork from media session");
         return Some(bytes);
@@ -84,6 +99,40 @@ async fn resolve_artwork_bytes(
             None
         }
     }
+}
+
+const TINY_SIDE: u32 = 480;
+
+fn from_video_site(track: &Track) -> bool {
+    !matches!(
+        track.source,
+        SourceId::Spotify
+            | SourceId::Apple
+            | SourceId::Local
+            | SourceId::Amazon
+            | SourceId::Soundcloud
+    )
+}
+
+fn is_tiny(bytes: &[u8]) -> bool {
+    image::ImageReader::new(std::io::Cursor::new(bytes))
+        .with_guessed_format()
+        .ok()
+        .and_then(|reader| reader.into_dimensions().ok())
+        .is_some_and(|(width, height)| width.max(height) < TINY_SIDE)
+}
+
+async fn sharper_thumbnail(state: &AppState, track: &Track) -> Option<Vec<u8>> {
+    let id = crate::sources::youtube_video::search_id(&state.http, track).await?;
+    for name in ["maxresdefault", "sddefault", "hqdefault"] {
+        let url = format!("https://i.ytimg.com/vi/{id}/{name}.jpg");
+        if let Ok(bytes) = crate::art::download(&state.http, &url).await {
+            if !is_tiny(&bytes) || name == "hqdefault" {
+                return Some(bytes);
+            }
+        }
+    }
+    None
 }
 
 fn is_square(bytes: &[u8]) -> bool {

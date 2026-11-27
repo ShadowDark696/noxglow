@@ -29,9 +29,12 @@ pub fn install(app: &AppHandle) -> Result<()> {
         .on_menu_event(|app, event| match event.id.as_ref() {
             "open" => crate::windows::show_desktop(app),
             "curtain" => {
-                if let Err(error) = crate::windows::curtain::toggle(app) {
-                    tracing::warn!(%error, "curtain toggle failed");
-                }
+                let handle = app.clone();
+                std::thread::spawn(move || {
+                    if let Err(error) = crate::windows::curtain::toggle(&handle) {
+                        tracing::warn!(%error, "curtain toggle failed");
+                    }
+                });
             }
             "settings" => crate::windows::open_settings(app),
             "quit" => app.exit(0),

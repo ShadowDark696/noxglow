@@ -235,6 +235,8 @@ mod z_order {
         let _ = window.set_size(nudged);
         std::thread::sleep(Duration::from_millis(60));
         let _ = window.set_size(size);
+        let _ = window.hide();
+        crate::windows::show_passive(window);
         tracing::debug!("desktop window repainted after a virtual desktop switch");
     }
 
@@ -255,6 +257,11 @@ mod z_order {
                     .is_some_and(|manager| follow_virtual_desktop(manager, &window))
                 {
                     repaint(&window);
+                    if raised {
+                        raise(&window);
+                    } else {
+                        sink(&window);
+                    }
                 }
                 let wanted = super::ABOVE_CURTAIN.load(std::sync::atomic::Ordering::Relaxed)
                     || is_desktop_showing(manager.as_ref());

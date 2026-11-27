@@ -119,6 +119,10 @@ pub fn run() {
             commands::update::update_check,
             commands::update::update_install,
             commands::curtain::curtain_toggle,
+            commands::recording::record_audio_start,
+            commands::recording::record_audio_drain,
+            commands::recording::record_audio_stop,
+            commands::recording::record_save,
             commands::remote::remote_info,
         ])
         .run(tauri::generate_context!())

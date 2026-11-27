@@ -3,6 +3,29 @@ use crate::error::{AppError, Result};
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 
+pub static RECORD_TAP: Mutex<Option<Vec<f32>>> = Mutex::new(None);
+const TAP_LIMIT: usize = 48000 * 2 * 4;
+
+pub fn tap_start() {
+    if let Ok(mut tap) = RECORD_TAP.lock() {
+        *tap = Some(Vec::with_capacity(TAP_LIMIT));
+    }
+}
+
+pub fn tap_stop() {
+    if let Ok(mut tap) = RECORD_TAP.lock() {
+        *tap = None;
+    }
+}
+
+pub fn tap_drain() -> Vec<f32> {
+    RECORD_TAP
+        .lock()
+        .ok()
+        .and_then(|mut tap| tap.as_mut().map(std::mem::take))
+        .unwrap_or_default()
+}
+
 pub struct CaptureHandle {
     pub paused: Arc<AtomicBool>,
 }
@@ -109,11 +132,29 @@ fn run_loopback(
                     let (frames_read, _) = capture
                         .read_from_device(&mut buffer[..needed])
                         .map_err(|error| AppError::Audio(error.to_string()))?;
+                    let usable = frames_read as usize * block_align;
+                    if let Ok(mut tap) = RECORD_TAP.lock() {
+                        if let Some(samples) = tap.as_mut() {
+                            if samples.len() < TAP_LIMIT {
+                                for frame in buffer[..usable].chunks_exact(block_align) {
+                                    let left = f32::from_le_bytes([
+                                        frame[0], frame[1], frame[2], frame[3],
+                                    ]);
+                                    let right = if block_align >= 8 {
+                                        f32::from_le_bytes([frame[4], frame[5], frame[6], frame[7]])
+                                    } else {
+                                        left
+                                    };
+                                    samples.push(left);
+                                    samples.push(right);
+                                }
+                            }
+                        }
+                    }
                     if paused.load(Ordering::Relaxed) {
                         continue;
                     }
                     mono.clear();
-                    let usable = frames_read as usize * block_align;
                     for frame in buffer[..usable].chunks_exact(block_align) {
                         let left = f32::from_le_bytes([frame[0], frame[1], frame[2], frame[3]]);
                         if block_align >= 8 {
