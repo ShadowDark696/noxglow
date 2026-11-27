@@ -4,7 +4,7 @@
   import { t } from "@/lib/i18n/index.svelte";
   import PlaylistsPanel from "@/lib/player/PlaylistsPanel.svelte";
   import { settingsState } from "@/lib/stores/settings.svelte";
-  import Icon from "@/lib/ui/Icon.svelte";
+  import Icon, { type IconName } from "@/lib/ui/Icon.svelte";
   import { slideSection } from "@/lib/ui/motion";
   import ExtensionNotice from "./ExtensionNotice.svelte";
   import FieldRow from "./FieldRow.svelte";
@@ -115,6 +115,7 @@
       <span class="indicator" aria-hidden="true"></span>
       {#each sections as entry (entry.id)}
         <button class:active={entry.id === activeId} onclick={() => pick(entry.id)}>
+          <span class="glyph"><Icon name={entry.icon as IconName} size={16} /></span>
           {t(entry.label)}
         </button>
       {/each}
@@ -130,7 +131,10 @@
       onpointercancel={endDrag}
     >
       {#key activeId}
-        <h2 in:slideSection>{t(section.label)}</h2>
+        <div class="title" in:slideSection>
+          <h2>{t(section.label)}</h2>
+          <p>{section.blurb}</p>
+        </div>
       {/key}
       {#if onclose}
         <button class="close" aria-label="Close" onclick={onclose}><Icon name="close" size={15} /></button>
@@ -173,10 +177,10 @@
 
 <style>
   .settings {
-    --item: 38px;
+    --item: 42px;
     --gap: 4px;
     display: grid;
-    grid-template-columns: 196px 1fr;
+    grid-template-columns: 214px 1fr;
     width: min(900px, 92vw);
     height: min(600px, 76vh);
     overflow: hidden;
@@ -238,6 +242,9 @@
   .rail button {
     position: relative;
     z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 10px;
     height: var(--item);
     padding: 0 14px;
     border: 0;
@@ -262,6 +269,34 @@
   .rail button.active {
     color: #fff;
     transform: translateX(4px);
+  }
+
+  .glyph {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 9px;
+    background: rgba(255, 255, 255, 0.06);
+    transition:
+      background 260ms var(--ease-out),
+      color 260ms var(--ease-out),
+      transform 360ms cubic-bezier(0.34, 1.6, 0.5, 1);
+  }
+
+  .rail button:hover .glyph {
+    transform: rotate(-8deg) scale(1.08);
+  }
+
+  .rail button.active .glyph {
+    background: oklch(from var(--np-accent) 0.78 max(c, 0.14) h / 0.9);
+    color: #0b0b0f;
+  }
+
+  .title p {
+    margin: 4px 0 0;
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.55);
   }
 
   section {

@@ -50,7 +50,26 @@ fn finalize(raw: &Path, target: &Path) -> Result<PathBuf> {
     command
         .args(["-y", "-v", "error", "-i"])
         .arg(raw)
-        .args(["-c", "copy", "-movflags", "+faststart"])
+        .args([
+            "-c:v",
+            "libx264",
+            "-preset",
+            "veryfast",
+            "-crf",
+            "20",
+            "-r",
+            "60",
+            "-fps_mode",
+            "cfr",
+            "-pix_fmt",
+            "yuv420p",
+            "-c:a",
+            "aac",
+            "-b:a",
+            "192k",
+            "-movflags",
+            "+faststart",
+        ])
         .arg(target);
     #[cfg(target_os = "windows")]
     {

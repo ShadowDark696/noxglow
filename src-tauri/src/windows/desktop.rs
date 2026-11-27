@@ -262,6 +262,9 @@ mod z_order {
                     } else {
                         sink(&window);
                     }
+                    if is_desktop_showing(manager.as_ref()) {
+                        let _ = window.set_focus();
+                    }
                 }
                 let wanted = super::ABOVE_CURTAIN.load(std::sync::atomic::Ordering::Relaxed)
                     || is_desktop_showing(manager.as_ref());

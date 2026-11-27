@@ -198,6 +198,15 @@ async fn is_official_channel(client: &reqwest::Client, id: &str, artist: &str) -
     is_artist_channel(author, artist) || is_official(author) || author.ends_with(" - Topic")
 }
 
+fn credit(text: &str) -> String {
+    let title = text_after(text, "\"title\":{\"runs\":[{\"text\":\"").unwrap_or_default();
+    let owner = text_after(text, "\"ownertext\":{\"runs\":[{\"text\":\"").unwrap_or_default();
+    if title.is_empty() && owner.is_empty() {
+        return text.to_string();
+    }
+    format!("{title} {owner}")
+}
+
 pub async fn search_id(client: &reqwest::Client, track: &Track) -> Option<String> {
     let term = format!("{} {}", track.artist, track.title);
     let response = client
@@ -221,7 +230,7 @@ pub async fn search_id(client: &reqwest::Client, track: &Track) -> Option<String
         .to_lowercase();
     let mut found = candidates(&page);
     if !artist.is_empty() {
-        found.retain(|candidate| candidate.text.contains(&artist));
+        found.retain(|candidate| credit(&candidate.text).contains(&artist));
     }
     let song = track
         .title

@@ -3,6 +3,7 @@
   import Segmented from "@/lib/ui/Segmented.svelte";
   import Slider from "@/lib/ui/Slider.svelte";
   import Switch from "@/lib/ui/Switch.svelte";
+  import EdgeStylePicker from "./EdgeStylePicker.svelte";
   import LookPicker from "./LookPicker.svelte";
   import VideoPicker from "./VideoPicker.svelte";
   import type { Field } from "./schema";
@@ -23,7 +24,15 @@
   }
 </script>
 
-{#if field.key === "customVideo"}
+{#if field.heading}
+  <h3 class="heading" style:--k={order}>{field.heading}</h3>
+{/if}
+{#if field.group === "edge" && field.key === "style" && field.kind === "select"}
+  <div class="block" style:--k={order}>
+    <span class="caption">{title}</span>
+    <EdgeStylePicker options={field.options} value={String(value)} {onchange} />
+  </div>
+{:else if field.key === "customVideo"}
   <div class="block" style:--k={order}>
     <span class="caption">{title}</span>
     <VideoPicker value={(value as string | null) ?? null} {onchange} />
@@ -59,7 +68,10 @@
   </div>
 {:else}
   <div class="row" class:on={field.kind === "toggle" && value === true} style:--k={order}>
-    <span class="title">{title}</span>
+    <span class="title">
+      {title}
+      {#if field.hint}<small>{field.hint}</small>{/if}
+    </span>
     {#if field.kind === "toggle"}
       <Switch checked={value === true} label={title} {onchange} />
     {:else if field.kind === "slider"}
@@ -92,6 +104,27 @@
   }
 
   .row,
+  .title small {
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0;
+    color: rgba(255, 255, 255, 0.5);
+  }
+
+  .heading {
+    margin: 14px 0 0;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    color: rgba(255, 255, 255, 0.86);
+    animation: row-in 520ms var(--ease-out) both;
+    animation-delay: calc(var(--k) * 45ms);
+  }
+
+  .heading:first-child {
+    margin-top: 0;
+  }
+
   .block {
     animation: row-in 520ms var(--ease-out) both;
     animation-delay: calc(var(--k) * 45ms);
@@ -134,6 +167,8 @@
   }
 
   .title {
+    display: grid;
+    gap: 2px;
     flex: 1;
     font-size: 14px;
     font-weight: 600;
