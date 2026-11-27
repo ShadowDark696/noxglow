@@ -4,6 +4,7 @@
   import Glass from "@/lib/glass/Glass.svelte";
   import { t } from "@/lib/i18n/index.svelte";
   import { listen, resolveConflict } from "@/lib/ipc/client";
+  import { recording } from "@/lib/lyrics/recorder.svelte";
   import { sourceName } from "./sources";
 
   let conflict = $state<Conflict | null>(null);
@@ -25,7 +26,7 @@
   }
 </script>
 
-{#if conflict}
+{#if conflict && !recording.isActive}
   <div class="conflict" role="alertdialog" aria-label={t("conflictTitle")}>
     <Glass radius={22}>
       <div class="body">

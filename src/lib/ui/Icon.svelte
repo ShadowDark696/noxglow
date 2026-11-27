@@ -25,7 +25,15 @@
     | "collapse"
     | "expand"
     | "eye"
-    | "refresh";
+    | "refresh"
+    | "spark"
+    | "image"
+    | "glass"
+    | "gauge"
+    | "plug"
+    | "remote"
+    | "grid"
+    | "player";
 </script>
 
 <script lang="ts">
