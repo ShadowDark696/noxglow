@@ -21,6 +21,9 @@ pub async fn play_track(
     track: Track,
 ) -> Result<()> {
     let state = state.inner().clone();
+    state
+        .queue_hold_until
+        .store(0, std::sync::atomic::Ordering::SeqCst);
     let track = with_video_id(&state, track).await;
     sources::play::play(&app, &state, &track)
 }

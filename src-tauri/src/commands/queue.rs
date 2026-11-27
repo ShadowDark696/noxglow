@@ -5,8 +5,11 @@ use crate::state::AppState;
 use std::sync::Arc;
 use tauri::{AppHandle, State};
 
-fn publish(app: &AppHandle, items: &[Track]) {
-    events::emit(app, Event::UpNext(items.to_vec()));
+pub fn publish(app: &AppHandle, state: &AppState, items: Vec<Track>) {
+    if let Ok(mut slot) = state.up_next.lock() {
+        *slot = items.clone();
+    }
+    events::emit(app, Event::UpNext(items));
 }
 
 fn lock(state: &AppState) -> Result<std::sync::MutexGuard<'_, Vec<Track>>> {
@@ -31,7 +34,7 @@ pub fn queue_reorder(
     slot.insert(to, track);
     let items = slot.clone();
     drop(slot);
-    publish(&app, &items);
+    publish(&app, &state, items.clone());
     Ok(items)
 }
 
@@ -48,6 +51,6 @@ pub fn queue_remove(
     slot.remove(index);
     let items = slot.clone();
     drop(slot);
-    publish(&app, &items);
+    publish(&app, &state, items.clone());
     Ok(items)
 }

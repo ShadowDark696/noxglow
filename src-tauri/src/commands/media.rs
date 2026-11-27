@@ -65,6 +65,34 @@ pub fn pause_from(app: &AppHandle) -> Result<()> {
 
 pub fn next_from(app: &AppHandle) -> Result<()> {
     let state = state_of(app);
+    let pending = state
+        .up_next
+        .lock()
+        .ok()
+        .and_then(|slot| slot.first().cloned());
+    if let Some(track) = pending {
+        state
+            .queue_hold_until
+            .store(now_ms() + 10_000, std::sync::atomic::Ordering::SeqCst);
+        if let Err(error) = crate::sources::play::play(app, &state, &track) {
+            state
+                .queue_hold_until
+                .store(0, std::sync::atomic::Ordering::SeqCst);
+            return Err(error);
+        }
+        let items = state
+            .up_next
+            .lock()
+            .map(|mut slot| {
+                if let Some(index) = slot.iter().position(|item| item.id == track.id) {
+                    slot.remove(index);
+                }
+                slot.clone()
+            })
+            .unwrap_or_default();
+        crate::commands::queue::publish(app, &state, items);
+        return Ok(());
+    }
     if state.browser_is_active() {
         return crate::media::browser_bridge::send_command(&state, "next");
     }
