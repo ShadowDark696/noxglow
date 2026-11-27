@@ -39,14 +39,21 @@ pub async fn record_save(app: AppHandle, request: tauri::ipc::Request<'_>) -> Re
     let target = folder.join(&name);
     let raw = folder.join(format!("{name}.part"));
     std::fs::write(&raw, data)?;
-    let finished = tauri::async_runtime::spawn_blocking(move || finalize(&raw, &target))
+    let bundled = app
+        .path()
+        .resource_dir()
+        .map(|dir| dir.join("ffmpeg.exe"))
+        .ok()
+        .filter(|path| path.is_file());
+    let ffmpeg = bundled.unwrap_or_else(|| PathBuf::from("ffmpeg"));
+    let finished = tauri::async_runtime::spawn_blocking(move || finalize(&ffmpeg, &raw, &target))
         .await
         .map_err(|error| AppError::Message(error.to_string()))??;
     Ok(finished.to_string_lossy().into_owned())
 }
 
-fn finalize(raw: &Path, target: &Path) -> Result<PathBuf> {
-    let mut command = std::process::Command::new("ffmpeg");
+fn finalize(ffmpeg: &Path, raw: &Path, target: &Path) -> Result<PathBuf> {
+    let mut command = std::process::Command::new(ffmpeg);
     command
         .args(["-y", "-v", "error", "-i"])
         .arg(raw)
