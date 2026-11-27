@@ -6,6 +6,7 @@ let recorder: MediaRecorder | null = null;
 
 const RATE = 48000;
 const BLOCK = 2048;
+const MAX_QUEUE = BLOCK * 2 * 3;
 
 function loopbackTrack(): { tracks: MediaStreamTrack[]; stop: () => void } {
   const context = new AudioContext({ sampleRate: RATE });
@@ -32,7 +33,7 @@ function loopbackTrack(): { tracks: MediaStreamTrack[]; stop: () => void } {
     const merged = new Float32Array(queue.length + samples.length);
     merged.set(queue);
     merged.set(samples, queue.length);
-    queue = merged.length > RATE * 2 ? merged.slice(merged.length - RATE) : merged;
+    queue = merged.length > MAX_QUEUE ? merged.slice(merged.length - BLOCK * 2) : merged;
   }, 50);
   return {
     tracks: output.stream.getAudioTracks(),
