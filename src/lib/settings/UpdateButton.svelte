@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { UpdateInfo } from "@shared/contract";
   import { t } from "@/lib/i18n/index.svelte";
-  import { checkUpdates } from "@/lib/ipc/client";
+  import { checkUpdates, installUpdate } from "@/lib/ipc/client";
 
   let info = $state<UpdateInfo | null>(null);
   let isBusy = $state(false);
@@ -10,6 +10,16 @@
     isBusy = true;
     info = await checkUpdates().catch(() => null);
     isBusy = false;
+  }
+
+  let isInstalling = $state(false);
+  let hasFailed = $state(false);
+
+  async function install(): Promise<void> {
+    isInstalling = true;
+    hasFailed = false;
+    hasFailed = !(await installUpdate().catch(() => false));
+    isInstalling = false;
   }
 </script>
 
@@ -29,6 +39,16 @@
       </span>
     {/if}
   </div>
+  {#if info?.available}
+    <div class="line">
+      <button type="button" class="action" disabled={isInstalling} onclick={install}>
+        {isInstalling ? t("updateInstalling") : t("updateInstall")}
+      </button>
+      {#if hasFailed}
+        <span class="result">{t("updateFailed")}</span>
+      {/if}
+    </div>
+  {/if}
   {#if info?.available && info.notes}
     <p class="notes">{info.notes}</p>
   {/if}

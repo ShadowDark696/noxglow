@@ -44,6 +44,7 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             None,
@@ -115,6 +116,7 @@ pub fn run() {
             commands::extension::extension_state,
             commands::extension::extension_open_folder,
             commands::update::update_check,
+            commands::update::update_install,
             commands::remote::remote_info,
         ])
         .run(tauri::generate_context!())

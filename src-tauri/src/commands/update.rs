@@ -1,9 +1,10 @@
 use crate::contract::UpdateInfo;
-use crate::error::Result;
+use crate::error::{AppError, Result};
 use crate::state::AppState;
 use serde::Deserialize;
 use std::sync::Arc;
-use tauri::State;
+use tauri::{AppHandle, State};
+use tauri_plugin_updater::UpdaterExt;
 
 const LATEST: &str = "https://api.github.com/repos/ShadowDark696/noxglow/releases/latest";
 
@@ -88,4 +89,22 @@ mod tests {
         assert!(!newer("0.1", "0.1.0"));
         assert!(!newer("garbage", "0.1.0"));
     }
+}
+
+#[tauri::command]
+pub async fn update_install(app: AppHandle) -> Result<bool> {
+    let updater = app.updater().map_err(|error| AppError::Message(error.to_string()))?;
+    let Some(update) = updater
+        .check()
+        .await
+        .map_err(|error| AppError::Message(error.to_string()))?
+    else {
+        return Ok(false);
+    };
+    tracing::info!(version = %update.version, "installing update");
+    update
+        .download_and_install(|_, _| {}, || {})
+        .await
+        .map_err(|error| AppError::Message(error.to_string()))?;
+    app.restart();
 }

@@ -388,6 +388,7 @@ export interface CommandMap {
   extension_state: { args: void; result: ExtensionSetup };
   extension_open_folder: { args: void; result: void };
   update_check: { args: void; result: UpdateInfo };
+  update_install: { args: void; result: boolean };
   remote_info: { args: void; result: RemoteInfo };
   lyrics_translate_ready: { args: void; result: boolean };
 }

@@ -36,6 +36,18 @@
     ],
     "category": "Music",
     "shortDescription": "Light, lyrics and player for your desktop",
-    "longDescription": "Noxglow turns your desktop into a stage for the music you are playing."
+    "longDescription": "Noxglow turns your desktop into a stage for the music you are playing.",
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDM4NkU2MjkyRTBERjk4REEKUldUYW1OL2drbUp1T01hcFVMbmMrVmw2TnhubHdlSGJNM1hFNFNTaVBkQTZEQ1FxZXFveWR2V28K",
+      "endpoints": [
+        "https://github.com/ShadowDark696/noxglow/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }
