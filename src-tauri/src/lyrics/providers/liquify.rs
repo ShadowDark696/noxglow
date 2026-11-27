@@ -4,7 +4,7 @@ use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 
 const BASES: [&str; 2] = [
-    "https://liquify-lyrics.pages.dev",
+    "https://liquify-lyrics.crestmeet.workers.dev",
     "https://shadowdark696.github.io/liquify-lyrics",
 ];
 const ARTIST_CUTS: [&str; 9] = [",", "&", ";", "/", " feat", " ft.", " ft ", " x ", " with "];
