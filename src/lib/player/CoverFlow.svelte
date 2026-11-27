@@ -86,7 +86,22 @@
     ];
   });
   const lastIndex = $derived(Math.max(0, items.length - 1));
-  const activeIndex = $derived(clamp(Math.round(position), 0, lastIndex));
+  const isRing = $derived(!isSongMode && items.length > visibleCount);
+  const activeIndex = $derived(
+    isRing ? wrapIndex(Math.round(position)) : clamp(Math.round(position), 0, lastIndex),
+  );
+
+  function wrapIndex(index: number): number {
+    const count = Math.max(items.length, 1);
+    return ((index % count) + count) % count;
+  }
+
+  function offsetOf(index: number): number {
+    const raw = index - position;
+    if (!isRing) return raw;
+    const count = items.length;
+    return raw - count * Math.round(raw / count);
+  }
   const geometry = $derived({ half: Math.floor(visibleCount / 2), cardPx: cardSize * viewport.unit });
   const ghosts = [0, 1, 2, 3, 4];
   const PLAYED_KEY = "noxglow.played";
@@ -148,7 +163,7 @@
   }
 
   function goTo(index: number): void {
-    target = clamp(index, 0, lastIndex);
+    target = isRing ? index : clamp(index, 0, lastIndex);
     scheduleReturn();
     stopSpring?.stop();
     stopSpring = animate(position, target, {
@@ -184,7 +199,8 @@
     if (!isDragging) return;
     const delta = event.clientX - dragStartX;
     if (Math.abs(delta) > 6) hasDragged = true;
-    position = clamp(dragStartPosition - delta / (geometry.cardPx * 0.84), 0, lastIndex);
+    const next = dragStartPosition - delta / (geometry.cardPx * 0.84);
+    position = isRing ? next : clamp(next, 0, lastIndex);
   }
 
   function onPointerUp(): void {
@@ -195,7 +211,7 @@
 
   function activate(index: number): void {
     if (hasDragged) return;
-    if (index !== activeIndex) return goTo(index);
+    if (index !== activeIndex) return goTo(isRing ? Math.round(position + offsetOf(index)) : index);
     items[index]?.play?.();
   }
 </script>
@@ -231,7 +247,7 @@
       <button
         class="card"
         class:center={index === activeIndex}
-        style={cardStyle(index - position, geometry)}
+        style={cardStyle(offsetOf(index), geometry)}
         onclick={() => activate(index)}
         aria-label={item.title}
       >
