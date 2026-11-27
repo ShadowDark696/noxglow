@@ -127,6 +127,8 @@
   "lyricPlain": "Plain",
   "lyricUse": "Use these",
   "history": "History",
+  "recordLyrics": "Record lyrics video",
+  "recordStop": "Stop and save video",
   "historyEmpty": "Nothing played yet",
   "historyClear": "Clear",
   "minutesAgo": "{n} min ago",

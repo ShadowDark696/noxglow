@@ -2,6 +2,7 @@
   import { setShuffle } from "@/lib/ipc/client";
   import { t } from "@/lib/i18n/index.svelte";
   import { glass } from "@/lib/glass/glassAction";
+  import { recording, toggleRecording } from "@/lib/lyrics/recorder.svelte";
   import { nowPlaying } from "@/lib/stores/nowPlaying.svelte";
   import { togglePanel } from "@/lib/stores/ui.svelte";
   import { scaled } from "@/lib/stores/viewport.svelte";
@@ -35,6 +36,11 @@
   <button class="nx-item nx-hover" style:--k={3} role="menuitem" onclick={() => togglePanel("lyric-search")}>
     <Icon name="lyrics" size={scaled(16)} />
     <span>{t("lyricSearch")}</span>
+  </button>
+  <button class="nx-item nx-hover" style:--k={4} role="menuitem" onclick={() => void toggleRecording()}>
+    <Icon name="lyrics" size={scaled(16)} />
+    <span>{recording.isActive ? t("recordStop") : t("recordLyrics")}</span>
+    {#if recording.isActive}<span class="nx-check"><Icon name="check" size={scaled(13)} /></span>{/if}
   </button>
   <button class="nx-item nx-hover" style:--k={4} role="menuitem" onclick={() => togglePanel("settings")}>
     <Icon name="settings" size={scaled(16)} />

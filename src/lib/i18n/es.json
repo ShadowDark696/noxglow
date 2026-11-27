@@ -126,6 +126,8 @@
   "lyricSynced": "Sincronizada",
   "lyricPlain": "Sin tiempos",
   "lyricUse": "Usar esta",
+  "recordLyrics": "Grabar video de la letra",
+  "recordStop": "Parar y guardar video",
   "history": "Historial",
   "historyEmpty": "Todavía no sonó nada",
   "historyClear": "Borrar",
