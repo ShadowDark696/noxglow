@@ -93,7 +93,9 @@ mod tests {
 
 #[tauri::command]
 pub async fn update_install(app: AppHandle) -> Result<bool> {
-    let updater = app.updater().map_err(|error| AppError::Message(error.to_string()))?;
+    let updater = app
+        .updater()
+        .map_err(|error| AppError::Message(error.to_string()))?;
     let Some(update) = updater
         .check()
         .await

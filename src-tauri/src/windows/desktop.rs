@@ -4,6 +4,8 @@ use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder}
 
 pub const LABEL: &str = "desktop";
 
+pub static ABOVE_CURTAIN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 pub fn create(app: &AppHandle) -> Result<()> {
     if app.get_webview_window(LABEL).is_some() {
         return Ok(());
@@ -254,7 +256,8 @@ mod z_order {
                 {
                     repaint(&window);
                 }
-                let wanted = is_desktop_showing(manager.as_ref());
+                let wanted = super::ABOVE_CURTAIN.load(std::sync::atomic::Ordering::Relaxed)
+                    || is_desktop_showing(manager.as_ref());
                 if wanted != raised {
                     raised = wanted;
                     if wanted {

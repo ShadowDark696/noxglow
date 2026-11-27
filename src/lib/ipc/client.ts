@@ -86,6 +86,7 @@ export const extensionState = () => invoke("extension_state");
 export const openExtensionFolder = () => invoke("extension_open_folder");
 export const checkUpdates = () => invoke("update_check");
 export const installUpdate = () => invoke("update_install");
+export const toggleCurtain = () => invoke("curtain_toggle");
 export const localPickFolder = () => invoke("local_pick_folder");
 export const remoteInfo = () => invoke("remote_info");
 export const lyricsTranslateReady = () => invoke("lyrics_translate_ready");

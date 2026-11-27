@@ -271,6 +271,7 @@ export async function mockInvoke<K extends keyof CommandMap>(
     }),
     lyrics_translate_ready: () => false,
     update_install: () => false,
+    curtain_toggle: () => false,
     update_check: () => ({
       current: "0.1.0",
       latest: "0.1.0",

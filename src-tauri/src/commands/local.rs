@@ -14,7 +14,10 @@ pub async fn local_add_folder(state: State<'_, Arc<AppState>>, path: String) -> 
 }
 
 #[tauri::command]
-pub async fn local_pick_folder(app: AppHandle, state: State<'_, Arc<AppState>>) -> Result<Vec<Track>> {
+pub async fn local_pick_folder(
+    app: AppHandle,
+    state: State<'_, Arc<AppState>>,
+) -> Result<Vec<Track>> {
     let state = state.inner().clone();
     tokio::task::spawn_blocking(move || {
         let Some(picked) = app.dialog().file().blocking_pick_folder() else {

@@ -1,4 +1,5 @@
 pub mod artist;
+pub mod curtain;
 pub mod extension;
 pub mod local;
 pub mod lyrics;

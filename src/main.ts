@@ -15,6 +15,7 @@ const routes: Record<string, RouteLoader> = {
   edge: () => import("@/routes/Edge.svelte"),
   desktop: () => import("@/routes/Desktop.svelte"),
   wallpaper: () => import("@/routes/Wallpaper.svelte"),
+  curtain: () => import("@/routes/Curtain.svelte"),
   settings: () => import("@/routes/Settings.svelte"),
   tray: () => import("@/routes/Tray.svelte"),
 };

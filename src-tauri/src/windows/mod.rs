@@ -1,3 +1,4 @@
+pub mod curtain;
 pub mod desktop;
 pub mod edge;
 pub mod monitors;

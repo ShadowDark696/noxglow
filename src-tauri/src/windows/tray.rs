@@ -17,9 +17,10 @@ pub fn install(app: &AppHandle) -> Result<()> {
         create_popover(app)?;
     }
     let open = MenuItem::with_id(app, "open", "Open player", true, None::<&str>)?;
+    let curtain = MenuItem::with_id(app, "curtain", "Clear desk", true, None::<&str>)?;
     let settings = MenuItem::with_id(app, "settings", "Settings", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit Noxglow", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&open, &settings, &quit])?;
+    let menu = Menu::with_items(app, &[&open, &curtain, &settings, &quit])?;
     TrayIconBuilder::with_id(TRAY_ID)
         .icon(render_icon(&Palette::default(), 0.0))
         .icon_as_template(false)
@@ -27,6 +28,11 @@ pub fn install(app: &AppHandle) -> Result<()> {
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
             "open" => crate::windows::show_desktop(app),
+            "curtain" => {
+                if let Err(error) = crate::windows::curtain::toggle(app) {
+                    tracing::warn!(%error, "curtain toggle failed");
+                }
+            }
             "settings" => crate::windows::open_settings(app),
             "quit" => app.exit(0),
             _ => {}
