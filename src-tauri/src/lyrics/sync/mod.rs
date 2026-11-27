@@ -1,4 +1,5 @@
 mod align;
+mod anchor;
 mod capture;
 mod engine;
 mod liquify;
@@ -43,7 +44,9 @@ pub async fn run(app: &AppHandle, state: &AppState, lyrics: &Lyrics) -> Result<L
     if BUSY.swap(true, Ordering::SeqCst) {
         return Err(AppError::Message("Ya estoy sincronizando una letra".into()));
     }
-    let result = steps(app, state, lyrics).await;
+    let result = steps(app, state, lyrics)
+        .await
+        .map(|aligned| anchor::keep_lines(lyrics, aligned));
     BUSY.store(false, Ordering::SeqCst);
     match &result {
         Ok(_) => report(app, LyricSyncStage::Done, 1.0, None),
