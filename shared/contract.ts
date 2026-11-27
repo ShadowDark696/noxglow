@@ -125,6 +125,8 @@ export type EdgeStyle =
   | "rainbow"
   | "corners"
   | "double-neon"
+  | "snake"
+  | "twin"
   | "lava"
   | "fireflies"
   | "ripple"

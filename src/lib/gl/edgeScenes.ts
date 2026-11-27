@@ -1,4 +1,6 @@
 export type SceneLook =
+  | "snake"
+  | "twin"
   | "lava"
   | "fireflies"
   | "ripple"
@@ -20,6 +22,8 @@ export type SceneLook =
   | "snow";
 
 export const SCENE_LOOKS: readonly SceneLook[] = [
+  "snake",
+  "twin",
   "lava",
   "fireflies",
   "ripple",
@@ -157,6 +161,34 @@ float placeMask() {
 
 float fill(float sd) {
   return 1.0 - smoothstep(-0.8, 0.8, sd);
+}
+
+
+float snakeBody(float along, float head) {
+  float t = fract(head - along) / 0.3;
+  if (t >= 1.0) return 0.0;
+  return smoothstep(0.0, 0.12, t) * pow(1.0 - t, 1.6) * 1.2;
+}
+
+vec4 rim(bool twin) {
+  float along = S / L;
+  float speed = 0.05 + uEnergy * 0.05;
+  float headA = fract(uTime * speed);
+  float a = snakeBody(along, headA);
+  float b = twin ? snakeBody(-along, -fract(-uTime * speed + 0.5)) : snakeBody(along, fract(headA + 0.5));
+  float strength = max(a, b);
+  if (strength <= 0.0) return vec4(0.0);
+  float waves = max(floor(L / (440.0 * uScale) + 0.5), 1.0);
+  float ripple = 1.0 + 0.28 * sin(along * waves * TAU - uTime * 2.4);
+  float reach = uThickness * ripple * mix(0.55, 1.0, clamp(strength, 0.0, 1.0)) * (1.0 + uBass * 0.3);
+  float core = exp(-D / (reach * 0.16));
+  float halo = exp(-(D / reach) * (D / reach));
+  vec3 colorA = vivid(uColorA);
+  vec3 colorB = vivid(uColorB);
+  vec3 color = (colorA * a + colorB * b) * (core + halo * uGlow) + (a + b) * core * 0.3;
+  if (twin) color += (colorA + colorB + 1.0) * min(a, b) * (core + halo) * 0.6;
+  float light = clamp(max(a, b) * (core + halo * uGlow), 0.0, 1.0);
+  return vec4(color, light);
 }
 
 vec4 scene();
@@ -297,6 +329,16 @@ vec4 scene() {
 `;
 
 const bodies: Record<Exclude<SceneLook, keyof typeof FLOATER_SHAPES>, string> = {
+  snake: /* glsl */ `
+vec4 scene() {
+  return rim(false);
+}
+`,
+  twin: /* glsl */ `
+vec4 scene() {
+  return rim(true);
+}
+`,
   lava: /* glsl */ `
 vec4 scene() {
   float field = 0.0;

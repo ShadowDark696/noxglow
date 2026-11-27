@@ -265,6 +265,8 @@ pub enum EdgeStyle {
     Rainbow,
     Corners,
     DoubleNeon,
+    Snake,
+    Twin,
     Lava,
     Fireflies,
     Ripple,
