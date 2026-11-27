@@ -4,6 +4,7 @@
   } catch {}
   const HOSTS = [
     ["music.youtube.com", "ytmusic"],
+    ["www.youtube.com", "ytmusic"],
     ["soundcloud.com", "soundcloud"],
     ["open.spotify.com", "spotify-web"],
     ["music.amazon.", "amazon"],
