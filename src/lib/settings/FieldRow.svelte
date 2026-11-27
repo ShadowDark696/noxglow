@@ -33,6 +33,20 @@
     <span class="caption">{title}</span>
     <LookPicker value={String(value)} {onchange} />
   </div>
+{:else if field.key === "translate" && field.kind === "select"}
+  <div class="row" style:--k={order}>
+    <span class="title">{title}</span>
+    <select
+      class="select"
+      value={String(value ?? "")}
+      aria-label={title}
+      onchange={(event) => onchange(event.currentTarget.value)}
+    >
+      {#each field.options as option (option.value)}
+        <option value={option.value}>{option.label}</option>
+      {/each}
+    </select>
+  </div>
 {:else if field.kind === "select" && field.options.length > 4}
   <div class="block" style:--k={order}>
     <span class="caption">{title}</span>
@@ -107,6 +121,16 @@
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.1),
       inset 3px 0 0 oklch(from var(--np-accent) 0.78 max(c, 0.14) h);
+  }
+
+  .select {
+    padding: 7px 10px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 999px;
+    background: rgba(20, 20, 26, 0.8);
+    color: inherit;
+    font: inherit;
+    font-size: 13px;
   }
 
   .title {

@@ -19,12 +19,23 @@ pub fn set_settings(
     let state = state.inner().clone();
     let mut current = state.settings();
     let previous_custom = current.wallpaper.custom_video.clone();
+    let previous_translate = current.lyrics.translate.clone();
     crate::settings::apply_patch(&mut current, patch)?;
     crate::settings::save(&state.config_dir, &current)?;
     if let Ok(mut slot) = state.settings.write() {
         *slot = current.clone();
     }
     events::emit(&app, Event::Settings(current.clone()));
+    if current.lyrics.translate != previous_translate {
+        if let Some(track) = state.now_playing().track {
+            let generation = state.generation_now();
+            let app = app.clone();
+            let state = state.clone();
+            tokio::spawn(async move {
+                crate::lyrics::publish(&app, &state, &track, generation).await;
+            });
+        }
+    }
     let _ = crate::media::browser_bridge::send_action(
         &state,
         "effects",

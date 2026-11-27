@@ -84,3 +84,5 @@ export const extensionState = () => invoke("extension_state");
 export const openExtensionFolder = () => invoke("extension_open_folder");
 export const checkUpdates = () => invoke("update_check");
 export const localPickFolder = () => invoke("local_pick_folder");
+export const remoteInfo = () => invoke("remote_info");
+export const translateReady = () => invoke("translate_ready");

@@ -312,6 +312,12 @@ export interface ExtensionSetup {
   folder: string | null;
 }
 
+export interface RemoteInfo {
+  url: string;
+  qr: string;
+  online: boolean;
+}
+
 export interface UpdateInfo {
   current: string;
   latest: string;
@@ -380,6 +386,8 @@ export interface CommandMap {
   extension_state: { args: void; result: ExtensionSetup };
   extension_open_folder: { args: void; result: void };
   update_check: { args: void; result: UpdateInfo };
+  remote_info: { args: void; result: RemoteInfo };
+  translate_ready: { args: void; result: boolean };
 }
 
 export interface AppErrorPayload {

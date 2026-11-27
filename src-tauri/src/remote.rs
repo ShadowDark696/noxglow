@@ -1,5 +1,7 @@
+use crate::contract::RemoteInfo;
 use crate::error::AppError;
 use crate::state::AppState;
+use base64::Engine;
 use axum::extract::{Query, State};
 use axum::http::StatusCode;
 use axum::response::{Html, IntoResponse};
@@ -160,6 +162,32 @@ async fn qr(State(remote): State<Remote>, Query(auth): Query<Auth>) -> impl Into
             StatusCode::INTERNAL_SERVER_ERROR.into_response()
         }
     }
+}
+
+pub fn info(app: &AppHandle) -> RemoteInfo {
+    let url = format!("http://{}:{PORT}/?token={}", lan_ip(), read_token(app));
+    let qr = qrcode::QrCode::new(url.as_bytes())
+        .ok()
+        .map(|code| {
+            code.render::<qrcode::render::svg::Color>()
+                .min_dimensions(240, 240)
+                .build()
+        })
+        .map(|svg| {
+            format!(
+                "data:image/svg+xml;base64,{}",
+                base64::engine::general_purpose::STANDARD.encode(svg)
+            )
+        })
+        .unwrap_or_default();
+    let online = format!("127.0.0.1:{PORT}")
+        .parse()
+        .map(|address| {
+            std::net::TcpStream::connect_timeout(&address, std::time::Duration::from_millis(250))
+                .is_ok()
+        })
+        .unwrap_or(false);
+    RemoteInfo { url, qr, online }
 }
 
 fn lan_ip() -> String {

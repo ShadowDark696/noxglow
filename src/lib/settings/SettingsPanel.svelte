@@ -9,7 +9,9 @@
   import ExtensionNotice from "./ExtensionNotice.svelte";
   import FieldRow from "./FieldRow.svelte";
   import LocalFolders from "./LocalFolders.svelte";
+  import RemotePanel from "./RemotePanel.svelte";
   import StickersPanel from "./StickersPanel.svelte";
+  import TranslateNote from "./TranslateNote.svelte";
   import UpdateButton from "./UpdateButton.svelte";
   import { sections, type Field, type SectionId } from "./schema";
 
@@ -86,7 +88,8 @@
   function writeValue(field: Field, value: boolean | number | string | null): void {
     const group = settingsState.current?.[field.group];
     if (typeof group !== "object" || group === null) return;
-    setSettings({ [field.group]: { ...group, [field.key]: value } });
+    const next = field.key === "translate" && value === "" ? null : value;
+    setSettings({ [field.group]: { ...group, [field.key]: next } });
   }
 </script>
 
@@ -147,8 +150,14 @@
           {#if section.id === "performance"}
             <button class="logs" onclick={() => openLogs()}>{t("openLogs")}</button>
           {/if}
+          {#if section.id === "lyrics"}
+            <TranslateNote />
+          {/if}
           {#if section.id === "playlists"}
             <PlaylistsPanel embedded />
+          {/if}
+          {#if section.id === "remote"}
+            <RemotePanel />
           {/if}
           {#if section.id === "extras"}
             <LocalFolders />

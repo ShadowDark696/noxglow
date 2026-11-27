@@ -11,6 +11,7 @@ export type SectionId =
   | "performance"
   | "integrations"
   | "playlists"
+  | "remote"
   | "extras";
 
 interface BaseField {
@@ -129,6 +130,28 @@ export const sections: { id: SectionId; label: Key; fields: Field[] }[] = [
         options: allLooks.map((look) => ({ value: look.id, label: look.name })),
       },
       { kind: "slider", group: "lyrics", key: "size", label: "size", min: 0.6, max: 1.8, step: 0.05 },
+      {
+        kind: "select",
+        group: "lyrics",
+        key: "translate",
+        label: "translate",
+        options: [
+          { value: "", label: "Off" },
+          { value: "es", label: "Español" },
+          { value: "en", label: "English" },
+          { value: "pt", label: "Português" },
+          { value: "fr", label: "Français" },
+          { value: "de", label: "Deutsch" },
+          { value: "it", label: "Italiano" },
+          { value: "ja", label: "日本語" },
+          { value: "ko", label: "한국어" },
+          { value: "zh", label: "中文" },
+          { value: "ru", label: "Русский" },
+          { value: "ar", label: "العربية" },
+          { value: "hi", label: "हिन्दी" },
+          { value: "tr", label: "Türkçe" },
+        ],
+      },
     ],
   },
   {
@@ -193,5 +216,6 @@ export const sections: { id: SectionId; label: Key; fields: Field[] }[] = [
     ],
   },
   { id: "playlists", label: "playlists", fields: [] },
+  { id: "remote", label: "remote", fields: [] },
   { id: "extras", label: "extras", fields: [] },
 ];

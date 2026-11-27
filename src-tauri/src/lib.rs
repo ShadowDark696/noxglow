@@ -112,6 +112,8 @@ pub fn run() {
             commands::extension::extension_state,
             commands::extension::extension_open_folder,
             commands::update::update_check,
+            commands::remote::remote_info,
+            commands::remote::translate_ready,
         ])
         .run(tauri::generate_context!())
         .expect("noxglow failed to start");
