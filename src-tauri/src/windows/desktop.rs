@@ -119,6 +119,16 @@ mod z_order {
         if !IsWindowVisible(hwnd).as_bool() || IsIconic(hwnd).as_bool() {
             return false;
         }
+        let mut cloaked = 0u32;
+        let _ = windows::Win32::Graphics::Dwm::DwmGetWindowAttribute(
+            hwnd,
+            windows::Win32::Graphics::Dwm::DWMWA_CLOAKED,
+            (&mut cloaked as *mut u32).cast(),
+            std::mem::size_of::<u32>() as u32,
+        );
+        if cloaked != 0 {
+            return false;
+        }
         if GetWindowTextLengthW(hwnd) == 0 {
             return false;
         }
@@ -163,6 +173,33 @@ mod z_order {
             return BOOL(0);
         }
         BOOL(1)
+    }
+
+    fn claim_shell_focus(window: &WebviewWindow) {
+        use windows::Win32::UI::Input::KeyboardAndMouse::{
+            keybd_event, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP, VK_MENU,
+        };
+        use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, SetForegroundWindow};
+        let Ok(own) = window.hwnd() else {
+            return;
+        };
+        let own = HWND(own.0);
+        unsafe {
+            let current = GetForegroundWindow();
+            if current == own || !is_shell_desktop(current) {
+                return;
+            }
+            keybd_event(VK_MENU.0 as u8, 0, KEYBD_EVENT_FLAGS(0), 0);
+            keybd_event(VK_MENU.0 as u8, 0, KEYEVENTF_KEYUP, 0);
+            let _ = SetForegroundWindow(own);
+        }
+    }
+
+    unsafe fn is_shell_desktop(hwnd: HWND) -> bool {
+        let mut buffer = [0u16; 64];
+        let length = GetClassNameW(hwnd, &mut buffer);
+        let class = String::from_utf16_lossy(&buffer[..length.max(0) as usize]);
+        class == "Progman" || class == "WorkerW"
     }
 
     fn is_desktop_showing(manager: Option<&IVirtualDesktopManager>) -> bool {
@@ -262,12 +299,13 @@ mod z_order {
                     } else {
                         sink(&window);
                     }
-                    if is_desktop_showing(manager.as_ref()) {
-                        let _ = window.set_focus();
-                    }
                 }
-                let wanted = super::ABOVE_CURTAIN.load(std::sync::atomic::Ordering::Relaxed)
-                    || is_desktop_showing(manager.as_ref());
+                let showing = is_desktop_showing(manager.as_ref());
+                if showing {
+                    claim_shell_focus(&window);
+                }
+                let wanted =
+                    super::ABOVE_CURTAIN.load(std::sync::atomic::Ordering::Relaxed) || showing;
                 if wanted != raised {
                     raised = wanted;
                     if wanted {
