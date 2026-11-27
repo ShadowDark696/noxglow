@@ -1,5 +1,11 @@
 import type { Playlist } from "@shared/contract";
-import { deletePlaylist, importPlaylist, listPlaylists, savePlaylist } from "@/lib/ipc/client";
+import {
+  deletePlaylist,
+  importPlaylist,
+  listPlaylists,
+  savePlaylist,
+  syncWebPlaylists,
+} from "@/lib/ipc/client";
 
 export const playlistsState = $state<{ items: Playlist[] }>({ items: [] });
 
@@ -22,4 +28,8 @@ export async function removePlaylist(id: string): Promise<void> {
 
 export async function importPlaylistFromUrl(url: string): Promise<void> {
   playlistsState.items = await importPlaylist(url);
+}
+
+export async function pullWebPlaylists(): Promise<void> {
+  playlistsState.items = await syncWebPlaylists();
 }

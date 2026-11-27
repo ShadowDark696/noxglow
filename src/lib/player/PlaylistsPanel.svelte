@@ -9,6 +9,7 @@
   import {
     createPlaylist,
     importPlaylistFromUrl,
+    pullWebPlaylists,
     loadPlaylists,
     playlistsState,
     removePlaylist,
@@ -38,6 +39,15 @@
     if (!url.trim()) return;
     await importPlaylistFromUrl(url.trim());
     url = "";
+  }
+
+  let webState = $state<"idle" | "busy" | "failed">("idle");
+
+  async function pullAccount(): Promise<void> {
+    webState = "busy";
+    webState = await pullWebPlaylists()
+      .then(() => "idle" as const)
+      .catch(() => "failed" as const);
   }
 
   async function addCurrent(id: string): Promise<void> {
@@ -74,6 +84,13 @@
     <input bind:value={url} placeholder={t("importPlaylist")} />
     <button class="pill" type="submit" disabled={!url.trim()}>{t("import")}</button>
   </form>
+  <button class="pill account" style:--k={1} disabled={webState === "busy"} onclick={pullAccount}>
+    {webState === "busy"
+      ? t("webPlaylistsBusy")
+      : webState === "failed"
+        ? t("webPlaylistsFailed")
+        : t("webPlaylists")}
+  </button>
   {#if favorites.length > 0}
     <h3 style:--k={2}>
       <span class="heart"><Icon name="heart" size={13} filled /></span>
@@ -195,6 +212,11 @@
   }
 
   .round,
+  .account {
+    width: 100%;
+    font-size: 12px;
+  }
+
   .pill {
     display: grid;
     place-items: center;

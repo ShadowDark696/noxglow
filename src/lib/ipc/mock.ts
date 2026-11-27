@@ -229,6 +229,7 @@ export async function mockInvoke<K extends keyof CommandMap>(
       return playlists;
     },
     playlist_import: () => playlists,
+    playlists_web_sync: () => playlists,
     monitors: () => [{ id: "primary", name: "Primary", primary: true }],
     local_add_folder: () => mockTracks.slice(0, 3),
     local_pick_folder: () => mockTracks.slice(0, 3),

@@ -376,6 +376,7 @@ export interface CommandMap {
   playlist_save: { args: { playlist: Playlist }; result: Playlist[] };
   playlist_delete: { args: { id: string }; result: Playlist[] };
   playlist_import: { args: { url: string }; result: Playlist[] };
+  playlists_web_sync: { args: void; result: Playlist[] };
   local_add_folder: { args: { path: string }; result: Track[] };
   local_pick_folder: { args: void; result: Track[] };
   sleep_timer: { args: { minutes: number | null }; result: void };

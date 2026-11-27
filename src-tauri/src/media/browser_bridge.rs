@@ -144,6 +144,10 @@ async fn handle(stream: tokio::net::TcpStream, app: AppHandle, token: String) ->
                     crate::lyrics::sync::receive(&app, text);
                     continue;
                 }
+                if authorized && payload.kind == "web-playlists" {
+                    crate::playlists::web::receive(text);
+                    continue;
+                }
                 if authorized && payload.kind == "ack" {
                     tracing::info!(
                         action = payload.action.as_deref().unwrap_or_default(),

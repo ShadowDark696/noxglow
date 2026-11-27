@@ -30,3 +30,8 @@ pub async fn playlist_import(
 ) -> Result<Vec<Playlist>> {
     playlists::import::import(state.inner(), &url).await
 }
+
+#[tauri::command]
+pub async fn playlists_web_sync(state: State<'_, Arc<AppState>>) -> Result<Vec<Playlist>> {
+    crate::playlists::web::sync(&state).await
+}

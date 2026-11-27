@@ -338,6 +338,10 @@ async function connect() {
       captureAudio(payload.id);
       return;
     }
+    if (payload.action === "web-playlists") {
+      sendWebPlaylists();
+      return;
+    }
     if (payload.action === "open" && payload.url) {
       openInPlayerTab(payload.url);
       return;
@@ -468,3 +472,103 @@ setInterval(() => {
   }
   if (!socket || socket.readyState > 1) connect();
 }, 20000);
+
+async function sendWebPlaylists() {
+  const send = (message) => {
+    if (socket && socket.readyState === 1) socket.send(JSON.stringify({ type: "web-playlists", ...message }));
+  };
+  const tab = await findPlayerTab((tabHost) => tabHost === "music.youtube.com");
+  if (!tab || !tab.id) {
+    send({ error: "open music.youtube.com and sign in" });
+    return;
+  }
+  try {
+    const [result] = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      world: "MAIN",
+      func: readWebPlaylists,
+      args: [8],
+    });
+    send((result && result.result) || { error: "no answer from the page" });
+  } catch (error) {
+    send({ error: String(error) });
+  }
+}
+
+async function readWebPlaylists(limit) {
+  const config = window.ytcfg;
+  if (!config || !config.get) return { error: "reload the YouTube Music tab" };
+  const key = config.get("INNERTUBE_API_KEY");
+  const context = config.get("INNERTUBE_CONTEXT");
+  const sapisid = document.cookie
+    .split("; ")
+    .find((part) => part.startsWith("SAPISID=") || part.startsWith("__Secure-3PAPISID="));
+  if (!sapisid) return { error: "sign in to YouTube Music" };
+  const origin = "https://music.youtube.com";
+  const stamp = Math.floor(Date.now() / 1000);
+  const digest = await crypto.subtle.digest(
+    "SHA-1",
+    new TextEncoder().encode(`${stamp} ${sapisid.split("=")[1]} ${origin}`),
+  );
+  const hash = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  const browse = async (body) => {
+    const response = await fetch(`${origin}/youtubei/v1/browse?key=${key}&prettyPrint=false`, {
+      method: "POST",
+      credentials: "include",
+      headers: {
+        "content-type": "application/json",
+        authorization: `SAPISIDHASH ${stamp}_${hash}`,
+        "x-origin": origin,
+        "x-goog-authuser": String(config.get("SESSION_INDEX") || 0),
+      },
+      body: JSON.stringify({ context, ...body }),
+    });
+    return response.ok ? response.json() : null;
+  };
+  const walk = (node, name, found = []) => {
+    if (!node || typeof node !== "object") return found;
+    if (node[name]) found.push(node[name]);
+    for (const value of Object.values(node)) walk(value, name, found);
+    return found;
+  };
+  const text = (runs) => (runs && runs.runs ? runs.runs.map((run) => run.text).join("") : "");
+  const best = (node) => {
+    const thumbs = walk(node, "thumbnails")[0] || [];
+    return thumbs.length ? thumbs[thumbs.length - 1].url : null;
+  };
+  const seconds = (value) =>
+    (value || "").split(":").reduce((total, part) => total * 60 + Number(part || 0), 0) * 1000;
+  const library = await browse({ browseId: "FEmusic_liked_playlists" });
+  if (!library) return { error: "could not read your library" };
+  const lists = walk(library, "musicTwoRowItemRenderer")
+    .map((item) => ({
+      id: (item.navigationEndpoint?.browseEndpoint?.browseId || "").replace(/^VL/, ""),
+      title: text(item.title),
+      artworkUrl: best(item.thumbnailRenderer),
+    }))
+    .filter((list) => list.id && list.title)
+    .slice(0, limit);
+  for (const list of lists) {
+    const page = await browse({ browseId: `VL${list.id}` });
+    list.tracks = walk(page, "musicResponsiveListItemRenderer")
+      .map((row) => {
+        const columns = (row.flexColumns || []).map(
+          (column) => column.musicResponsiveListItemFlexColumnRenderer?.text,
+        );
+        const videoId = row.playlistItemData?.videoId || walk(row, "watchEndpoint")[0]?.videoId;
+        const fixed = (row.fixedColumns || []).map((column) =>
+          text(column.musicResponsiveListItemFixedColumnRenderer?.text),
+        );
+        return {
+          videoId,
+          title: text(columns[0]),
+          artist: columns[1]?.runs?.[0]?.text || "",
+          album: text(columns[2]),
+          artworkUrl: best(row.thumbnail),
+          durationMs: seconds(fixed[0]),
+        };
+      })
+      .filter((track) => track.videoId && track.title);
+  }
+  return { lists };
+}

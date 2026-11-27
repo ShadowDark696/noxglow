@@ -71,6 +71,7 @@ export const savePlaylist = (playlist: CommandMap["playlist_save"]["args"]["play
   invoke("playlist_save", { playlist });
 export const deletePlaylist = (id: string) => invoke("playlist_delete", { id });
 export const importPlaylist = (url: string) => invoke("playlist_import", { url });
+export const syncWebPlaylists = () => invoke("playlists_web_sync");
 export const searchLyrics = (query: string) => invoke("lyrics_search", { query });
 export const applyLyrics = (lyrics: Lyrics) => invoke("lyrics_apply", { lyrics });
 export const syncLyrics = (lyrics: Lyrics) => invoke("lyrics_sync", { lyrics });
