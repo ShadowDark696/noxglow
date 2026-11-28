@@ -188,9 +188,7 @@ impl DelayLine {
     }
 
     fn clear(&mut self) {
-        for slot in &mut self.buffer {
-            *slot = 0.0;
-        }
+        self.buffer.fill(0.0);
         self.index = 0;
     }
 }
@@ -580,9 +578,7 @@ where
         self.phase = 0.0;
         self.orbit = 0.0;
         self.exhausted = false;
-        for slot in &mut self.prev {
-            *slot = 0.0;
-        }
+        self.prev.fill(0.0);
         for bank in &mut self.eq {
             bank.reset();
         }

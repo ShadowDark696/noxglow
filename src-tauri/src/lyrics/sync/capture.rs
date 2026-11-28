@@ -117,7 +117,7 @@ pub fn receive(app: &AppHandle, text: &str) {
             .parts
             .iter()
             .flatten()
-            .flat_map(|bytes| bytes.chunks_exact(2))
+            .flat_map(|bytes| bytes.as_chunks::<2>().0)
             .map(|pair| i16::from_le_bytes([pair[0], pair[1]]))
             .collect();
         finish(pending, Ok(samples));

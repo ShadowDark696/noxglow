@@ -114,6 +114,7 @@ fn other_wallpaper_running() -> bool {
     false
 }
 
+#[cfg(any(windows, test))]
 fn lists_wallpaper_engine(tasks: &str) -> bool {
     let lowered = tasks.to_lowercase();
     lowered.contains("\"wallpaper32.exe\"") || lowered.contains("\"wallpaper64.exe\"")
