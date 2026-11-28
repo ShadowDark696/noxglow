@@ -164,30 +164,30 @@ float fill(float sd) {
 
 
 float snakeBody(float along, float head) {
-  float t = fract(head - along) / 0.3;
+  float t = fract(head - along) / 0.72;
   if (t >= 1.0) return 0.0;
-  return smoothstep(0.0, 0.12, t) * pow(1.0 - t, 1.6) * 1.2;
+  return smoothstep(0.0, 0.12, t) * pow(1.0 - t, 0.6) * 1.2;
 }
 
 vec4 rim(bool twin) {
   float along = S / L;
-  float speed = 0.05 + uEnergy * 0.05;
+  float speed = 0.0625 + uEnergy * 0.05;
   float headA = fract(uTime * speed);
   float a = snakeBody(along, headA);
   float b = twin ? snakeBody(-along, -fract(-uTime * speed + 0.5)) : snakeBody(along, fract(headA + 0.5));
   float strength = max(a, b);
   if (strength <= 0.0) return vec4(0.0);
   float waves = max(floor(L / (440.0 * uScale) + 0.5), 1.0);
-  float ripple = 1.0 + 0.28 * sin(along * waves * TAU - uTime * 2.4);
-  float reach = uThickness * 1.4 * ripple * mix(0.6, 1.0, clamp(strength, 0.0, 1.0)) * (1.0 + uBass * 0.3);
+  float ripple = 1.0 + 0.28 * sin(along * waves * TAU - uTime * 3.0);
+  float reach = uThickness * ripple * mix(0.55, 1.0, clamp(strength, 0.0, 1.0)) * (1.0 + uSpark * 0.25);
   float core = exp(-D / (reach * 0.16));
   float halo = exp(-(D / reach) * (D / reach));
-  vec3 colorA = vivid(uColorA);
-  vec3 colorB = vivid(uColorB);
+  vec3 colorA = uColorA;
+  vec3 colorB = uColorB;
   vec3 color = (colorA * a + colorB * b) * (core + halo * uGlow) + (a + b) * core * 0.3;
   if (twin) color += (colorA + colorB + 1.0) * min(a, b) * (core + halo) * 0.6;
-  float light = clamp(max(a, b) * (core + halo * uGlow), 0.0, 1.0);
-  return vec4(color, light);
+  color *= 0.6 + 0.4 * uEnergy + 0.9 * uSpark;
+  return vec4(min(color, 1.0), clamp(max(color.r, max(color.g, color.b)), 0.0, 1.0));
 }
 
 vec4 scene();
