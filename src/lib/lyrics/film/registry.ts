@@ -12,6 +12,8 @@ import { mixDeck } from "./looks/mixDeck";
 import { movingLyrics } from "./looks/movingLyrics";
 import { musicPlayer } from "./looks/musicPlayer";
 import { crt } from "./looks/crt";
+import { scanline } from "./looks/scanline";
+import { fisheyeTube } from "./looks/fisheyeTube";
 import { negativeStack } from "./looks/negativeStack";
 import { neonScatter } from "./looks/neonScatter";
 import { swipeNeon } from "./looks/swipeNeon";
@@ -41,6 +43,8 @@ export const filmLooks: FilmLook[] = [
   movingLyrics,
   musicPlayer,
   crt,
+  scanline,
+  fisheyeTube,
 ];
 
 export function findFilm(id: string | null | undefined): FilmLook | null {
