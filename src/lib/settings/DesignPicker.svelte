@@ -158,7 +158,11 @@
 
   .light {
     border-radius: 50%;
-    background: radial-gradient(closest-side, oklch(from var(--np-accent) 0.9 max(c, 0.12) h / 0.8), transparent);
+    background: radial-gradient(
+      closest-side,
+      oklch(from var(--np-accent) 0.9 max(c, 0.12) h / 0.8),
+      transparent
+    );
   }
 
   .dot {
