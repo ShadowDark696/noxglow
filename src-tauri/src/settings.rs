@@ -26,6 +26,9 @@ pub fn load(config_dir: &Path) -> Result<Settings> {
     match serde_json::from_value::<Settings>(base) {
         Ok(mut settings) => {
             settings.version = SETTINGS_VERSION;
+            if stash_secrets(&mut settings) {
+                save(config_dir, &settings)?;
+            }
             Ok(settings)
         }
         Err(_) => reset(config_dir),
@@ -90,10 +93,21 @@ fn reset(config_dir: &Path) -> Result<Settings> {
     Ok(defaults)
 }
 
+fn stash_secrets(settings: &mut Settings) -> bool {
+    let key = std::mem::take(&mut settings.translation.api_key);
+    if key.trim().is_empty() {
+        return false;
+    }
+    let _ = crate::integrations::keys::update(|keys| keys.translation_key = key.trim().to_string());
+    true
+}
+
 pub fn save(config_dir: &Path, settings: &Settings) -> Result<()> {
     let path = settings_path(config_dir);
     let temporary = path.with_extension("json.tmp");
-    let mut value = serde_json::to_value(settings)?;
+    let mut clean = settings.clone();
+    stash_secrets(&mut clean);
+    let mut value = serde_json::to_value(&clean)?;
     if let Value::Object(map) = &mut value {
         map.insert("version".into(), Value::from(SETTINGS_VERSION));
     }

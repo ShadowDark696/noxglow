@@ -14,6 +14,7 @@ pub struct Keys {
     pub listenbrainz_token: String,
     pub listenbrainz_user: String,
     pub discord_app_id: String,
+    pub translation_key: String,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -66,13 +67,14 @@ fn write_secret(field: &str, value: &str) {
     }
 }
 
-fn secrets(keys: &Keys) -> [(&'static str, &str); 5] {
+fn secrets(keys: &Keys) -> [(&'static str, &str); 6] {
     [
         ("lastfm_key", &keys.lastfm_key),
         ("lastfm_secret", &keys.lastfm_secret),
         ("lastfm_session", &keys.lastfm_session),
         ("listenbrainz_token", &keys.listenbrainz_token),
         ("discord_app_id", &keys.discord_app_id),
+        ("translation_key", &keys.translation_key),
     ]
 }
 
@@ -131,6 +133,7 @@ pub fn load(path: PathBuf) {
         legacy.listenbrainz_user.clone(),
     );
     keys.discord_app_id = prefer(read_secret("discord_app_id"), legacy.discord_app_id.clone());
+    keys.translation_key = read_secret("translation_key");
     if !legacy.lastfm_key.is_empty() || !legacy.listenbrainz_token.is_empty() {
         tracing::info!("integration secrets moved to the system keyring");
     }

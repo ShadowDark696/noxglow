@@ -44,6 +44,7 @@ pub fn endpoint(settings: &Settings) -> Option<Endpoint> {
             .and_then(|value| trimmed(&value))
     })?;
     let key = trimmed(&settings.translation.api_key)
+        .or_else(|| trimmed(&crate::integrations::keys::get().translation_key))
         .or_else(|| {
             std::env::var(ENV_KEY)
                 .ok()
