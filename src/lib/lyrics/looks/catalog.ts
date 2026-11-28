@@ -93,6 +93,7 @@ export const extraLooks: LyricLook[] = [
   look("word-pile", "Word Pile", "rubber", "drop", 800),
   look("lyric-scroll", "Lyric Scroll", "rise", "rise", 640),
   look("tall-white", "Tall White", "stretch", "shrink", 640),
+  look("motion-blur", "Motion Blur", "swipe", "blur", 520),
 ];
 
 export const kineticLooks: LyricLook[] = [
