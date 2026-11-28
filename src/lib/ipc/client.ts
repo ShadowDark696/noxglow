@@ -110,5 +110,6 @@ export const lastfmLoginStart = () => invoke("lastfm_login_start");
 export const lastfmLoginFinish = () => invoke("lastfm_login_finish");
 export const openWeb = (url: string) => invoke("open_web", { url });
 export const lyricsShare = (track: Track, lyrics: Lyrics) => invoke("lyrics_share", { track, lyrics });
+export const wallpaperOtherClip = () => invoke("wallpaper_other_clip");
 export const revealInFolder = (path: string) => invoke("reveal_in_folder", { path });
 export const lyricsTranslateReady = () => invoke("lyrics_translate_ready");

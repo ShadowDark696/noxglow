@@ -86,6 +86,11 @@ pub async fn wallpaper_add_video(
 }
 
 #[tauri::command]
+pub async fn wallpaper_other_clip(app: AppHandle, state: State<'_, Arc<AppState>>) -> Result<bool> {
+    Ok(crate::wallpaper::other_clip(&app, state.inner()).await)
+}
+
+#[tauri::command]
 pub async fn wallpaper_remove_video(app: tauri::AppHandle, path: String) -> Result<()> {
     crate::wallpaper::videos::remove(&app, &path)
 }

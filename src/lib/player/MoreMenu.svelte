@@ -1,12 +1,24 @@
 <script lang="ts">
-  import { setShuffle } from "@/lib/ipc/client";
+  import { setShuffle, wallpaperOtherClip } from "@/lib/ipc/client";
   import { t } from "@/lib/i18n/index.svelte";
   import { glass } from "@/lib/glass/glassAction";
   import { recording, toggleRecording } from "@/lib/lyrics/recorder.svelte";
   import { nowPlaying } from "@/lib/stores/nowPlaying.svelte";
+  import { settingsState } from "@/lib/stores/settings.svelte";
   import { togglePanel } from "@/lib/stores/ui.svelte";
   import { scaled } from "@/lib/stores/viewport.svelte";
   import Icon from "@/lib/ui/Icon.svelte";
+
+  const wallpaper = $derived(settingsState.current?.wallpaper);
+  const clipWall = $derived(Boolean(wallpaper?.enabled && wallpaper.useMusicVideo && !wallpaper.customVideo));
+  let clipState = $state<"idle" | "busy" | "none">("idle");
+
+  async function otherClip(): Promise<void> {
+    if (clipState === "busy") return;
+    clipState = "busy";
+    const found = await wallpaperOtherClip().catch(() => false);
+    clipState = found ? "idle" : "none";
+  }
 </script>
 
 <div class="menu" use:glass={{ radius: scaled(20), variant: "menu" }} role="menu">
@@ -37,6 +49,24 @@
     <Icon name="lyrics" size={scaled(16)} />
     <span>{t("lyricSearch")}</span>
   </button>
+  {#if clipWall && nowPlaying.track}
+    <button
+      class="nx-item nx-hover"
+      style:--k={4}
+      role="menuitem"
+      disabled={clipState === "busy"}
+      onclick={otherClip}
+    >
+      <Icon name="refresh" size={scaled(16)} />
+      <span>
+        {clipState === "busy"
+          ? t("otherClipBusy")
+          : clipState === "none"
+            ? t("otherClipNone")
+            : t("otherClip")}
+      </span>
+    </button>
+  {/if}
   <button class="nx-item nx-hover" style:--k={4} role="menuitem" onclick={() => void toggleRecording()}>
     <Icon name="lyrics" size={scaled(16)} />
     <span>{recording.isActive ? t("recordStop") : t("recordLyrics")}</span>

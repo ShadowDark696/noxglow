@@ -207,8 +207,7 @@ fn credit(text: &str) -> String {
     format!("{title} {owner}")
 }
 
-pub async fn search_id(client: &reqwest::Client, track: &Track) -> Option<String> {
-    let term = format!("{} {}", track.artist, track.title);
+async fn search_page(client: &reqwest::Client, term: &str) -> Option<String> {
     let response = client
         .get(SEARCH_URL)
         .query(&[("search_query", term.trim()), ("sp", "EgIQAQ==")])
@@ -225,6 +224,15 @@ pub async fn search_id(client: &reqwest::Client, track: &Track) -> Option<String
         .await
         .map_err(|error| tracing::warn!(%error, "youtube body failed"))
         .ok()?;
+    if !status.is_success() {
+        tracing::warn!(%status, "youtube search status");
+    }
+    Some(page)
+}
+
+pub async fn search_id(client: &reqwest::Client, track: &Track) -> Option<String> {
+    let term = format!("{} {}", track.artist, track.title);
+    let page = search_page(client, &term).await?;
     let artist = crate::sources::apple_video::primary_artist(&track.artist)
         .trim()
         .to_lowercase();
@@ -241,7 +249,7 @@ pub async fn search_id(client: &reqwest::Client, track: &Track) -> Option<String
         .to_lowercase();
     found.sort_by_key(|candidate| (!candidate.text.contains(&song), !candidate.is_official));
     if found.is_empty() {
-        tracing::warn!(%status, length = page.len(), "youtube search had no video id");
+        tracing::warn!(length = page.len(), "youtube search had no video id");
         return None;
     }
     let wanted = track.duration_ms / 1000;
@@ -347,6 +355,28 @@ pub async fn stream_url(client: &reqwest::Client, id: &str) -> Option<String> {
         tracing::warn!(?status, "youtube player returned no playable format");
     }
     best
+}
+
+pub async fn artist_clips(client: &reqwest::Client, track: &Track) -> Vec<String> {
+    let name = crate::sources::apple_video::primary_artist(&track.artist);
+    let artist = name.trim().to_lowercase();
+    if artist.is_empty() {
+        return Vec::new();
+    }
+    let Some(page) = search_page(client, &format!("{name} official music video")).await else {
+        return Vec::new();
+    };
+    let mut ids: Vec<String> = Vec::new();
+    for candidate in candidates(&page) {
+        let fits = credit(&candidate.text).contains(&artist)
+            && candidate.seconds >= 90
+            && !is_art_track(&candidate.text)
+            && !is_still_audio(&candidate.text);
+        if fits && !ids.contains(&candidate.id) {
+            ids.push(candidate.id);
+        }
+    }
+    ids
 }
 
 #[cfg(test)]

@@ -129,6 +129,7 @@ pub fn run() {
             commands::system::wallpaper_videos,
             commands::system::wallpaper_add_video,
             commands::system::wallpaper_remove_video,
+            commands::system::wallpaper_other_clip,
             commands::media::resolve_conflict,
             commands::stickers::stickers_list,
             commands::stickers::sticker_add,

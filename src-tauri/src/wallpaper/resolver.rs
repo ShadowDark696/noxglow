@@ -70,6 +70,37 @@ pub async fn video(state: &AppState, track: &Track) -> Option<WallpaperMedia> {
     None
 }
 
+pub async fn other_clip(state: &AppState, track: &Track) -> Option<WallpaperMedia> {
+    let key = chosen_key(track);
+    let current = CHOSEN
+        .lock()
+        .ok()
+        .and_then(|chosen| chosen.get(&key).cloned());
+    let clips: Vec<String> = crate::sources::youtube_video::artist_clips(&state.http, track)
+        .await
+        .into_iter()
+        .filter(|id| Some(id) != current.as_ref())
+        .collect();
+    if clips.is_empty() {
+        return None;
+    }
+    let seed = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|elapsed| elapsed.subsec_nanos() as usize)
+        .unwrap_or_default();
+    let start = seed % clips.len();
+    for offset in 0..clips.len() {
+        let id = &clips[(start + offset) % clips.len()];
+        if let Some(media) = media_for(state, id).await {
+            if let Ok(mut chosen) = CHOSEN.lock() {
+                chosen.insert(key, id.clone());
+            }
+            return Some(media);
+        }
+    }
+    None
+}
+
 async fn youtube(state: &AppState, track: &Track) -> Option<WallpaperMedia> {
     let own = video_id(track).filter(|_| track.source != SourceId::Ytmusic);
     let id = match own {
@@ -92,6 +123,15 @@ async fn youtube(state: &AppState, track: &Track) -> Option<WallpaperMedia> {
             }
         }
     };
+    media_for(state, &id).await
+}
+
+fn chosen_key(track: &Track) -> String {
+    format!("{}|{}", track.title, track.artist).to_lowercase()
+}
+
+async fn media_for(state: &AppState, id: &str) -> Option<WallpaperMedia> {
+    let id = id.to_string();
     if is_pillarboxed(&state.http, &id).await {
         tracing::info!(id, "music video is a still cover, using artwork");
         return None;

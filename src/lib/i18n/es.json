@@ -202,5 +202,8 @@
   "lyricShareBusy": "Enviando…",
   "lyricShareHint": "Esta letra tiene tiempos. Compártela para que a todos les salga sincronizada. Se revisa antes de publicarse.",
   "lyricShareSent": "Enviada. Le aparecerá a todos cuando se apruebe.",
-  "lyricShareFailed": "No se pudo enviar: {message}"
+  "lyricShareFailed": "No se pudo enviar: {message}",
+  "otherClip": "Otro videoclip",
+  "otherClipBusy": "Buscando un clip…",
+  "otherClipNone": "No hay otros clips"
 }

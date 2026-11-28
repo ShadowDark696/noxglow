@@ -88,9 +88,35 @@ fn reset(config_dir: &Path) -> Result<Settings> {
     if path.exists() {
         let _ = std::fs::rename(&path, config_dir.join(BACKUP_NAME));
     }
-    let defaults = Settings::default();
+    let mut defaults = Settings::default();
+    if other_wallpaper_running() {
+        defaults.wallpaper.enabled = false;
+        tracing::info!("another live wallpaper app is running, the wallpaper starts off");
+    }
     save(config_dir, &defaults)?;
     Ok(defaults)
+}
+
+#[cfg(windows)]
+fn other_wallpaper_running() -> bool {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    std::process::Command::new("tasklist")
+        .args(["/FO", "CSV", "/NH"])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+        .map(|output| lists_wallpaper_engine(&String::from_utf8_lossy(&output.stdout)))
+        .unwrap_or(false)
+}
+
+#[cfg(not(windows))]
+fn other_wallpaper_running() -> bool {
+    false
+}
+
+fn lists_wallpaper_engine(tasks: &str) -> bool {
+    let lowered = tasks.to_lowercase();
+    lowered.contains("\"wallpaper32.exe\"") || lowered.contains("\"wallpaper64.exe\"")
 }
 
 fn stash_secrets(settings: &mut Settings) -> bool {
@@ -150,6 +176,14 @@ fn merge(base: &mut Value, patch: &Value) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn spots_wallpaper_engine_in_the_task_list() {
+        assert!(lists_wallpaper_engine(
+            "\"wallpaper64.exe\",\"1234\",\"Console\""
+        ));
+        assert!(!lists_wallpaper_engine("\"noxglow.exe\",\"1\""));
+    }
 
     fn temp_dir(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!(

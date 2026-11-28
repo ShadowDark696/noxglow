@@ -393,6 +393,7 @@ export interface CommandMap {
   wallpaper_videos: { args: void; result: string[] };
   wallpaper_add_video: { args: void; result: string | null };
   wallpaper_remove_video: { args: { path: string }; result: void };
+  wallpaper_other_clip: { args: void; result: boolean };
   resolve_conflict: { args: { keep: ConflictChoice }; result: void };
   next: { args: void; result: void };
   previous: { args: void; result: void };

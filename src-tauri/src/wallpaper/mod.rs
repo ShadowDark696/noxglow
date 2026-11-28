@@ -49,6 +49,20 @@ pub async fn publish(app: &AppHandle, state: &AppState, track: &Track, generatio
     }
 }
 
+pub async fn other_clip(app: &AppHandle, state: &AppState) -> bool {
+    let Some(track) = state.now_playing().track else {
+        return false;
+    };
+    let Some(media) = resolver::other_clip(state, &track).await else {
+        return false;
+    };
+    if let Ok(mut last) = LAST.lock() {
+        *last = Some(media.clone());
+    }
+    events::emit(app, Event::WallpaperMedia(Some(media)));
+    true
+}
+
 pub fn custom_media(path: &str) -> crate::contract::WallpaperMedia {
     crate::contract::WallpaperMedia {
         kind: crate::contract::WallpaperKind::Video,

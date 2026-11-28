@@ -202,5 +202,8 @@
   "lyricShareBusy": "Sending…",
   "lyricShareHint": "These lyrics have timing. Send them so everyone gets them in sync. They are reviewed before they go live.",
   "lyricShareSent": "Sent. They will show up for everyone once they are approved.",
-  "lyricShareFailed": "Could not send them: {message}"
+  "lyricShareFailed": "Could not send them: {message}",
+  "otherClip": "Another video clip",
+  "otherClipBusy": "Looking for a clip…",
+  "otherClipNone": "No other clips found"
 }
