@@ -85,6 +85,7 @@ pub fn run() {
             commands::media::liked_tracks,
             commands::media::history_list,
             commands::media::history_clear,
+            commands::art::cover_palette,
             commands::search::search,
             commands::search::play_track,
             commands::search::play_album,

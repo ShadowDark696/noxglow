@@ -1,3 +1,4 @@
+pub mod art;
 pub mod artist;
 pub mod curtain;
 pub mod extension;

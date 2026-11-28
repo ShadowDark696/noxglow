@@ -145,6 +145,13 @@ pub struct BeatFrame {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct CoverPalette {
+    pub colors: Vec<String>,
+    pub accent: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct LyricSyllable {
     pub start_ms: u64,
     pub end_ms: u64,

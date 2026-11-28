@@ -1,4 +1,5 @@
 pub mod cache;
+pub mod colors;
 pub mod palette;
 
 use crate::error::Result;
