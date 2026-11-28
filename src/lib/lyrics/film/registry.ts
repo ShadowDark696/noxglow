@@ -22,6 +22,9 @@ import { neonDrizzle } from "./looks/neonDrizzle";
 import { redStage } from "./looks/redStage";
 import { boltPop } from "./looks/boltPop";
 import { redSparkle } from "./looks/redSparkle";
+import { prismRows } from "./looks/prismRows";
+import { tornPaper } from "./looks/tornPaper";
+import { starStack } from "./looks/starStack";
 import { negativeStack } from "./looks/negativeStack";
 import { neonScatter } from "./looks/neonScatter";
 import { swipeNeon } from "./looks/swipeNeon";
@@ -61,6 +64,9 @@ export const filmLooks: FilmLook[] = [
   redStage,
   boltPop,
   redSparkle,
+  prismRows,
+  tornPaper,
+  starStack,
 ];
 
 export function findFilm(id: string | null | undefined): FilmLook | null {
