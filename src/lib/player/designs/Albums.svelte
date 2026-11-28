@@ -4,7 +4,7 @@
   import LyricsStage from "@/lib/lyrics/LyricsStage.svelte";
   import { lyricsState } from "@/lib/stores/lyrics.svelte";
   import { settingsState } from "@/lib/stores/settings.svelte";
-  import { toggleCompact, togglePanel, ui } from "@/lib/stores/ui.svelte";
+  import { toggleCompact, toggleLyricsOnly, togglePanel, ui } from "@/lib/stores/ui.svelte";
   import { scaled } from "@/lib/stores/viewport.svelte";
   import IconButton from "@/lib/ui/IconButton.svelte";
   import CoverFlow from "../CoverFlow.svelte";
@@ -38,6 +38,11 @@
 {#snippet toolsRow()}
   <div class="tools">
     <IconButton name="search" label="Search" size={scaled(16)} onclick={() => togglePanel("search")} />
+    {#if hasLyrics}
+      <span class="edge" class:off={!ui.isLyricsOnly}>
+        <IconButton name="eye" label="Only lyrics" size={scaled(17)} onclick={toggleLyricsOnly} />
+      </span>
+    {/if}
     <span class="edge" class:off={!edge?.enabled}>
       <IconButton name="target" label="Edge light" size={scaled(17)} onclick={toggleEdge} />
     </span>
@@ -51,10 +56,17 @@
 {/snippet}
 
 <div class="design" class:dark={isDark} class:stage-layout={isStage}>
-  {#if !ui.isCompact}
+  {#if ui.isLyricsOnly && hasLyrics}
+    <div class="only" transition:fade={{ duration: 260 }}>
+      <div class="only-stage"><LyricsStage /></div>
+      <div class="only-tools">
+        <IconButton name="eye" label="Show player" size={scaled(18)} onclick={toggleLyricsOnly} />
+      </div>
+    </div>
+  {:else if !ui.isCompact}
     <div class="list" transition:fade={{ duration: 200 }}><UpNext /></div>
   {/if}
-  <div class="column">
+  <div class="column" class:gone={ui.isLyricsOnly && hasLyrics}>
     {#if ui.isCompact}
       <div class="slot">{@render toolsRow()}</div>
     {:else if isLyrics}
@@ -75,6 +87,38 @@
 </div>
 
 <style>
+  .gone {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 260ms ease;
+  }
+
+  .only {
+    position: absolute;
+    inset: 12% 10% 10%;
+    display: grid;
+    grid-template-rows: 1fr auto;
+    pointer-events: auto;
+  }
+
+  .only-stage {
+    min-height: 0;
+    overflow: hidden;
+    font-size: 1.6em;
+  }
+
+  .only-tools {
+    --button-box: 34;
+    display: flex;
+    justify-content: center;
+    opacity: 0.55;
+    transition: opacity 200ms ease;
+  }
+
+  .only-tools:hover {
+    opacity: 1;
+  }
+
   .design {
     position: fixed;
     inset: 0;

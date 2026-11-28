@@ -30,6 +30,7 @@ export const ui = $state<{
   panel: PanelName;
   base: PanelName;
   isCompact: boolean;
+  isLyricsOnly: boolean;
   artist: string;
   settingsSection: string;
   settingsScroll: number;
@@ -37,6 +38,7 @@ export const ui = $state<{
   panel: base,
   base,
   isCompact: false,
+  isLyricsOnly: false,
   artist: "",
   settingsSection: "light",
   settingsScroll: 0,
@@ -71,4 +73,8 @@ export function openArtist(name: string): void {
 
 export function toggleCompact(): void {
   ui.isCompact = !ui.isCompact;
+}
+
+export function toggleLyricsOnly(): void {
+  ui.isLyricsOnly = !ui.isLyricsOnly;
 }
