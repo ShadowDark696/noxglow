@@ -3,7 +3,15 @@
   import { onMount } from "svelte";
   import { glass } from "@/lib/glass/glassAction";
   import { t } from "@/lib/i18n/index.svelte";
-  import { applyLyrics, listen, lyricSyncReady, searchLyrics, syncLyrics } from "@/lib/ipc/client";
+  import {
+    applyLyrics,
+    listen,
+    lyricSyncReady,
+    lyricsShare,
+    searchLyrics,
+    syncLyrics,
+  } from "@/lib/ipc/client";
+  import { lyricsState } from "@/lib/stores/lyrics.svelte";
   import { nowPlaying } from "@/lib/stores/nowPlaying.svelte";
   import { closePanel } from "@/lib/stores/ui.svelte";
 
@@ -16,6 +24,29 @@
   let asking = $state<Lyrics | null>(null);
   let status = $state<LyricSyncStatus | null>(null);
   let working = $state(false);
+  let sharing = $state<"idle" | "busy" | "sent" | "failed">("idle");
+  let shareNote = $state("");
+
+  const shareable = $derived(
+    Boolean(nowPlaying.track && lyricsState.current?.synced && lyricsState.current.source !== "noxglow"),
+  );
+
+  async function share() {
+    const track = nowPlaying.track;
+    const lyrics = lyricsState.current;
+    if (!track || !lyrics || sharing === "busy") return;
+    sharing = "busy";
+    try {
+      await lyricsShare($state.snapshot(track), $state.snapshot(lyrics));
+      sharing = "sent";
+      shareNote = t("lyricShareSent");
+    } catch (error) {
+      sharing = "failed";
+      const message =
+        error && typeof error === "object" && "message" in error ? String(error.message) : String(error);
+      shareNote = t("lyricShareFailed", { message });
+    }
+  }
 
   onMount(() => {
     const track = nowPlaying.track;
@@ -114,6 +145,19 @@
       {/if}
     </div>
   {/if}
+  {#if shareable}
+    <div class="share">
+      <p>{sharing === "idle" || sharing === "busy" ? t("lyricShareHint") : shareNote}</p>
+      <button
+        type="button"
+        class="primary"
+        disabled={sharing === "busy" || sharing === "sent"}
+        onclick={share}
+      >
+        {sharing === "busy" ? t("lyricShareBusy") : t("lyricShare")}
+      </button>
+    </div>
+  {/if}
   <ul>
     {#if loading}
       <li class="state">…</li>
@@ -144,6 +188,38 @@
 </div>
 
 <style>
+  .share {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.06);
+    font-size: 12px;
+  }
+
+  .share p {
+    margin: 0;
+    opacity: 0.8;
+  }
+
+  .share button {
+    flex: none;
+    padding: 7px 14px;
+    border: 0;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.16);
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .share button:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
   .finder {
     display: grid;
     gap: 10px;

@@ -1,4 +1,12 @@
-import type { CommandMap, ConflictChoice, EventMap, Lyrics, Sticker, StickerSpot } from "@shared/contract";
+import type {
+  CommandMap,
+  ConflictChoice,
+  EventMap,
+  Lyrics,
+  Sticker,
+  StickerSpot,
+  Track,
+} from "@shared/contract";
 import { invoke as tauriInvoke, isTauri } from "@tauri-apps/api/core";
 import { listen as tauriListen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -101,5 +109,6 @@ export const integrationForget = (service: string) => invoke("integration_forget
 export const lastfmLoginStart = () => invoke("lastfm_login_start");
 export const lastfmLoginFinish = () => invoke("lastfm_login_finish");
 export const openWeb = (url: string) => invoke("open_web", { url });
+export const lyricsShare = (track: Track, lyrics: Lyrics) => invoke("lyrics_share", { track, lyrics });
 export const revealInFolder = (path: string) => invoke("reveal_in_folder", { path });
 export const lyricsTranslateReady = () => invoke("lyrics_translate_ready");

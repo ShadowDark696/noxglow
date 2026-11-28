@@ -104,6 +104,7 @@ pub fn run() {
             commands::settings::set_source,
             commands::lyrics::lyrics_search,
             commands::lyrics::lyrics_apply,
+            commands::lyrics::lyrics_share,
             commands::lyrics::lyrics_sync,
             commands::lyrics::lyrics_sync_ready,
             commands::lyrics::lyrics_translate_ready,

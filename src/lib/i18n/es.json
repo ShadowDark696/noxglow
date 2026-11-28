@@ -197,5 +197,10 @@
   "translateReady": "Servicio de traducción listo.",
   "fromAccount": "De tu cuenta",
   "libraryUpdated": "Biblioteca local actualizada",
-  "showInFolder": "Mostrar en carpeta"
+  "showInFolder": "Mostrar en carpeta",
+  "lyricShare": "Compartir con Noxglow Lyrics",
+  "lyricShareBusy": "Enviando…",
+  "lyricShareHint": "Esta letra tiene tiempos. Compártela para que a todos les salga sincronizada. Se revisa antes de publicarse.",
+  "lyricShareSent": "Enviada. Le aparecerá a todos cuando se apruebe.",
+  "lyricShareFailed": "No se pudo enviar: {message}"
 }

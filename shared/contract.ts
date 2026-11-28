@@ -416,6 +416,7 @@ export interface CommandMap {
   set_source: { args: { source: SourceId }; result: void };
   lyrics_search: { args: { query: string }; result: Lyrics[] };
   lyrics_apply: { args: { lyrics: Lyrics }; result: void };
+  lyrics_share: { args: { track: Track; lyrics: Lyrics }; result: number };
   lyrics_sync: { args: { lyrics: Lyrics }; result: Lyrics };
   lyrics_sync_ready: { args: void; result: boolean };
   playlists_list: { args: void; result: Playlist[] };

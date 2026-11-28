@@ -2,8 +2,8 @@ pub mod betterlyrics;
 pub mod genius;
 pub mod kugou;
 pub mod kuwo;
-pub mod liquify;
 pub mod netease;
+pub mod noxglow;
 pub mod qq;
 pub mod spicy;
 pub mod timed;
@@ -13,7 +13,7 @@ use crate::state::AppState;
 
 pub async fn fetch(state: &AppState, track: &Track) -> Option<Lyrics> {
     let client = &state.http;
-    if let Some(own) = liquify::fetch(client, track).await {
+    if let Some(own) = noxglow::fetch(client, track).await {
         return Some(own);
     }
     let mut best: Option<Lyrics> = None;

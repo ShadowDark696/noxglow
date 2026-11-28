@@ -1,4 +1,4 @@
-use crate::contract::{LyricLine, Lyrics};
+use crate::contract::{LyricLine, Lyrics, Track};
 use crate::error::{AppError, Result};
 use crate::state::AppState;
 use std::sync::Arc;
@@ -107,4 +107,13 @@ mod tests {
     fn target_with_spaces_is_an_error() {
         assert!(prepared_target("en us").is_err());
     }
+}
+
+#[tauri::command]
+pub async fn lyrics_share(
+    state: State<'_, Arc<AppState>>,
+    track: Track,
+    lyrics: Lyrics,
+) -> Result<u64> {
+    crate::lyrics::providers::noxglow::share(&state.http, &track, &lyrics).await
 }
