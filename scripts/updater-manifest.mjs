@@ -11,8 +11,8 @@ const TARGETS = [
 const args = parseArgs(process.argv.slice(2));
 
 if (args.help) {
-  console.log(
-    "usage: node scripts/updater-manifest.mjs --bundle-dir <dir> --base-url <url> [--version <x.y.z>] [--notes <file>] [--target <target>] [--out <file>]",
+  process.stdout.write(
+    "usage: node scripts/updater-manifest.mjs --bundle-dir <dir> --base-url <url> [--version <x.y.z>] [--notes <file>] [--target <target>] [--out <file>]\n",
   );
   process.exit(0);
 }
@@ -48,7 +48,7 @@ const manifest = {
 };
 
 writeFileSync(out, `${JSON.stringify(manifest, null, 2)}\n`);
-console.log(`wrote ${out} for ${manifest.version} (${Object.keys(platforms).join(", ")})`);
+process.stdout.write(`wrote ${out} for ${manifest.version} (${Object.keys(platforms).join(", ")})\n`);
 
 function parseArgs(argv) {
   const values = {};
@@ -125,6 +125,6 @@ function collectInstalls(dir, onlyTarget) {
 }
 
 function fail(message) {
-  console.error(`updater-manifest: ${message}`);
+  process.stderr.write(`updater-manifest: ${message}\n`);
   process.exit(1);
 }

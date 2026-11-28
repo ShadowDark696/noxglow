@@ -22,7 +22,7 @@ pub fn tap_stop() {
     }
 }
 
-#[cfg(any(target_os = "windows", test))]
+#[cfg(target_os = "windows")]
 pub(crate) fn push_frames(samples: &mut Vec<f32>, bytes: &[u8], block_align: usize) {
     if samples.len() >= TAP_LIMIT {
         return;
@@ -39,7 +39,7 @@ pub(crate) fn push_frames(samples: &mut Vec<f32>, bytes: &[u8], block_align: usi
     }
 }
 
-#[cfg(any(target_os = "windows", test))]
+#[cfg(target_os = "windows")]
 fn system_tap_open() -> bool {
     #[cfg(target_os = "windows")]
     return !super::app_tap::ACTIVE.load(std::sync::atomic::Ordering::Relaxed);
