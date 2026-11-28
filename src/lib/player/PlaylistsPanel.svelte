@@ -6,6 +6,7 @@
   import { glass } from "@/lib/glass/glassAction";
   import { t } from "@/lib/i18n/index.svelte";
   import { nowPlaying } from "@/lib/stores/nowPlaying.svelte";
+  import { openSongMenu } from "@/lib/stores/songMenu.svelte";
   import {
     createPlaylist,
     exportPlaylistFile,
@@ -126,6 +127,7 @@
             class="song"
             class:active={track.id === nowPlaying.track?.id}
             onclick={() => playTrack(track)}
+            oncontextmenu={(event) => openSongMenu(event, track)}
           >
             <Cover url={track.artworkUrl} title={track.title} size={34} radius={8} />
             <span class="text">

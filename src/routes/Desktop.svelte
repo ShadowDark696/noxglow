@@ -5,6 +5,7 @@
   import { applyGlassSettings } from "@/lib/glass/glassContext";
   import ConflictPrompt from "@/lib/player/ConflictPrompt.svelte";
   import DesignHost from "@/lib/player/DesignHost.svelte";
+  import SongMenu from "@/lib/player/SongMenu.svelte";
   import Stickers from "@/lib/player/Stickers.svelte";
   import WelcomeTour from "@/lib/player/WelcomeTour.svelte";
   import { startStores } from "@/lib/stores/bootstrap";
@@ -58,6 +59,7 @@
       <DesignHost />
     {/if}
     <Stickers spots={stickerSpots} />
+    <SongMenu />
     <ConflictPrompt />
     <WelcomeTour />
   </main>

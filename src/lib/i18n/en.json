@@ -182,5 +182,12 @@
   "m3uFailed": "Could not read or write that file",
   "cutSticker": "Cut out an image",
   "cutStickerSaved": "Cutout saved at {path}",
-  "cutStickerFailed": "Could not cut that image"
+  "cutStickerFailed": "Could not cut that image",
+  "play": "Play",
+  "openIn": "Open in {app}",
+  "copyLink": "Copy link",
+  "linkCopied": "Link copied",
+  "browser": "browser",
+  "removeFromQueue": "Remove from queue",
+  "removeFromFavorites": "Remove from favorites"
 }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { openSongMenu } from "@/lib/stores/songMenu.svelte";
   import { closePanel, openArtist } from "@/lib/stores/ui.svelte";
   import type { SearchResult } from "@shared/contract";
   import { popIn, popOut } from "@/lib/ui/motion";
@@ -142,6 +143,7 @@
                 class="card nx-item"
                 style:--k={index}
                 onclick={() => pick(() => playTrack(entry.track))}
+                oncontextmenu={(event) => openSongMenu(event, entry.track)}
               >
                 <span class="art">
                   <Cover url={entry.track.artworkUrl} title={entry.track.title} radius={scaled(12)} />
@@ -174,7 +176,11 @@
         <h4>Songs</h4>
         <div class="songs">
           {#each result.top.slice(0, filter === "songs" ? 25 : 6) as track (track.id)}
-            <button class="song nx-item" onclick={() => pick(() => playTrack(track))}>
+            <button
+              class="song nx-item"
+              onclick={() => pick(() => playTrack(track))}
+              oncontextmenu={(event) => openSongMenu(event, track)}
+            >
               <Cover url={track.artworkUrl} title={track.title} radius={scaled(8)} />
               <span><b>{track.title}</b><small>{track.artist}</small></span>
               <small>

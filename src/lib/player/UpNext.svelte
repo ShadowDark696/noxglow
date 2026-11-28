@@ -6,6 +6,7 @@
   import { library } from "@/lib/stores/library.svelte";
   import { nowPlaying } from "@/lib/stores/nowPlaying.svelte";
   import { settingsState } from "@/lib/stores/settings.svelte";
+  import { openSongMenu } from "@/lib/stores/songMenu.svelte";
   import { scaled } from "@/lib/stores/viewport.svelte";
   import Cover from "@/lib/ui/Cover.svelte";
   import Icon from "@/lib/ui/Icon.svelte";
@@ -101,7 +102,18 @@
           dragFrom !== dragTo &&
           dragTo === queueIndex(index)}
       >
-        <button class:active={index === 0 && nowPlaying.track !== null} onclick={() => playTrack(track)}>
+        <button
+          class:active={index === 0 && nowPlaying.track !== null}
+          onclick={() => playTrack(track)}
+          oncontextmenu={(event) =>
+            openSongMenu(
+              event,
+              track,
+              queueIndex(index) >= 0
+                ? [{ label: t("removeFromQueue"), danger: true, run: () => queueRemove(queueIndex(index)) }]
+                : [],
+            )}
+        >
           <Cover url={track.artworkUrl} title={track.title} size={scaled(32)} radius={scaled(5)} />
           <span class="text">
             <b>{track.title}</b>

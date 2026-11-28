@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { openSongMenu } from "@/lib/stores/songMenu.svelte";
   import type { HistoryEntry } from "@shared/contract";
   import { onMount } from "svelte";
   import { glass } from "@/lib/glass/glassAction";
@@ -43,7 +44,11 @@
     {/if}
     {#each entries as entry, index (index)}
       <li>
-        <button type="button" onclick={() => playTrack(entry.track)}>
+        <button
+          type="button"
+          onclick={() => playTrack(entry.track)}
+          oncontextmenu={(event) => openSongMenu(event, entry.track)}
+        >
           <Cover url={entry.track.artworkUrl} title={entry.track.title} size={36} radius={7} />
           <span class="text">
             <span class="title">{entry.track.title}</span>
