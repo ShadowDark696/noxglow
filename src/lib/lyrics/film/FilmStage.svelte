@@ -65,7 +65,7 @@
   });
 </script>
 
-<canvas bind:this={canvas}></canvas>
+<canvas bind:this={canvas} style:mix-blend-mode={look.blend ?? "normal"}></canvas>
 
 <style>
   canvas {

@@ -38,6 +38,7 @@ export interface FilmLook {
   fonts: string[];
   draw: (frame: FilmFrame) => void;
   effects?: FilmEffect[];
+  blend?: "normal" | "screen" | "difference";
 }
 
 export interface Ink {

@@ -17,6 +17,7 @@ export const negativeStack: FilmLook = {
   id: "negative-stack",
   name: "Negative Stack",
   fonts: [STYLE.font(100)],
+  blend: "difference",
   effects: [fringe(0.9)],
   draw: (frame) => drawPile(frame, STYLE, pileBlocks(frame.lines, ORDER)),
 };
