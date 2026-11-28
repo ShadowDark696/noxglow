@@ -13,6 +13,7 @@
     comet: "travel",
     snake: "travel",
     twin: "travel",
+    led: "travel",
     corners: "corners",
     ripple: "corners",
     fire: "rise",

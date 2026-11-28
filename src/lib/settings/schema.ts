@@ -80,6 +80,7 @@ export const sections: { id: SectionId; label: Key; icon: string; blurb: string;
           { value: "fireflies", label: "Fireflies" },
           { value: "ripple", label: "Ripple" },
           { value: "breath", label: "Breath" },
+          { value: "led", label: "LED strip" },
           { value: "leaks", label: "Light leaks" },
           { value: "smoke", label: "Smoke" },
           { value: "fire", label: "Fire" },

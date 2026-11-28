@@ -1,7 +1,7 @@
 import type { BeatFrame, EdgePlace, EdgeSettings, EdgeStyle, Palette } from "@shared/contract";
 import { Mesh, Program, Renderer, Triangle } from "ogl";
 import { hexToRgb01 } from "@/lib/color";
-import { isSceneLook, sceneFragment, sceneShape } from "./edgeScenes";
+import { isSceneLook, sceneFragment, sceneReach } from "./edgeScenes";
 
 const vertex = /* glsl */ `#version 300 es
 in vec2 position;
@@ -188,6 +188,9 @@ export class EdgeLight {
   private spark = 0;
   private target = 0;
   private lastTime = 0;
+  private drift = 0;
+  private travel = 0;
+  private wiggle = 0;
   private settings: EdgeSettings | null = null;
   private zoom = 1;
   private peaks = { bass: 0.2, mid: 0.08, high: 0.04 };
@@ -222,6 +225,17 @@ export class EdgeLight {
       uEv1: { value: [0, -99, 0, 0] },
       uEv2: { value: [0, -99, 0, 0] },
       uEv3: { value: [0, -99, 0, 0] },
+      uDrift: { value: 0 },
+      uBeat: { value: 0 },
+      uPulse: { value: 1 },
+      uSwell: { value: 1 },
+      uHeadA: { value: 0 },
+      uHeadB: { value: 0.5 },
+      uSpan: { value: 0.72 },
+      uTaper: { value: 0.6 },
+      uWiggle: { value: 0 },
+      uReach: { value: 1.28 },
+      uLook: { value: 0 },
     };
     this.program = this.build(fragment);
     this.programs.set("classic", this.program);
@@ -250,7 +264,9 @@ export class EdgeLight {
     }
     this.program = program;
     this.mesh.program = program;
-    this.uniforms.uShape!.value = isSceneLook(style) ? sceneShape(style) : 0;
+    this.uniforms.uShape!.value = 0;
+    this.uniforms.uReach!.value = isSceneLook(style) ? sceneReach(style) : 1;
+    this.uniforms.uLook!.value = style === "twin" ? 1 : 0;
   }
 
   private pushEvent(time: number, strength: number): void {
@@ -339,7 +355,9 @@ export class EdgeLight {
     const mid = this.level(beat.mid, "mid", delta, 0.03);
     const high = this.level(beat.high, "high", delta, 0.015);
     this.target = isEnabled && this.isPlaying ? 0.8 + bass * 0.35 + beat.energy * 0.12 : 0;
-    if (this.settings?.style === "ticker") this.target *= 0.3;
+    const style = this.settings?.style ?? "neon";
+    if (style === "ticker") this.target *= 0.3;
+    if (isSceneLook(style)) this.target = isEnabled && this.isPlaying ? 1 : 0;
     const rate = this.target > this.intensity ? 14 : 2.2;
     this.intensity += (this.target - this.intensity) * Math.min(1, rate * delta);
     this.spark = beat.onset ? 1 : this.spark * Math.exp(-delta * 6);
@@ -352,6 +370,20 @@ export class EdgeLight {
     uniforms.uEnergy!.value = beat.energy;
     const speed = this.settings?.speed ?? 1;
     this.clock += delta * speed;
+    const kick = this.spark;
+    const reaction = 0.6;
+    const pace = delta * speed;
+    this.drift = (this.drift + pace * (1 + 1.2 * reaction * kick) * 0.6) % 1000;
+    this.travel = (this.travel + (pace / 16) * (1 + 10 * reaction * kick)) % 1;
+    this.wiggle = (this.wiggle + pace * 3 * (1 + 1.5 * kick)) % (2 * Math.PI);
+    uniforms.uDrift!.value = this.drift;
+    uniforms.uBeat!.value = kick;
+    uniforms.uPulse!.value =
+      1 - 0.4 * reaction + 0.4 * reaction * Math.min(1, beat.energy) + 0.9 * reaction * kick;
+    uniforms.uSwell!.value = 1 + 0.25 * reaction * kick;
+    uniforms.uHeadA!.value = this.travel;
+    uniforms.uHeadB!.value = style === "twin" ? (1.5 - this.travel) % 1 : (this.travel + 0.5) % 1;
+    uniforms.uWiggle!.value = this.wiggle;
     if (this.isPlaying && (beat.onset || this.clock - this.lastEvent > 1.3)) {
       if (this.clock - this.lastEvent > 0.18) this.pushEvent(this.clock, beat.onset ? 0.4 + bass : 0.3);
     }

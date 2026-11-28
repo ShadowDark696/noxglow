@@ -131,6 +131,7 @@ export type EdgeStyle =
   | "fireflies"
   | "ripple"
   | "breath"
+  | "led"
   | "leaks"
   | "smoke"
   | "fire"
