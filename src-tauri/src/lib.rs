@@ -10,6 +10,7 @@ pub mod lyrics;
 pub mod media;
 pub mod playlists;
 pub mod power;
+pub mod queue;
 pub mod remote;
 pub mod settings;
 pub mod sources;

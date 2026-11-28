@@ -1,4 +1,4 @@
-use crate::contract::{BeatFrame, NowPlaying, Palette, Settings, Track};
+use crate::contract::{BeatFrame, NowPlaying, Palette, Settings};
 use crate::error::Result;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering};
@@ -20,7 +20,7 @@ pub struct AppState {
     pub browser_active_until: AtomicI64,
     pub local_active: AtomicBool,
     pub last_beat: Mutex<BeatFrame>,
-    pub up_next: Mutex<Vec<Track>>,
+    pub queue: Mutex<crate::queue::Queue>,
     pub queue_hold_until: AtomicI64,
     pub bridge_tx: tokio::sync::broadcast::Sender<String>,
     pub config_dir: PathBuf,
@@ -60,7 +60,7 @@ impl AppState {
             browser_active_until: AtomicI64::new(0),
             local_active: AtomicBool::new(false),
             last_beat: Mutex::new(BeatFrame::default()),
-            up_next: Mutex::new(Vec::new()),
+            queue: Mutex::new(crate::queue::Queue::default()),
             queue_hold_until: AtomicI64::new(0),
             bridge_tx,
             config_dir,

@@ -63,35 +63,50 @@ pub fn pause_from(app: &AppHandle) -> Result<()> {
     Ok(())
 }
 
-pub fn next_from(app: &AppHandle) -> Result<()> {
-    let state = state_of(app);
-    let pending = state
-        .up_next
-        .lock()
-        .ok()
-        .and_then(|slot| slot.first().cloned());
-    if let Some(track) = pending {
+fn play_from_queue(app: &AppHandle, state: &AppState, track: Track) -> Result<()> {
+    state
+        .queue_hold_until
+        .store(now_ms() + 10_000, std::sync::atomic::Ordering::SeqCst);
+    if let Err(error) = crate::sources::play::play(app, state, &track) {
         state
             .queue_hold_until
-            .store(now_ms() + 10_000, std::sync::atomic::Ordering::SeqCst);
-        if let Err(error) = crate::sources::play::play(app, &state, &track) {
-            state
-                .queue_hold_until
-                .store(0, std::sync::atomic::Ordering::SeqCst);
-            return Err(error);
+            .store(0, std::sync::atomic::Ordering::SeqCst);
+        return Err(error);
+    }
+    let items = crate::commands::queue::lock(state)
+        .map(|slot| slot.snapshot())
+        .unwrap_or_default();
+    events::emit(app, Event::UpNext(items));
+    Ok(())
+}
+
+pub fn next_from(app: &AppHandle) -> Result<()> {
+    let state = state_of(app);
+    let current = state.now_playing();
+    let pending = crate::commands::queue::lock(&state)
+        .map(|mut slot| slot.take_next())
+        .unwrap_or_default();
+    if let Some(track) = pending {
+        return play_from_queue(app, &state, track);
+    }
+    match current.repeat {
+        RepeatMode::One => {
+            if let Some(track) = current.track {
+                return play_from_queue(app, &state, track);
+            }
         }
-        let items = state
-            .up_next
-            .lock()
-            .map(|mut slot| {
-                if let Some(index) = slot.iter().position(|item| item.id == track.id) {
-                    slot.remove(index);
-                }
-                slot.clone()
-            })
-            .unwrap_or_default();
-        crate::commands::queue::publish(app, &state, items);
-        return Ok(());
+        RepeatMode::All => {
+            let wrapped = crate::commands::queue::lock(&state)
+                .map(|mut slot| {
+                    slot.cycle();
+                    slot.take_next()
+                })
+                .unwrap_or_default();
+            if let Some(track) = wrapped {
+                return play_from_queue(app, &state, track);
+            }
+        }
+        RepeatMode::Off => {}
     }
     if state.browser_is_active() {
         return crate::media::browser_bridge::send_command(&state, "next");
@@ -101,6 +116,22 @@ pub fn next_from(app: &AppHandle) -> Result<()> {
 
 pub fn previous_from(app: &AppHandle) -> Result<()> {
     let state = state_of(app);
+    let current = state.now_playing();
+    let previous = crate::commands::queue::lock(&state)
+        .map(|mut slot| {
+            slot.take_previous().or_else(|| {
+                if current.repeat == RepeatMode::All {
+                    slot.cycle();
+                    slot.take_last()
+                } else {
+                    None
+                }
+            })
+        })
+        .unwrap_or_default();
+    if let Some(track) = previous {
+        return play_from_queue(app, &state, track);
+    }
     if state.browser_is_active() {
         return crate::media::browser_bridge::send_command(&state, "previous");
     }
@@ -188,6 +219,12 @@ pub async fn set_shuffle(app: AppHandle, value: bool) -> Result<()> {
     current.shuffle = value;
     current.updated_at = now_ms();
     write(&app, &state, current);
+    if let Ok(mut slot) = crate::commands::queue::lock(&state) {
+        slot.set_shuffle(value);
+        let items = slot.snapshot();
+        drop(slot);
+        events::emit(&app, Event::UpNext(items));
+    }
     if state.browser_is_active() {
         let action = if value { "shuffle-on" } else { "shuffle-off" };
         return crate::media::browser_bridge::send_command(&state, action);
