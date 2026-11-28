@@ -1,4 +1,5 @@
 import type { FilmEffect } from "./fx";
+import { tone, WARM_FILM } from "./grade";
 
 const GAMMA = 2.2222;
 
@@ -31,7 +32,9 @@ export function glow(
   strength: number,
   reach: number,
   tint: [number, number, number] = [1, 1, 1],
+  warmth = 0,
 ): FilmEffect {
+  const finish = tone(WARM_FILM, warmth, true);
   const radius = 400 * reach;
   const amount = Math.pow(0.35 * 0.22 * strength, 1 / GAMMA);
   return (kit, input, frame) => {
@@ -39,10 +42,11 @@ export function glow(
     const linear = kit.pass(LINEAR, { u_in: input }, { u_gamma: GAMMA });
     let last = linear;
     const levels = STEPS.map((step) => (last = kit.blur(last, radius * step * scale)));
-    return kit.pass(
+    const lit = kit.pass(
       MIX,
       { u_in: input, u_a: levels[0]!, u_b: levels[1]!, u_c: levels[2]!, u_d: levels[3]! },
       { u_strength: amount * 4, u_gamma: GAMMA, u_tint: tint },
     );
+    return finish(kit, lit, frame);
   };
 }
