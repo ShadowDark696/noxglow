@@ -161,6 +161,188 @@ pub fn scaled_duration_ms(duration_ms: u64, rate: f32) -> u64 {
     (duration_ms as f64 / rate as f64).round() as u64
 }
 
+const COMB_TUNING: [usize; 4] = [1116, 1188, 1277, 1356];
+const ALLPASS_TUNING: [usize; 2] = [556, 441];
+const STEREO_SPREAD: usize = 23;
+const ROOM: f32 = 0.84;
+const DAMP: f32 = 0.2;
+const REVERB_SCALE: f32 = 0.25;
+
+struct DelayLine {
+    buffer: Vec<f32>,
+    index: usize,
+}
+
+impl DelayLine {
+    fn new(len: usize) -> Self {
+        Self {
+            buffer: vec![0.0; len.max(1)],
+            index: 0,
+        }
+    }
+
+    fn peek(&self) -> f32 {
+        self.buffer[self.index]
+    }
+
+    fn write(&mut self, value: f32) {
+        self.buffer[self.index] = value;
+        self.index += 1;
+        if self.index == self.buffer.len() {
+            self.index = 0;
+        }
+    }
+
+    fn clear(&mut self) {
+        for slot in &mut self.buffer {
+            *slot = 0.0;
+        }
+        self.index = 0;
+    }
+}
+
+struct Echo {
+    left: DelayLine,
+    right: DelayLine,
+}
+
+impl Echo {
+    fn new(rate: u32) -> Self {
+        let len = ((ECHO_DELAY_MS / 1000.0) * rate as f32).round() as usize;
+        Self {
+            left: DelayLine::new(len),
+            right: DelayLine::new(len),
+        }
+    }
+
+    fn process(&mut self, left: f32, right: f32) -> (f32, f32) {
+        let out_left = self.left.peek();
+        let out_right = self.right.peek();
+        self.left.write(left + out_left * ECHO_FEEDBACK);
+        self.right.write(right + out_right * ECHO_FEEDBACK);
+        (out_left, out_right)
+    }
+
+    fn clear(&mut self) {
+        self.left.clear();
+        self.right.clear();
+    }
+}
+
+struct Comb {
+    line: DelayLine,
+    store: f32,
+}
+
+impl Comb {
+    fn new(len: usize) -> Self {
+        Self {
+            line: DelayLine::new(len),
+            store: 0.0,
+        }
+    }
+
+    fn process(&mut self, input: f32) -> f32 {
+        let out = self.line.peek();
+        self.store = out * (1.0 - DAMP) + self.store * DAMP;
+        self.line.write(input + self.store * ROOM);
+        out
+    }
+
+    fn clear(&mut self) {
+        self.line.clear();
+        self.store = 0.0;
+    }
+}
+
+struct AllPass {
+    line: DelayLine,
+}
+
+impl AllPass {
+    fn new(len: usize) -> Self {
+        Self {
+            line: DelayLine::new(len),
+        }
+    }
+
+    fn process(&mut self, input: f32) -> f32 {
+        let buffered = self.line.peek();
+        self.line.write(input + buffered * 0.5);
+        buffered - input
+    }
+
+    fn clear(&mut self) {
+        self.line.clear();
+    }
+}
+
+struct ReverbChannel {
+    combs: Vec<Comb>,
+    allpasses: Vec<AllPass>,
+}
+
+impl ReverbChannel {
+    fn new(rate: u32, spread: usize) -> Self {
+        let scale = rate as f32 / 44_100.0;
+        let combs = COMB_TUNING
+            .iter()
+            .map(|tuning| Comb::new(((tuning + spread) as f32 * scale).round() as usize))
+            .collect();
+        let allpasses = ALLPASS_TUNING
+            .iter()
+            .map(|tuning| AllPass::new(((tuning + spread) as f32 * scale).round() as usize))
+            .collect();
+        Self { combs, allpasses }
+    }
+
+    fn process(&mut self, input: f32) -> f32 {
+        let mut value = 0.0;
+        for comb in &mut self.combs {
+            value += comb.process(input);
+        }
+        for allpass in &mut self.allpasses {
+            value = allpass.process(value);
+        }
+        value
+    }
+
+    fn clear(&mut self) {
+        for comb in &mut self.combs {
+            comb.clear();
+        }
+        for allpass in &mut self.allpasses {
+            allpass.clear();
+        }
+    }
+}
+
+struct Reverb {
+    left: ReverbChannel,
+    right: ReverbChannel,
+}
+
+impl Reverb {
+    fn new(rate: u32) -> Self {
+        Self {
+            left: ReverbChannel::new(rate, 0),
+            right: ReverbChannel::new(rate, STEREO_SPREAD),
+        }
+    }
+
+    fn process(&mut self, left: f32, right: f32) -> (f32, f32) {
+        (
+            self.left.process(left) * REVERB_SCALE,
+            self.right.process(right) * REVERB_SCALE,
+        )
+    }
+
+    fn clear(&mut self) {
+        self.left.clear();
+        self.right.clear();
+    }
+}
+
 pub struct EffectsSource<S> {
     inner: S,
     shared: Arc<EffectsShared>,
@@ -181,6 +363,8 @@ pub struct EffectsSource<S> {
     prev: Vec<f32>,
     exhausted: bool,
     ended: bool,
+    echo: Option<Echo>,
+    reverb: Option<Reverb>,
 }
 
 impl<S> EffectsSource<S>
@@ -215,6 +399,8 @@ where
             prev: vec![0.0; source_channels],
             exhausted: false,
             ended: false,
+            echo: (channels == 2).then(|| Echo::new(rate)),
+            reverb: (channels == 2).then(|| Reverb::new(rate)),
         }
     }
 
@@ -363,9 +549,18 @@ where
         }
         if channels == 2 {
             let (left, right) = self.pan_frame(self.out[0], self.out[1]);
-            let (left, right) = self.widen_frame(left, right);
-            self.out[0] = left;
-            self.out[1] = right;
+            let (dry_left, dry_right) = self.widen_frame(left, right);
+            let (echo_left, echo_right) = match self.echo.as_mut() {
+                Some(echo) => echo.process(left, right),
+                None => (0.0, 0.0),
+            };
+            let (reverb_left, reverb_right) = match self.reverb.as_mut() {
+                Some(reverb) => reverb.process(left, right),
+                None => (0.0, 0.0),
+            };
+            let gain = self.config.shape;
+            self.out[0] = dry_left + echo_left * gain.echo + reverb_left * gain.reverb;
+            self.out[1] = dry_right + echo_right * gain.echo + reverb_right * gain.reverb;
         }
         for value in &self.out {
             self.pending.push_back(limit(*value));
@@ -396,6 +591,12 @@ where
         }
         for bank in &mut self.eq {
             bank.reset();
+        }
+        if let Some(echo) = self.echo.as_mut() {
+            echo.clear();
+        }
+        if let Some(reverb) = self.reverb.as_mut() {
+            reverb.clear();
         }
     }
 }
@@ -812,6 +1013,53 @@ mod tests {
         };
         let output = run(config, &input);
         assert_eq!(output, input);
+    }
+
+    fn impulse(frames: usize, level: f32) -> Vec<f32> {
+        let mut out = vec![0.0; frames * 2];
+        out[0] = level;
+        out[1] = level;
+        out
+    }
+
+    fn energy_between(samples: &[f32], from: usize, to: usize) -> f32 {
+        samples
+            .chunks(2)
+            .enumerate()
+            .filter(|(index, _)| *index >= from && *index < to)
+            .map(|(_, frame)| frame[0] * frame[0] + frame[1] * frame[1])
+            .sum()
+    }
+
+    #[test]
+    fn echo_comes_back_after_the_extension_delay() {
+        let input = impulse(16_000, 0.5);
+        let config = EffectsConfig {
+            shape: shape_for(EffectPreset::Echo),
+            ..EffectsConfig::default()
+        };
+        let output = run(config, &input);
+        let delay = (ECHO_DELAY_MS / 1000.0 * 44_100.0).round() as usize;
+        assert!((output[0] - 0.5).abs() < 1e-6);
+        let echo = output[delay * 2];
+        assert!((echo - 0.175).abs() < 0.01, "echo {echo}");
+        assert!(energy_between(&output, 1, delay - 1) < 1e-12);
+    }
+
+    #[test]
+    fn reverb_leaves_a_tail_that_fades() {
+        let input = impulse(88_200, 0.5);
+        let config = EffectsConfig {
+            shape: shape_for(EffectPreset::NextRoom),
+            ..EffectsConfig::default()
+        };
+        let output = run(config, &input);
+        let early = energy_between(&output, 2_205, 4_410);
+        let later = energy_between(&output, 44_100, 66_150);
+        assert!(early > 0.0, "the reverb should ring");
+        assert!(later < early, "the tail has to fade");
+        assert!(output.iter().all(|value| value.is_finite()));
+        assert!(output.iter().all(|value| value.abs() <= 1.0));
     }
 
     #[test]
