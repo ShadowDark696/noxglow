@@ -10,6 +10,18 @@ WORD = re.compile(r"[^\w']+", re.UNICODE)
 GOOD_MATCH = 0.45
 
 
+def gentle():
+    try:
+        import psutil
+    except ImportError:
+        return
+    process = psutil.Process()
+    windows = os.name == "nt"
+    process.nice(psutil.BELOW_NORMAL_PRIORITY_CLASS if windows else 10)
+    if hasattr(process, "ionice"):
+        process.ionice(psutil.IOPRIO_VERYLOW if windows else psutil.IOPRIO_CLASS_IDLE)
+
+
 def stage(name):
     print(f"stage:{name}", flush=True)
 
@@ -83,7 +95,7 @@ def transcribe(vocals, prompt):
     segments, _ = model.transcribe(
         vocals,
         word_timestamps=True,
-        vad_filter=True,
+        vad_filter=False,
         initial_prompt=prompt[:220],
         condition_on_previous_text=False,
     )
@@ -190,6 +202,7 @@ def build(lines, flat):
 
 
 def main():
+    gentle()
     audio, lyric_file = Path(sys.argv[1]), Path(sys.argv[2])
     lines = [
         line.strip()
