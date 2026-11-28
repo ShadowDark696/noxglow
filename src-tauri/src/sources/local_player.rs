@@ -45,6 +45,10 @@ impl LocalPlayer {
         self.effects.set(effects::config_for(effects));
     }
 
+    pub fn speed(&self) -> f32 {
+        self.effects.speed()
+    }
+
     pub fn play(&self, path: PathBuf) -> Result<()> {
         self.send(Command::Play(path))
     }

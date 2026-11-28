@@ -29,7 +29,14 @@ pub fn play(app: &AppHandle, state: &AppState, track: &Track) -> Result<()> {
                     liked: crate::playlists::is_liked(state, &track.id),
                 };
             }
-            events::emit(app, Event::NowPlaying(state.now_playing()));
+            let mut playing = state.now_playing();
+            if let Some(entry) = playing.track.as_mut() {
+                entry.duration_ms = crate::audio::effects::scaled_duration_ms(
+                    entry.duration_ms,
+                    state.local_player.speed(),
+                );
+            }
+            events::emit(app, Event::NowPlaying(playing));
             crate::media::pipeline::spawn(app.clone(), track.clone(), None, generation, token);
             Ok(())
         }
@@ -132,13 +139,20 @@ pub fn spawn_monitor(app: AppHandle) {
                 continue;
             }
             let status = state.local_player.status();
-            let finished = status.finished || status.position_ms + 1500 >= track.duration_ms.max(1);
+            let duration_ms = crate::audio::effects::scaled_duration_ms(
+                track.duration_ms,
+                state.local_player.speed(),
+            );
+            let finished = status.finished || status.position_ms + 1500 >= duration_ms.max(1);
             let mut updated = current.clone();
             updated.position_ms = status.position_ms;
             updated.is_playing = status.is_playing && !finished;
             updated.updated_at = now_ms();
             if let Ok(mut slot) = state.now_playing.write() {
                 *slot = updated.clone();
+            }
+            if let Some(entry) = updated.track.as_mut() {
+                entry.duration_ms = duration_ms;
             }
             events::emit(&app, Event::NowPlaying(updated));
             if finished {

@@ -8,6 +8,7 @@ use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
 const BLOCK: usize = 512;
+const BUF_FRAMES: usize = BLOCK + 8;
 const LIMIT_KNEE: f32 = 0.9;
 
 pub const ECHO_DELAY_MS: f32 = 320.0;
@@ -15,6 +16,13 @@ pub const ECHO_FEEDBACK: f32 = 0.35;
 pub const ORBIT_HZ: f32 = 0.12;
 pub const ORBIT_DEPTH: f32 = 0.95;
 pub const WIDE_SIDE_GAIN: f32 = 1.6;
+
+fn cubic(y0: f32, y1: f32, y2: f32, y3: f32, t: f32) -> f32 {
+    let a = -0.5 * y0 + 1.5 * y1 - 1.5 * y2 + 0.5 * y3;
+    let b = y0 - 2.5 * y1 + 2.0 * y2 - 0.5 * y3;
+    let c = -0.5 * y0 + 0.5 * y2;
+    ((a * t + b) * t + c) * t + y1
+}
 
 pub fn limit(value: f32) -> f32 {
     let level = value.abs();
@@ -146,6 +154,13 @@ impl Default for EffectsShared {
     }
 }
 
+pub fn scaled_duration_ms(duration_ms: u64, rate: f32) -> u64 {
+    if !rate.is_finite() || rate <= 0.0 || rate == 1.0 {
+        return duration_ms;
+    }
+    (duration_ms as f64 / rate as f64).round() as u64
+}
+
 pub struct EffectsSource<S> {
     inner: S,
     shared: Arc<EffectsShared>,
@@ -158,6 +173,12 @@ pub struct EffectsSource<S> {
     frame: Vec<f32>,
     out: Vec<f32>,
     pending: VecDeque<f32>,
+    buf: Vec<f32>,
+    frames: usize,
+    index: usize,
+    phase: f64,
+    prev: Vec<f32>,
+    exhausted: bool,
     ended: bool,
 }
 
@@ -185,6 +206,12 @@ where
             frame: vec![0.0; source_channels],
             out: vec![0.0; channels],
             pending: VecDeque::with_capacity(BLOCK * channels),
+            buf: Vec::with_capacity(BUF_FRAMES * source_channels),
+            frames: 0,
+            index: 0,
+            phase: 0.0,
+            prev: vec![0.0; source_channels],
+            exhausted: false,
             ended: false,
         }
     }
@@ -212,6 +239,92 @@ where
         true
     }
 
+    fn ensure(&mut self, need: usize) -> bool {
+        if self.index + need <= self.frames {
+            return true;
+        }
+        let source_channels = self.source_channels;
+        if self.index > 0 {
+            let keep = self.frames - self.index;
+            self.buf.copy_within(
+                self.index * source_channels..self.frames * source_channels,
+                0,
+            );
+            self.buf.truncate(keep * source_channels);
+            self.frames = keep;
+            self.index = 0;
+        }
+        while self.frames < BUF_FRAMES && !self.exhausted {
+            if !self.read_frame() {
+                self.exhausted = true;
+                break;
+            }
+            self.buf.extend_from_slice(&self.frame);
+            self.frames += 1;
+        }
+        self.index + need <= self.frames
+    }
+
+    fn advance(&mut self) {
+        let source_channels = self.source_channels;
+        if self.index < self.frames {
+            let start = self.index * source_channels;
+            self.prev
+                .copy_from_slice(&self.buf[start..start + source_channels]);
+        }
+        self.index += 1;
+    }
+
+    fn frame_sample(&self, index: usize, channel: usize) -> f32 {
+        let source_channels = self.source_channels;
+        let slot = index
+            .min(self.frames.saturating_sub(1))
+            .saturating_mul(source_channels);
+        self.buf[slot + channel]
+    }
+
+    fn next_frame(&mut self) -> bool {
+        let rate = self.config.shape.rate as f64;
+        if !self.ensure(if rate == 1.0 { 1 } else { 3 }) {
+            if self.index >= self.frames {
+                return false;
+            }
+            let source_channels = self.source_channels;
+            let start = self.index * source_channels;
+            self.frame
+                .copy_from_slice(&self.buf[start..start + source_channels]);
+            self.advance();
+            return true;
+        }
+        let source_channels = self.source_channels;
+        if rate == 1.0 {
+            let start = self.index * source_channels;
+            self.frame
+                .copy_from_slice(&self.buf[start..start + source_channels]);
+            self.advance();
+            return true;
+        }
+        let position = self.phase as f32;
+        let base = self.index.saturating_sub(1);
+        for channel in 0..source_channels {
+            let y0 = if self.index == 0 {
+                self.prev[channel]
+            } else {
+                self.frame_sample(base, channel)
+            };
+            let y1 = self.frame_sample(self.index, channel);
+            let y2 = self.frame_sample(self.index + 1, channel);
+            let y3 = self.frame_sample(self.index + 2, channel);
+            self.frame[channel] = cubic(y0, y1, y2, y3, position);
+        }
+        self.phase += rate;
+        while self.phase >= 1.0 {
+            self.phase -= 1.0;
+            self.advance();
+        }
+        true
+    }
+
     fn mix_frame(&mut self) {
         let source_channels = self.source_channels;
         let channels = self.channels;
@@ -227,7 +340,7 @@ where
     fn fill(&mut self) {
         self.refresh();
         for _ in 0..BLOCK {
-            if !self.read_frame() {
+            if !self.next_frame() {
                 self.ended = true;
                 break;
             }
@@ -237,6 +350,14 @@ where
 
     fn reset_state(&mut self) {
         self.pending.clear();
+        self.buf.clear();
+        self.frames = 0;
+        self.index = 0;
+        self.phase = 0.0;
+        self.exhausted = false;
+        for slot in &mut self.prev {
+            *slot = 0.0;
+        }
         for bank in &mut self.eq {
             bank.reset();
         }
@@ -284,11 +405,24 @@ where
     }
 
     fn total_duration(&self) -> Option<Duration> {
-        self.inner.total_duration()
+        let rate = self.config.shape.rate as f64;
+        self.inner.total_duration().map(|total| {
+            if rate > 0.0 && rate != 1.0 {
+                total.div_f64(rate)
+            } else {
+                total
+            }
+        })
     }
 
     fn try_seek(&mut self, pos: Duration) -> Result<(), SeekError> {
-        let result = self.inner.try_seek(pos);
+        let rate = self.config.shape.rate as f64;
+        let source_pos = if rate > 0.0 && rate != 1.0 {
+            pos.mul_f64(rate)
+        } else {
+            pos
+        };
+        let result = self.inner.try_seek(source_pos);
         if result.is_ok() {
             self.ended = false;
             self.reset_state();
@@ -311,6 +445,8 @@ mod tests {
     struct TestSource {
         samples: std::vec::IntoIter<f32>,
         channels: u16,
+        total: Option<Duration>,
+        seeked: Arc<std::sync::Mutex<Option<Duration>>>,
     }
 
     impl TestSource {
@@ -318,7 +454,27 @@ mod tests {
             Self {
                 samples: samples.into_iter(),
                 channels: 2,
+                total: None,
+                seeked: Arc::new(std::sync::Mutex::new(None)),
             }
+        }
+
+        fn with_total(samples: Vec<f32>, total: Duration) -> Self {
+            Self {
+                total: Some(total),
+                ..Self::stereo(samples)
+            }
+        }
+
+        fn logging_seeks(samples: Vec<f32>) -> (Self, Arc<std::sync::Mutex<Option<Duration>>>) {
+            let seeked = Arc::new(std::sync::Mutex::new(None));
+            (
+                Self {
+                    seeked: seeked.clone(),
+                    ..Self::stereo(samples)
+                },
+                seeked,
+            )
         }
     }
 
@@ -344,7 +500,14 @@ mod tests {
         }
 
         fn total_duration(&self) -> Option<Duration> {
-            None
+            self.total
+        }
+
+        fn try_seek(&mut self, pos: Duration) -> Result<(), SeekError> {
+            if let Ok(mut slot) = self.seeked.lock() {
+                *slot = Some(pos);
+            }
+            Ok(())
         }
     }
 
@@ -402,6 +565,97 @@ mod tests {
             assert!(bent.abs() <= 1.0);
             assert_eq!(bent.signum(), value.signum());
         }
+    }
+
+    fn zero_crossings(samples: &[f32], channels: usize) -> usize {
+        let mut count = 0;
+        let mut previous = 0.0;
+        for frame in samples.chunks(channels) {
+            let value = frame[0];
+            if previous <= 0.0 && value > 0.0 {
+                count += 1;
+            }
+            previous = value;
+        }
+        count
+    }
+
+    #[test]
+    fn nightcore_runs_faster_and_higher() {
+        let rate = 44_100.0;
+        let frames = 22_050;
+        let input = sine_pair(rate, 440.0, frames);
+        let config = EffectsConfig {
+            shape: shape_for(EffectPreset::Nightcore),
+            ..EffectsConfig::default()
+        };
+        let output = run(config, &input);
+        let out_frames = output.len() / 2;
+        let expected = frames as f64 / 1.25;
+        assert!(
+            (out_frames as f64 - expected).abs() < 4.0,
+            "frames {out_frames}"
+        );
+        let seconds = out_frames as f64 / rate as f64;
+        let frequency = zero_crossings(&output, 2) as f64 / seconds;
+        assert!((frequency - 550.0).abs() < 10.0, "frequency {frequency}");
+    }
+
+    #[test]
+    fn slowed_runs_slower_and_lower() {
+        let rate = 44_100.0;
+        let frames = 22_050;
+        let input = sine_pair(rate, 1000.0, frames);
+        let config = EffectsConfig {
+            shape: shape_for(EffectPreset::Slowed),
+            ..EffectsConfig::default()
+        };
+        let output = run(config, &input);
+        let out_frames = output.len() / 2;
+        assert!(out_frames > frames);
+        let seconds = out_frames as f64 / rate as f64;
+        let frequency = zero_crossings(&output, 2) as f64 / seconds;
+        assert!((frequency - 850.0).abs() < 15.0, "frequency {frequency}");
+    }
+
+    #[test]
+    fn the_bar_shows_the_sped_up_duration() {
+        let shared = Arc::new(EffectsShared::new());
+        shared.set(EffectsConfig {
+            shape: shape_for(EffectPreset::Nightcore),
+            ..EffectsConfig::default()
+        });
+        let source = apply(
+            TestSource::with_total(sine_pair(44_100.0, 440.0, 100), Duration::from_secs(180)),
+            shared,
+        );
+        assert_eq!(source.total_duration(), Some(Duration::from_secs(144)));
+    }
+
+    #[test]
+    fn seek_is_translated_to_the_source_timeline() {
+        let shared = Arc::new(EffectsShared::new());
+        shared.set(EffectsConfig {
+            shape: shape_for(EffectPreset::Slowed),
+            ..EffectsConfig::default()
+        });
+        let (inner, seeked) = TestSource::logging_seeks(sine_pair(44_100.0, 440.0, 100));
+        let mut source = apply(inner, shared);
+        source.try_seek(Duration::from_secs(60)).expect("seek");
+        let requested = seeked
+            .lock()
+            .expect("seek log")
+            .expect("a seek should reach the decoder");
+        let drift = requested.as_millis() as i64 - 51_000;
+        assert!(drift.abs() < 2, "asked for {requested:?}");
+    }
+
+    #[test]
+    fn scaled_durations_round_to_the_bar() {
+        assert_eq!(scaled_duration_ms(180_000, 1.25), 144_000);
+        assert_eq!(scaled_duration_ms(180_000, 1.0), 180_000);
+        assert_eq!(scaled_duration_ms(180_000, 0.0), 180_000);
+        assert_eq!(scaled_duration_ms(180_000, 0.85), 211_765);
     }
 
     #[test]
