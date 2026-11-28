@@ -274,6 +274,46 @@ mod tests {
         assert!(error.to_string().contains("cancelled"));
     }
 
+    fn fixture(name: &str) -> Vec<u8> {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests")
+            .join("fixtures")
+            .join(name);
+        std::fs::read(path).expect("fixture")
+    }
+
+    fn analyze_fixture(name: &str, extension: &str) -> TrackAnalysis {
+        let token = CancellationToken::new();
+        analyze_bytes(&fixture(name), Some(extension), &token).expect("analysis")
+    }
+
+    #[test]
+    fn reads_a_cbr_mp3_without_a_duration_header() {
+        let analysis = analyze_fixture("tone-cbr.mp3", "mp3");
+        let bpm = analysis.bpm.expect("bpm");
+        assert!(bpm > 55.0 && bpm < 185.0, "got {bpm}");
+        assert!(analysis.energy.len() >= 5);
+    }
+
+    #[test]
+    fn reads_a_vbr_mp3() {
+        let analysis = analyze_fixture("tone-vbr.mp3", "mp3");
+        assert!(analysis.bpm.is_some());
+        assert!(!analysis.energy.is_empty());
+    }
+
+    #[test]
+    fn reads_an_aac_file_in_mp4() {
+        let analysis = analyze_fixture("tone-aac.m4a", "m4a");
+        assert!(!analysis.energy.is_empty());
+    }
+
+    #[test]
+    fn reads_a_raw_aac_stream() {
+        let analysis = analyze_fixture("tone-aac.aac", "aac");
+        assert!(!analysis.energy.is_empty());
+    }
+
     #[test]
     fn short_audio_is_rejected() {
         let token = CancellationToken::new();

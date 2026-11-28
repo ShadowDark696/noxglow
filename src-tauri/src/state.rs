@@ -96,18 +96,12 @@ impl AppState {
     }
 
     pub fn begin_song(&self) -> (u64, CancellationToken) {
-        let token = self
-            .cancel_song
-            .lock()
-            .map(|mut slot| {
-                if let Some(previous) = slot.take() {
-                    previous.cancel();
-                }
-                let next = CancellationToken::new();
-                *slot = Some(next.clone());
-                next
-            })
-            .unwrap_or_else(|poisoned| poisoned.into_inner().take().unwrap_or_default());
+        if let Ok(mut slot) = self.analysis_cancel.lock() {
+            if let Some(previous) = slot.take() {
+                previous.cancel();
+            }
+        }
+        let token = swap_cancel_token(&self.cancel_song);
         let generation = self.generation.fetch_add(1, Ordering::SeqCst) + 1;
         (generation, token)
     }
@@ -149,9 +143,57 @@ impl AppState {
     }
 }
 
+pub fn swap_cancel_token(slot: &Mutex<Option<CancellationToken>>) -> CancellationToken {
+    match slot.lock() {
+        Ok(mut guard) => {
+            if let Some(previous) = guard.take() {
+                previous.cancel();
+            }
+            let next = CancellationToken::new();
+            *guard = Some(next.clone());
+            next
+        }
+        Err(poisoned) => {
+            let mut guard = poisoned.into_inner();
+            if let Some(previous) = guard.take() {
+                previous.cancel();
+            }
+            let next = CancellationToken::new();
+            *guard = Some(next.clone());
+            next
+        }
+    }
+}
+
 pub fn now_ms() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|value| value.as_millis() as i64)
         .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_new_token_cancels_the_previous_one() {
+        let slot: Mutex<Option<CancellationToken>> = Mutex::new(None);
+        let first = swap_cancel_token(&slot);
+        assert!(!first.is_cancelled());
+        let second = swap_cancel_token(&slot);
+        assert!(first.is_cancelled());
+        assert!(!second.is_cancelled());
+    }
+
+    #[test]
+    fn a_poisoned_slot_still_hands_a_token() {
+        let slot: Mutex<Option<CancellationToken>> = Mutex::new(None);
+        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _guard = slot.lock().expect("lock");
+            panic!("poison");
+        }));
+        let token = swap_cancel_token(&slot);
+        assert!(!token.is_cancelled());
+    }
 }

@@ -23,16 +23,10 @@ pub async fn analyze_track(
 }
 
 fn start_job(state: &AppState) -> Result<CancellationToken> {
-    let mut slot = state
-        .analysis_cancel
-        .lock()
-        .map_err(|_| AppError::Message("analysis lock poisoned".into()))?;
-    if let Some(previous) = slot.take() {
-        previous.cancel();
+    if state.analysis_cancel.is_poisoned() {
+        return Err(AppError::Message("analysis lock poisoned".into()));
     }
-    let token = CancellationToken::new();
-    *slot = Some(token.clone());
-    Ok(token)
+    Ok(crate::state::swap_cancel_token(&state.analysis_cancel))
 }
 
 fn cache_name(digest: &str) -> String {
