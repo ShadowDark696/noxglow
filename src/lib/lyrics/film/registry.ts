@@ -9,6 +9,7 @@ import { flickerSerif } from "./looks/flickerSerif";
 import { lightHand } from "./looks/lightHand";
 import { markerDrift } from "./looks/markerDrift";
 import { mixDeck } from "./looks/mixDeck";
+import { movingLyrics } from "./looks/movingLyrics";
 import { negativeStack } from "./looks/negativeStack";
 import { neonScatter } from "./looks/neonScatter";
 import { swipeNeon } from "./looks/swipeNeon";
@@ -35,6 +36,7 @@ export const filmLooks: FilmLook[] = [
   swipeNeon,
   colorBurst,
   neonScatter,
+  movingLyrics,
 ];
 
 export function findFilm(id: string | null | undefined): FilmLook | null {

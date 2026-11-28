@@ -1,4 +1,5 @@
 import type { FilmEffect } from "./fx";
+import type { FilmFrame } from "./kit";
 
 type Rgb = [number, number, number];
 
@@ -39,9 +40,9 @@ export interface LeanPose {
   depth: number;
 }
 
-export function lean(pose: (time: number) => LeanPose): FilmEffect {
+export function lean(pose: (frame: FilmFrame) => LeanPose): FilmEffect {
   return (kit, input, frame) => {
-    const now = pose(frame.time);
+    const now = pose(frame);
     return kit.pass(
       LEAN,
       { u_in: input },
