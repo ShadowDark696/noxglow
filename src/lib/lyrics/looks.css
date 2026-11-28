@@ -44,127 +44,6 @@
     opacity: calc(0.3 + 0.7 * var(--cp, 1));
   }
 
-  .look-wall-scrawl {
-    font-family: "Segoe Script", "Brush Script MT", cursive;
-    transform: rotate(-3deg);
-    --fill: #ffe9a8;
-  }
-
-  .look-teal-sweep {
-    --fill: #4de1d0;
-    font-family: var(--font-clock);
-    text-transform: uppercase;
-  }
-
-  .look-crt {
-    font-family: "Courier New", monospace;
-    --fill: #7dff9a;
-    filter: drop-shadow(0 0 6px #3dff7a);
-  }
-
-  .look-fisheye-tube {
-    --fill: #fff;
-    transform: perspective(500px) rotateX(8deg) scaleX(1.08);
-  }
-
-  .look-horror-stretch {
-    font-family: var(--font-clock);
-    --fill: #d82020;
-    text-transform: uppercase;
-    font-size: 1.25em;
-  }
-
-  .look-stacked-poster {
-    font-family: var(--font-clock);
-    text-transform: uppercase;
-    --fill: #fff;
-    line-height: 0.95;
-    font-size: 1.3em;
-  }
-
-  .look-clipped-labels {
-    font-family: var(--font-clock);
-    text-transform: uppercase;
-    line-height: 1.32;
-    letter-spacing: 0.02em;
-  }
-
-  .look-clipped-labels .lyric-word {
-    --label: #f4f1ea;
-    --hit: oklch(from var(--np-accent, #ffd54d) 0.86 max(c, 0.16) h);
-    margin: 0.07em 0.04em;
-    padding: 0.06em 0.34em 0.02em;
-    background:
-      linear-gradient(90deg, #0b0b10 calc(var(--p, 0) * 100%), rgba(11, 11, 16, 0.62) 0),
-      linear-gradient(90deg, var(--hit) calc(var(--p, 0) * 100%), var(--label) 0);
-    background-clip: text, padding-box;
-    -webkit-background-clip: text, padding-box;
-    clip-path: polygon(0 10%, 5% 0, 58% 4%, 100% 0, 97% 92%, 62% 100%, 3% 95%);
-    transform: rotate(-1.6deg);
-  }
-
-  .look-clipped-labels .lyric-word:nth-child(even) {
-    clip-path: polygon(3% 0, 46% 6%, 100% 2%, 98% 100%, 40% 94%, 0 100%);
-    transform: rotate(1.4deg) translateY(0.04em);
-  }
-
-  .look-clipped-labels .lyric-word[data-state="future"] {
-    opacity: 0.42;
-    filter: none;
-    transform: scale(0.94);
-  }
-
-  .look-clipped-labels .lyric-word[data-state="now"] {
-    transform: rotate(-3deg) scale(1.1) translateY(-0.06em);
-  }
-
-  .look-neon-scatter {
-    --fill: #ff4df2;
-    filter: drop-shadow(0 0 10px #ff4df2);
-  }
-
-  .look-bolt-pop {
-    --fill: #ffe14d;
-    font-family: var(--font-clock);
-    text-transform: uppercase;
-    font-style: italic;
-  }
-
-  .look-marker-drift {
-    font-family: "Segoe Print", "Comic Sans MS", cursive;
-    --fill: #ff6b6b;
-    transform: rotate(-2deg);
-  }
-
-  .look-prism-rows {
-    --fill: #fff;
-    filter: drop-shadow(3px 0 0 #ff2a6d) drop-shadow(-3px 0 0 #05d9e8);
-  }
-
-  .look-swipe-neon {
-    --fill: #7df9ff;
-    filter: drop-shadow(0 0 8px #00e5ff);
-    font-family: var(--font-clock);
-  }
-
-  .look-wet-glass {
-    --fill: rgba(255, 255, 255, 0.95);
-    --dim: rgba(255, 255, 255, 0.5);
-    filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.35));
-  }
-
-  .look-rubber-sway {
-    --fill: #ffb703;
-    font-size: 1.15em;
-  }
-
-  .look-color-burst {
-    --fill: var(--np-accent);
-    font-family: var(--font-clock);
-    text-transform: uppercase;
-    font-size: 1.2em;
-  }
-
   .look-torn-paper {
     --fill: #121212;
     --dim: rgba(18, 18, 18, 0.5);
@@ -282,92 +161,6 @@
     transform: rotate(calc(var(--tilt) * 1.6)) translateY(-0.08em) scale(1.08);
   }
 
-  .look-neon-drizzle {
-    --fill: #9dffcf;
-    filter: drop-shadow(0 0 8px #2affa3);
-    font-family: var(--font-clock);
-  }
-
-  .look-red-stage {
-    --fill: #ff2b2b;
-    font-family: var(--font-clock);
-    text-transform: uppercase;
-    font-size: 1.3em;
-  }
-
-  .look-vhs {
-    --fill: #fff;
-    font-family: "Courier New", monospace;
-    filter: drop-shadow(2px 0 0 #ff0044) drop-shadow(-2px 0 0 #00e1ff);
-    letter-spacing: 0.06em;
-  }
-
-  .look-word-float {
-    --fill: #fff;
-    font-weight: 500;
-    font-size: 0.9em;
-  }
-
-  .look-flicker-serif {
-    font-family: Georgia, "Times New Roman", serif;
-    font-style: italic;
-    --fill: #fff4d6;
-  }
-
-  .look-red-sparkle {
-    --fill: #ff5f5f;
-    filter: drop-shadow(0 0 8px #ff2d55);
-  }
-
-  .look-wide-stack {
-    font-family: var(--font-clock);
-    letter-spacing: 0.24em;
-    text-transform: uppercase;
-    --fill: #fff;
-  }
-
-  .look-negative-stack {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 0.05em;
-    font-family: var(--font-clock);
-    font-weight: 900;
-    text-transform: uppercase;
-    line-height: 0.92;
-    letter-spacing: -0.01em;
-    --fit: min(1.15, 5 / var(--n, 1));
-  }
-
-  .look-negative-stack .lyric-word {
-    margin: 0;
-    padding: 0.06em 0.28em 0.02em;
-    background:
-      linear-gradient(90deg, #050505 calc(var(--p, 0) * 100%), #fff 0),
-      linear-gradient(90deg, #fff calc(var(--p, 0) * 100%), transparent 0);
-    background-clip: text, padding-box;
-    -webkit-background-clip: text, padding-box;
-    box-shadow: inset 0 0 0 0.045em rgba(255, 255, 255, 0.9);
-  }
-
-  .look-negative-stack .lyric-word:nth-child(odd) {
-    transform: translateX(-0.16em);
-  }
-
-  .look-negative-stack .lyric-word:nth-child(even) {
-    transform: translateX(0.16em);
-  }
-
-  .look-negative-stack .lyric-word[data-state="future"] {
-    opacity: 0.5;
-    filter: none;
-    box-shadow: inset 0 0 0 0.03em rgba(255, 255, 255, 0.45);
-  }
-
-  .look-negative-stack .lyric-word[data-state="now"] {
-    transform: scale(1.08);
-  }
-
   .look-word-block {
     --fill: #fff;
     display: flex;
@@ -448,27 +241,6 @@
 
   .look-word-block .lyric-word[data-state="past"] {
     opacity: 0.85;
-  }
-
-  .look-word-pile {
-    --fill: #fff;
-    font-weight: 900;
-    text-transform: uppercase;
-    line-height: 0.9;
-  }
-
-  .look-lyric-scroll {
-    --fill: #fff;
-    text-align: left;
-    font-weight: 700;
-  }
-
-  .look-tall-white {
-    --fill: #fff;
-    font-family: var(--font-clock);
-    text-transform: uppercase;
-    transform: scaleY(1.35);
-    font-size: 1.1em;
   }
 
   .look-reveal {
@@ -615,5 +387,499 @@
       filter: blur(1.1px);
       transform: translateX(0.02em);
     }
+  }
+
+  .look-bolt-pop,
+  .look-clipped-labels,
+  .look-color-burst,
+  .look-crt,
+  .look-fisheye-tube,
+  .look-flicker-serif,
+  .look-horror-stretch,
+  .look-lyric-scroll,
+  .look-marker-drift,
+  .look-negative-stack,
+  .look-neon-drizzle,
+  .look-neon-scatter,
+  .look-prism-rows,
+  .look-rain,
+  .look-red-sparkle,
+  .look-red-stage,
+  .look-rubber-sway,
+  .look-stacked-poster,
+  .look-swipe-neon,
+  .look-tall-white,
+  .look-teal-sweep,
+  .look-vhs,
+  .look-wall-scrawl,
+  .look-wet-glass,
+  .look-wide-stack,
+  .look-word-float,
+  .look-word-pile {
+    --ink: #fff;
+    --glow: transparent;
+  }
+
+  :is(
+      .look-bolt-pop,
+      .look-clipped-labels,
+      .look-color-burst,
+      .look-crt,
+      .look-fisheye-tube,
+      .look-flicker-serif,
+      .look-horror-stretch,
+      .look-lyric-scroll,
+      .look-marker-drift,
+      .look-negative-stack,
+      .look-neon-drizzle,
+      .look-neon-scatter,
+      .look-prism-rows,
+      .look-rain,
+      .look-red-sparkle,
+      .look-red-stage,
+      .look-rubber-sway,
+      .look-stacked-poster,
+      .look-swipe-neon,
+      .look-tall-white,
+      .look-teal-sweep,
+      .look-vhs,
+      .look-wall-scrawl,
+      .look-wet-glass,
+      .look-wide-stack,
+      .look-word-float,
+      .look-word-pile
+    )
+    .lyric-word {
+    background: none;
+    -webkit-text-fill-color: currentColor;
+    color: var(--ink);
+    opacity: calc(0.3 + var(--p, 0) * 0.7);
+  }
+
+  :is(
+    .look-bolt-pop,
+    .look-fisheye-tube,
+    .look-negative-stack,
+    .look-prism-rows,
+    .look-rain,
+    .look-stacked-poster
+  ) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    line-height: 0.95;
+  }
+
+  .look-bolt-pop {
+    font-family: "Arial Rounded MT Bold", "Segoe UI Black", sans-serif;
+    font-weight: 900;
+    text-transform: uppercase;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='160'%3E%3Cg fill='%23ff3d7f'%3E%3Cpath d='M20 20l8-1-5 9 7-1-12 14 4-11-6 1z'/%3E%3Cpath d='M180 40l6-1-4 7 5-1-9 11 3-8-5 1z'/%3E%3Cpath d='M150 120l7-1-5 8 6-1-11 13 4-10-5 1z'/%3E%3Cpath d='M60 130l5-1-3 6 4-1-8 9 3-7-4 1z'/%3E%3C/g%3E%3Cg fill='%23fff' opacity='.7'%3E%3Ccircle cx='110' cy='20' r='1.5'/%3E%3Ccircle cx='200' cy='100' r='1.5'/%3E%3Ccircle cx='35' cy='90' r='1.2'/%3E%3C/g%3E%3C/svg%3E")
+      center / 9em auto;
+    padding: 0.4em 1.2em;
+  }
+
+  .look-bolt-pop .lyric-word {
+    --ink: #ff3d7f;
+  }
+
+  .look-bolt-pop .lyric-word:nth-child(even) {
+    --ink: #fff;
+    transform: translateX(0.35em);
+  }
+
+  .look-clipped-labels {
+    font-family: "Cooper Black", "Rockwell Extra Bold", Georgia, serif;
+    font-weight: 900;
+    font-style: italic;
+    text-transform: lowercase;
+    text-align: left;
+    line-height: 1.15;
+  }
+
+  .look-clipped-labels .lyric-word {
+    --ink: #f6eaa6;
+    margin: 0 0.08em;
+    padding: 0;
+    clip-path: none;
+    transform: none;
+    text-shadow: 0 0.04em 0 rgba(0, 0, 0, 0.4);
+  }
+
+  .look-clipped-labels .lyric-word:nth-child(even) {
+    clip-path: none;
+    transform: none;
+  }
+
+  .look-color-burst {
+    font-family: "Segoe UI Black", "Arial Black", sans-serif;
+    font-weight: 900;
+    font-style: italic;
+    text-transform: uppercase;
+  }
+
+  .look-color-burst .lyric-word {
+    --ink: transparent;
+    -webkit-text-fill-color: rgba(255, 255, 255, 0.12);
+    -webkit-text-stroke: 0.035em #fff;
+    text-shadow:
+      0.06em -0.04em 0 rgba(255, 90, 220, 0.75),
+      -0.05em 0.04em 0 rgba(170, 90, 255, 0.7),
+      0 0 0.25em #ff4fd8,
+      0 0 0.6em #a447ff;
+  }
+
+  .look-crt {
+    font-family: "Bahnschrift", "Arial Narrow", sans-serif;
+    font-stretch: condensed;
+    font-weight: 700;
+    text-transform: uppercase;
+    font-size: 1.3em;
+    filter: none;
+  }
+
+  .look-crt .lyric-word {
+    --ink: #ff8fe0;
+    text-shadow:
+      0 0 0.05em #fff,
+      0 0 0.18em #ff5fd2,
+      0 0 0.45em #ff2fb8,
+      0 0 0.9em rgba(255, 40, 180, 0.6);
+    background: repeating-linear-gradient(0deg, transparent 0 2px, rgba(0, 0, 0, 0.18) 2px 3px);
+    -webkit-background-clip: border-box;
+    background-clip: border-box;
+  }
+
+  .look-fisheye-tube {
+    font-family: "Segoe UI Black", "Arial Black", sans-serif;
+    font-weight: 900;
+    text-transform: uppercase;
+    transform: none;
+    perspective: 8em;
+  }
+
+  .look-fisheye-tube .lyric-word {
+    --ink: #ff3f9c;
+    --off: calc(var(--i) - (var(--n, 1) - 1) / 2);
+    transform: rotateX(calc(var(--off) * -14deg)) scale(calc(1.15 - var(--off) * var(--off) * 0.07), 1);
+    filter: blur(0.06em);
+    text-shadow: 0 0 0.3em rgba(255, 60, 160, 0.8);
+  }
+
+  .look-flicker-serif {
+    font-family: "Bodoni MT", "Didot", Georgia, serif;
+    font-weight: 700;
+    font-stretch: condensed;
+    text-transform: uppercase;
+    letter-spacing: -0.02em;
+  }
+
+  .look-flicker-serif .lyric-word {
+    --ink: #ff5a2c;
+    text-shadow:
+      0 -0.14em 0 rgba(255, 90, 44, 0.45),
+      0 0 0.2em rgba(255, 60, 20, 0.55);
+  }
+
+  .look-horror-stretch {
+    font-family: "Impact", "Haettenschweiler", sans-serif;
+    font-weight: 400;
+    text-transform: uppercase;
+    font-size: 1em;
+  }
+
+  .look-horror-stretch .lyric-word {
+    --ink: #e0141c;
+    font-size: 0.55em;
+    vertical-align: middle;
+    text-shadow: 0 0 0.25em rgba(224, 20, 28, 0.6);
+  }
+
+  .look-horror-stretch .lyric-word[data-state="now"] {
+    font-size: 1.6em;
+    transform: scaleY(1.2);
+    text-shadow:
+      -0.15em 0 0.06em rgba(224, 20, 28, 0.6),
+      -0.4em 0 0.15em rgba(224, 20, 28, 0.35),
+      -0.8em 0 0.3em rgba(224, 20, 28, 0.2);
+  }
+
+  .look-lyric-scroll {
+    font-family: var(--font-ui);
+    font-weight: 800;
+    text-transform: lowercase;
+    text-align: center;
+    font-size: 0.6em;
+  }
+
+  .look-marker-drift {
+    font-family: "Segoe UI", sans-serif;
+    font-weight: 800;
+    font-style: italic;
+    text-transform: uppercase;
+  }
+
+  .look-marker-drift .lyric-word {
+    text-shadow:
+      0 0 0.12em rgba(255, 255, 255, 0.9),
+      0 0 0.45em rgba(255, 255, 255, 0.45);
+  }
+
+  .look-negative-stack {
+    font-family: "Segoe UI Black", "Arial Black", sans-serif;
+    font-weight: 900;
+    font-style: italic;
+    text-transform: uppercase;
+  }
+
+  .look-negative-stack .lyric-word:nth-child(3n + 1) {
+    transform: translateX(0.4em);
+  }
+
+  .look-negative-stack .lyric-word:nth-child(3n) {
+    transform: translateX(-0.4em);
+  }
+
+  .look-neon-drizzle {
+    font-family: "Bahnschrift", "Arial Narrow", sans-serif;
+    font-stretch: condensed;
+    font-weight: 700;
+    text-transform: uppercase;
+    font-size: 0.75em;
+  }
+
+  .look-neon-drizzle .lyric-word {
+    text-shadow: 0 0 0.2em rgba(255, 255, 255, 0.55);
+  }
+
+  .look-neon-scatter {
+    font-family: "Segoe UI Black", "Arial Black", sans-serif;
+    font-weight: 900;
+    font-style: italic;
+    text-transform: uppercase;
+    word-spacing: 1.2em;
+  }
+
+  .look-neon-scatter .lyric-word {
+    --ink: #ff2d55;
+    transform: translateY(calc(sin(var(--i) * 2.1) * 0.6em)) rotate(calc(cos(var(--i) * 1.7) * 14deg));
+    text-shadow:
+      0 0 0.1em #fff,
+      0 0 0.3em #ff2d55,
+      0 0 0.7em #ff2d55;
+  }
+
+  .look-neon-scatter .lyric-word:nth-child(odd) {
+    --ink: #2ee6ff;
+    text-shadow:
+      0 0 0.1em #fff,
+      0 0 0.3em #2ee6ff,
+      0 0 0.7em #2ee6ff;
+  }
+
+  .look-prism-rows {
+    font-family: "Segoe UI Black", "Arial Black", sans-serif;
+    font-weight: 900;
+    text-transform: uppercase;
+  }
+
+  .look-prism-rows .lyric-word {
+    text-shadow:
+      -0.12em 0 0.04em rgba(255, 255, 255, 0.5),
+      -0.3em 0 0.08em rgba(255, 255, 255, 0.28),
+      -0.55em 0 0.14em rgba(255, 255, 255, 0.14),
+      -0.9em 0 0.22em rgba(255, 255, 255, 0.07);
+  }
+
+  .look-rain {
+    font-family: "Arial Rounded MT Bold", "Segoe UI Black", sans-serif;
+    font-weight: 900;
+    text-transform: lowercase;
+    line-height: 0.85;
+  }
+
+  .look-red-sparkle {
+    font-family: var(--font-ui);
+    font-weight: 800;
+    text-transform: lowercase;
+    font-size: 0.45em;
+  }
+
+  .look-red-sparkle .lyric-word {
+    text-shadow:
+      0 0 0.2em rgba(255, 255, 255, 0.8),
+      0 0 0.6em rgba(255, 60, 60, 0.5);
+  }
+
+  .look-red-stage {
+    font-family: "Segoe UI Black", "Arial Black", sans-serif;
+    font-weight: 900;
+    text-transform: uppercase;
+  }
+
+  .look-red-stage .lyric-word {
+    text-shadow:
+      0 0 0.12em rgba(255, 255, 255, 0.85),
+      0 0 0.5em rgba(255, 50, 50, 0.45);
+  }
+
+  .look-rubber-sway {
+    font-family: "Arial Rounded MT Bold", "Segoe UI Black", sans-serif;
+    font-weight: 900;
+    font-stretch: condensed;
+    text-transform: uppercase;
+  }
+
+  .look-rubber-sway .lyric-word {
+    --ink: #4dae2a;
+    transform: skewY(calc(sin(var(--i) * 1.3) * 6deg)) scaleY(1.25);
+    text-shadow: 0 0.05em 0 #2d7016;
+  }
+
+  .look-stacked-poster {
+    font-family: "Segoe UI Black", "Arial Black", sans-serif;
+    font-weight: 900;
+    font-style: italic;
+    text-transform: uppercase;
+    font-size: 1.25em;
+    line-height: 0.88;
+  }
+
+  .look-stacked-poster .lyric-word {
+    --ink: #e8161b;
+    text-shadow: 0 0 0.04em rgba(0, 0, 0, 0.5);
+  }
+
+  .look-swipe-neon {
+    font-family: "Segoe UI Black", "Arial Black", sans-serif;
+    font-weight: 900;
+    text-transform: uppercase;
+  }
+
+  .look-swipe-neon .lyric-word {
+    --ink: #ff1e1e;
+    text-shadow:
+      0 0 0.15em #ff1e1e,
+      0 0 0.5em #ff1e1e,
+      0 0 1em rgba(255, 30, 30, 0.6);
+    filter: blur(0.02em);
+  }
+
+  .look-tall-white {
+    font-family: "Bahnschrift Light", "Bahnschrift", "Arial Narrow", sans-serif;
+    font-weight: 300;
+    font-stretch: condensed;
+    text-transform: lowercase;
+    transform: scaleY(1.3);
+    font-size: 1em;
+  }
+
+  .look-teal-sweep {
+    font-family: "Segoe UI Black", "Arial Black", sans-serif;
+    font-weight: 900;
+    font-style: italic;
+    text-transform: uppercase;
+    line-height: 0.95;
+  }
+
+  .look-teal-sweep .lyric-word {
+    --ink: #3ff0d8;
+    text-shadow:
+      0 0 0.12em #3ff0d8,
+      0 0 0.45em rgba(63, 240, 216, 0.6),
+      -0.6em 0 0.3em rgba(63, 240, 216, 0.18),
+      0.6em 0 0.3em rgba(63, 240, 216, 0.18);
+  }
+
+  .look-vhs {
+    font-family: "Bahnschrift", "Arial Narrow", sans-serif;
+    font-stretch: condensed;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+
+  .look-vhs .lyric-word {
+    font-size: 0.5em;
+    vertical-align: top;
+    text-shadow:
+      -0.05em 0 0 rgba(40, 80, 255, 0.9),
+      0.05em 0 0 rgba(255, 40, 60, 0.6);
+  }
+
+  .look-vhs .lyric-word:first-child,
+  .look-vhs .lyric-word[data-state="now"] {
+    font-size: 1.6em;
+    transform: scaleY(1.15);
+  }
+
+  .look-wall-scrawl {
+    font-family: "Impact", "Haettenschweiler", sans-serif;
+    font-weight: 400;
+    text-transform: uppercase;
+    transform: none;
+  }
+
+  .look-wall-scrawl .lyric-word {
+    text-shadow: 0.03em 0.03em 0 rgba(0, 0, 0, 0.5);
+  }
+
+  .look-wall-scrawl .lyric-word[data-state="future"] {
+    --ink: rgba(255, 255, 255, 0.3);
+    font-family: "Segoe Print", "Segoe Script", cursive;
+    font-size: 0.6em;
+    text-transform: uppercase;
+  }
+
+  .look-wet-glass {
+    font-family: var(--font-ui);
+    font-weight: 800;
+    text-transform: lowercase;
+    font-size: 0.5em;
+  }
+
+  .look-wet-glass .lyric-word {
+    filter: blur(0.03em);
+    text-shadow: 0 0 0.3em rgba(255, 255, 255, 0.7);
+  }
+
+  .look-wide-stack {
+    font-family: "Segoe UI Black", "Arial Black", sans-serif;
+    font-weight: 900;
+    font-stretch: expanded;
+    text-transform: uppercase;
+    line-height: 0.9;
+    letter-spacing: 0.04em;
+  }
+
+  .look-wide-stack .lyric-word {
+    --ink: #ffe24a;
+    text-shadow:
+      0 0 0.15em rgba(255, 226, 74, 0.8),
+      0 0 0.5em rgba(255, 200, 40, 0.5);
+  }
+
+  .look-wide-stack .lyric-word:nth-child(-n + 2) {
+    --ink: #fff;
+    text-shadow: 0 0 0.2em rgba(255, 255, 255, 0.6);
+  }
+
+  .look-word-float {
+    font-family: "Segoe UI Black", "Arial Black", sans-serif;
+    font-weight: 900;
+    text-transform: uppercase;
+  }
+
+  .look-word-float .lyric-word {
+    text-shadow:
+      0 0 0.15em rgba(255, 255, 255, 0.9),
+      0 0 0.5em rgba(255, 255, 255, 0.45);
+  }
+
+  .look-word-pile {
+    font-family: "Segoe UI Black", "Arial Black", sans-serif;
+    font-weight: 900;
+    font-style: italic;
+    text-transform: lowercase;
+    line-height: 1;
   }
 }
