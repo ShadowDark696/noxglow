@@ -1,4 +1,4 @@
-use crate::contract::{SearchResult, Track};
+use crate::contract::Track;
 use crate::error::{AppError, Result};
 use crate::sources::local;
 use crate::state::AppState;
@@ -110,14 +110,6 @@ pub fn search(state: &AppState, query: &str) -> Vec<Track> {
         })
         .take(SEARCH_LIMIT)
         .collect()
-}
-
-pub fn search_result(state: &AppState, query: &str) -> SearchResult {
-    SearchResult {
-        top: search(state, query),
-        artists: Vec::new(),
-        albums: Vec::new(),
-    }
 }
 
 pub fn watch(app: &AppHandle, state: Arc<AppState>, root: PathBuf) -> Result<()> {

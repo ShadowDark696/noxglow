@@ -12,10 +12,6 @@ const AUDIO_EXTENSIONS: [&str; 9] = [
 const MAX_FILES: usize = 8000;
 const MAX_DEPTH: usize = 8;
 
-pub struct Indexed {
-    pub tracks: Vec<Track>,
-}
-
 pub fn folder(root: &str) -> Result<PathBuf> {
     let path = PathBuf::from(root);
     if !path.is_dir() {

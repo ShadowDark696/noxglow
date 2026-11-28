@@ -135,17 +135,3 @@ async fn ytmusic_related(state: &AppState, track: &Track) -> Result<Vec<Track>> 
         .take(12)
         .collect())
 }
-
-pub async fn ytmusic_video_id(state: &AppState, track: &Track) -> Option<String> {
-    let term = format!(
-        "{} {}",
-        apple_video::primary_artist(&track.artist),
-        track.title
-    );
-    let found = ytmusic::search(&state.http, &term).await.ok()?;
-    found
-        .top
-        .into_iter()
-        .find(|song| song.title == track.title)
-        .and_then(|song| song.id.strip_prefix("ytmusic:").map(str::to_string))
-}

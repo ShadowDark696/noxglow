@@ -170,12 +170,6 @@ pub fn is_popover_focused(app: &AppHandle) -> bool {
         .unwrap_or(false)
 }
 
-pub fn hide_popover(app: &AppHandle) {
-    if let Some(window) = app.get_webview_window(LABEL) {
-        let _ = window.hide();
-    }
-}
-
 pub fn local_active(app: &AppHandle) -> bool {
     app.state::<Arc<AppState>>()
         .local_active

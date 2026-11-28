@@ -138,12 +138,6 @@ pub fn previous_from(app: &AppHandle) -> Result<()> {
     media::current().previous()
 }
 
-pub fn volume_step(app: &AppHandle, delta: f64) -> Result<()> {
-    let state = state_of(app);
-    let current = state.now_playing();
-    set_volume_impl(app, &state, (current.volume + delta).clamp(0.0, 1.0))
-}
-
 pub fn set_volume_from(app: &AppHandle, volume: f64, _current: &NowPlaying) -> Result<()> {
     let state = state_of(app);
     set_volume_impl(app, &state, volume)

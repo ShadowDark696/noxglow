@@ -1,7 +1,6 @@
 use crate::contract::TrackAnalysis;
 use crate::error::{AppError, Result};
 use std::io::Cursor;
-use std::path::Path;
 use symphonia::core::audio::SampleBuffer;
 use symphonia::core::codecs::{DecoderOptions, CODEC_TYPE_NULL};
 use symphonia::core::errors::Error as SymphoniaError;
@@ -17,18 +16,6 @@ const HOP: usize = 512;
 const MIN_BPM: f32 = 60.0;
 const MAX_BPM: f32 = 180.0;
 const MIN_SAMPLES: usize = 1_024;
-
-pub fn analyze_file(path: &Path, token: &CancellationToken) -> Result<TrackAnalysis> {
-    if !path.is_file() {
-        return Err(AppError::InvalidInput("audio file not found".into()));
-    }
-    let bytes = std::fs::read(path)?;
-    analyze_bytes(
-        &bytes,
-        path.extension().and_then(|value| value.to_str()),
-        token,
-    )
-}
 
 pub fn analyze_bytes(
     bytes: &[u8],

@@ -129,14 +129,6 @@ impl Queue {
     pub fn snapshot(&self) -> Vec<Track> {
         self.items.clone()
     }
-
-    pub fn len(&self) -> usize {
-        self.items.len()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.items.is_empty()
-    }
 }
 
 #[cfg(test)]
@@ -217,7 +209,7 @@ mod tests {
     fn empty_queue_has_no_next() {
         let mut queue = Queue::default();
         assert!(queue.take_next().is_none());
-        assert!(queue.is_empty());
+        assert!(queue.snapshot().is_empty());
     }
 
     #[test]
@@ -234,7 +226,7 @@ mod tests {
         queue.take_next();
         assert!(queue.take_next().is_none());
         queue.cycle();
-        assert_eq!(queue.len(), 2);
+        assert_eq!(queue.snapshot().len(), 2);
         assert!(queue.take_next().is_some());
     }
 

@@ -159,20 +159,6 @@ pub async fn translate_text(
     }
 }
 
-pub fn merge(lines: &[LyricLine], translated: Option<Vec<String>>) -> Vec<LyricLine> {
-    let mut result = lines.to_vec();
-    let Some(texts) = translated else {
-        return result;
-    };
-    for (line, text) in result.iter_mut().zip(texts) {
-        let text = text.trim();
-        if !text.is_empty() {
-            line.text = text.to_string();
-        }
-    }
-    result
-}
-
 pub async fn translate_cached(
     app: &AppHandle,
     client: &reqwest::Client,
@@ -251,17 +237,6 @@ mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::Arc;
 
-    fn line(text: &str) -> LyricLine {
-        LyricLine {
-            start_ms: 0,
-            end_ms: 1000,
-            text: text.into(),
-            words: None,
-            agent: None,
-            background: None,
-        }
-    }
-
     fn test_client() -> reqwest::Client {
         let _ = rustls::crypto::ring::default_provider().install_default();
         reqwest::Client::builder()
@@ -322,22 +297,6 @@ mod tests {
         assert!(!valid_target(""));
         assert!(!valid_target("with space"));
         assert!(valid_target("pt-BR"));
-    }
-
-    #[test]
-    fn merge_keeps_the_original_when_a_line_is_blank() {
-        let merged = merge(
-            &[line("hola"), line("adios")],
-            Some(vec!["hello".into(), "  ".into()]),
-        );
-        assert_eq!(merged[0].text, "hello");
-        assert_eq!(merged[1].text, "adios");
-    }
-
-    #[test]
-    fn merge_without_translation_keeps_everything() {
-        let merged = merge(&[line("hola")], None);
-        assert_eq!(merged[0].text, "hola");
     }
 
     #[test]
