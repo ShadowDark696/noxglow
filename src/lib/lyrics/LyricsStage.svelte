@@ -235,11 +235,15 @@
 
   .side-left {
     justify-self: start;
+    justify-content: flex-start;
+    max-width: 82%;
     text-align: left;
   }
 
   .side-right {
     justify-self: end;
+    justify-content: flex-end;
+    max-width: 82%;
     text-align: right;
   }
 
