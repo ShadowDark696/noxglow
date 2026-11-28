@@ -1,6 +1,7 @@
 import type { Settings } from "@shared/contract";
 import type { Key } from "@/lib/i18n/index.svelte";
 import { allLooks } from "@/lib/lyrics/looks/catalog";
+import { filmLooks } from "@/lib/lyrics/film/registry";
 
 export type SectionId =
   | "light"
@@ -211,7 +212,7 @@ export const sections: { id: SectionId; label: Key; icon: string; blurb: string;
         key: "look",
         label: "look",
         hint: "How each line appears. Auto picks one per song from its cover colors, tempo and how fast the words go.",
-        options: allLooks.map((look) => ({ value: look.id, label: look.name })),
+        options: [...allLooks, ...filmLooks].map((look) => ({ value: look.id, label: look.name })),
       },
       {
         kind: "slider",

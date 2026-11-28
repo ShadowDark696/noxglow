@@ -1,4 +1,6 @@
 <script lang="ts">
+  import FilmStage from "./film/FilmStage.svelte";
+  import { findFilm } from "./film/registry";
   import type { LyricWord } from "@shared/contract";
   import { onMount } from "svelte";
   import { t } from "@/lib/i18n/index.svelte";
@@ -38,6 +40,7 @@
   );
   const look = $derived(findLook(autoLook ?? chosenLook));
   const size = $derived(settingsState.current?.lyrics.size ?? 1);
+  const film = $derived(findFilm(chosenLook));
   const activeIndex = $derived(findActiveLineIndex(lines, positionMs));
   const activeLine = $derived(activeIndex >= 0 ? lines[activeIndex] : undefined);
   const vocal = $derived(activeLine ? splitVocals(activeLine) : null);
@@ -139,73 +142,79 @@
   });
 </script>
 
-{#snippet sung(items: LyricWord[])}
-  {#each items as word, index (index)}
-    {@const progress = wordProgress(word, positionMs)}
-    <span
-      class="lyric-word"
-      data-state={wordState(word.startMs, word.endMs)}
-      style:--p={progress}
-      style:--i={index}
-    >
-      {#if byLetter}
-        {@const letters = Array.from(word.text)}
-        {#each letters as letter, letterIndex (letterIndex)}
-          {@const charProgress = letterProgress(progress, letterIndex, letters.length)}
-          <span
-            class="lyric-char"
-            data-c={charProgress >= 1 ? "done" : charProgress > 0 ? "now" : "todo"}
-            style:--cp={charProgress}
-            style:--ci={letterIndex}
-          >
-            {letter}
-          </span>
-        {/each}
-      {:else}
-        {word.text}
-      {/if}
-    </span>{WORD_GAP}
-  {/each}
-{/snippet}
+{#if film}
+  <div style="position: relative; width: 100%; height: 100%;">
+    <FilmStage look={film} {lines} {positionMs} {size} />
+  </div>
+{:else}
+  {#snippet sung(items: LyricWord[])}
+    {#each items as word, index (index)}
+      {@const progress = wordProgress(word, positionMs)}
+      <span
+        class="lyric-word"
+        data-state={wordState(word.startMs, word.endMs)}
+        style:--p={progress}
+        style:--i={index}
+      >
+        {#if byLetter}
+          {@const letters = Array.from(word.text)}
+          {#each letters as letter, letterIndex (letterIndex)}
+            {@const charProgress = letterProgress(progress, letterIndex, letters.length)}
+            <span
+              class="lyric-char"
+              data-c={charProgress >= 1 ? "done" : charProgress > 0 ? "now" : "todo"}
+              style:--cp={charProgress}
+              style:--ci={letterIndex}
+            >
+              {letter}
+            </span>
+          {/each}
+        {:else}
+          {word.text}
+        {/if}
+      </span>{WORD_GAP}
+    {/each}
+  {/snippet}
 
-<section class="stage" class:paused={!nowPlaying.isPlaying} style:--size={size}>
-  {#if lines.length === 0}
-    <p class="empty">{t("noLyrics")}</p>
-  {:else if isLiquid}
-    <LiquidLyrics
-      {lines}
-      {activeIndex}
-      {positionMs}
-      paused={isPaused}
-      synced={lyricsState.current?.synced ?? true}
-    />
-  {:else}
-    {#if isIntro || hasInterlude}
-      <div class="pause">
-        <InterludeDots active progress={interlude} {positionMs} hold={isPaused} />
-      </div>
+  <section class="stage" class:paused={!nowPlaying.isPlaying} style:--size={size}>
+    {#if lines.length === 0}
+      <p class="empty">{t("noLyrics")}</p>
+    {:else if isLiquid}
+      <LiquidLyrics
+        {lines}
+        {activeIndex}
+        {positionMs}
+        paused={isPaused}
+        synced={lyricsState.current?.synced ?? true}
+      />
     {:else}
-      {#key isSingleWord ? `${currentWord?.startMs}:${currentWord?.text}` : activeIndex}
-        <div
-          class="lyric-line look-{look.id} side-{side}"
-          class:letters={byLetter}
-          style:--n={shownWords.length}
-          use:fitRoom
-          use:playIn
-          out:playOut
-        >
-          {@render sung(shownWords)}
-          {#if shownBacking.length > 0}
-            <span class="backing">{@render sung(shownBacking)}</span>
-          {/if}
+      {#if isIntro || hasInterlude}
+        <div class="pause">
+          <InterludeDots active progress={interlude} {positionMs} hold={isPaused} />
         </div>
-      {/key}
+      {:else}
+        {#key isSingleWord ? `${currentWord?.startMs}:${currentWord?.text}` : activeIndex}
+          <div
+            class="lyric-line look-{look.id} side-{side}"
+            class:letters={byLetter}
+            style:--n={shownWords.length}
+            use:fitRoom
+            use:playIn
+            out:playOut
+          >
+            {@render sung(shownWords)}
+            {#if shownBacking.length > 0}
+              <span class="backing">{@render sung(shownBacking)}</span>
+            {/if}
+          </div>
+        {/key}
+      {/if}
     {/if}
-  {/if}
-  {#if fxMode && lines.length > 0 && !isLiquid}
-    <LyricFxLayer mode={fxMode} />
-  {/if}
-</section>
+    {#if fxMode && lines.length > 0 && !isLiquid}
+      <LyricFxLayer mode={fxMode} />
+    {/if}
+  </section>
+{/if}
 
 <style>
   .stage {
