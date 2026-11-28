@@ -1,5 +1,5 @@
-use crate::contract::Lyrics;
-use crate::error::Result;
+use crate::contract::{LyricLine, Lyrics};
+use crate::error::{AppError, Result};
 use crate::state::AppState;
 use std::sync::Arc;
 use tauri::{AppHandle, State};
@@ -50,4 +50,32 @@ pub async fn lyrics_sync_ready(app: AppHandle) -> bool {
 #[tauri::command]
 pub fn lyrics_translate_ready() -> bool {
     crate::lyrics::translate::configured()
+}
+
+#[tauri::command]
+pub async fn translate_lyrics(
+    app: AppHandle,
+    state: State<'_, Arc<AppState>>,
+    lines: Vec<LyricLine>,
+    target_lang: String,
+) -> Result<Vec<LyricLine>> {
+    let target = target_lang.trim().to_string();
+    if !crate::lyrics::translate::valid_target(&target) {
+        return Err(AppError::InvalidInput(
+            "translation target language is invalid".into(),
+        ));
+    }
+    if lines.is_empty() {
+        return Ok(lines);
+    }
+    let key = crate::lyrics::translate::cache_key(&lines, &target);
+    if let Some(hit) = crate::lyrics::translate::cached(&app, &key) {
+        return Ok(hit);
+    }
+    let provider = crate::lyrics::translate::provider()?;
+    let translated =
+        crate::lyrics::translate::translate_lines(&state.http, provider.as_ref(), &lines, &target)
+            .await?;
+    crate::lyrics::translate::store(&app, &key, &translated)?;
+    Ok(translated)
 }

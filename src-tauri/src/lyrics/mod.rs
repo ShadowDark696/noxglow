@@ -35,10 +35,21 @@ pub async fn publish(app: &AppHandle, state: &AppState, track: &Track, generatio
         return;
     };
     if let Some(target) = settings.lyrics.translate.as_deref() {
-        if translate::configured() {
-            if let Some(translated) = translate::translate(&state.http, &value, target).await {
-                value = translated;
+        match translate::provider() {
+            Ok(provider) => {
+                match translate::translate_lines(
+                    &state.http,
+                    provider.as_ref(),
+                    &value.lines,
+                    target,
+                )
+                .await
+                {
+                    Ok(lines) => value.lines = lines,
+                    Err(error) => tracing::warn!(%error, "lyrics translation failed"),
+                }
             }
+            Err(error) => tracing::debug!(%error, "no translation provider"),
         }
     }
     if state.is_current(generation) {
