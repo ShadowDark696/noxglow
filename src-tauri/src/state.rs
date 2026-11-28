@@ -43,6 +43,8 @@ impl AppState {
         crate::playlists::store::init(&db_path)?;
         crate::lyrics::cache::init(&db_path)?;
         let settings = crate::settings::load(&config_dir)?;
+        let local_player = crate::sources::local_player::LocalPlayer::start();
+        local_player.set_effects(&settings.effects);
         let (bridge_tx, _) = tokio::sync::broadcast::channel(32);
         let http = reqwest::Client::builder()
             .user_agent(USER_AGENT)
@@ -68,7 +70,7 @@ impl AppState {
             db_path,
             http,
             spotify_token: Mutex::new(None),
-            local_player: crate::sources::local_player::LocalPlayer::start(),
+            local_player,
         })
     }
 

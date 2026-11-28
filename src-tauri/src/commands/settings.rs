@@ -39,6 +39,7 @@ pub fn set_settings(
             });
         }
     }
+    state.local_player.set_effects(&current.effects);
     let _ = crate::media::browser_bridge::send_action(
         &state,
         "effects",
