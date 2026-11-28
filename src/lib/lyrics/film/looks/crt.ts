@@ -1,5 +1,6 @@
+import { spoken } from "../drift";
 import { glow } from "../glow";
-import { fitFont, paint, upper, type FilmFrame, type FilmLine, type FilmLook } from "../kit";
+import { fitFont, paint, upper, type FilmFrame, type FilmLook } from "../kit";
 import { aperture, bulge, soften, torn } from "../tube";
 
 const PINK = "#e451ab";
@@ -12,19 +13,6 @@ const FACES = [
   { font: narrow, cap: 0.81, wide: 0.98, room: 0.8 },
   { font: tall, cap: 0.86, wide: 1.13, room: 0.86 },
 ];
-
-function spoken(lines: FilmLine[], time: number) {
-  let before = 0;
-  for (const line of lines) {
-    if (time >= line.start && time < line.end) {
-      for (let at = line.words.length - 1; at >= 0; at--) {
-        if (time >= line.words[at]!.start) return { word: line.words[at]!, order: before + at };
-      }
-    }
-    before += line.words.length;
-  }
-  return undefined;
-}
 
 function word(frame: FilmFrame, time: number): void {
   const found = spoken(frame.lines, time);

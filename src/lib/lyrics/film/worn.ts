@@ -206,7 +206,6 @@ export function fisheye(lens: Fisheye): FilmEffect {
 const RASTER = `uniform sampler2D u_in;
 uniform float u_lines;
 uniform float u_grain;
-uniform float u_time;
 float hash(float x) {
   return fract(sin(x * 127.1) * 43758.5453);
 }
@@ -253,12 +252,8 @@ export interface Screen {
 }
 
 export function screen(set: Screen): FilmEffect {
-  return (kit, input, frame) => {
-    const striped = kit.pass(
-      RASTER,
-      { u_in: input },
-      { u_lines: set.lines, u_grain: set.grain ?? 0.02, u_time: frame.time },
-    );
+  return (kit, input) => {
+    const striped = kit.pass(RASTER, { u_in: input }, { u_lines: set.lines, u_grain: set.grain ?? 0.02 });
     return kit.pass(BOWL, { u_in: striped }, { u_bend: 3.8 - set.bend, u_frame: set.frame });
   };
 }

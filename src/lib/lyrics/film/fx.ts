@@ -14,6 +14,14 @@ export interface FxKit {
   ratio: number;
   blur: (input: Layer, sigma: number) => Layer;
   pass: (shader: string, inputs: Record<string, Layer>, values?: Record<string, Uniform>) => Layer;
+  keep: (name: string, slots: number, number: number, layer: Layer) => void;
+  recall: (name: string, number: number) => Layer | undefined;
+}
+
+interface Kept {
+  number: number;
+  layer: Layer;
+  frame: WebGLFramebuffer;
 }
 
 export type FilmEffect = (kit: FxKit, input: Layer, frame: FilmFrame) => Layer;
@@ -23,6 +31,7 @@ precision highp float;
 in vec2 v_uv;
 out vec4 color;
 uniform vec2 u_size;
+uniform float u_time;
 `;
 
 const VERTEX = `#version 300 es
@@ -63,6 +72,8 @@ export class FilmFx {
   private programs = new Map<string, WebGLProgram>();
   private pool: { layer: Layer; frame: WebGLFramebuffer; busy: boolean }[] = [];
   private source: Layer | null = null;
+  private kept = new Map<string, { slots: Kept[]; next: number }>();
+  private clock = 0;
 
   constructor() {
     this.canvas = document.createElement("canvas");
@@ -142,6 +153,8 @@ export class FilmFx {
     gl.disable(gl.BLEND);
     const size = gl.getUniformLocation(program, "u_size");
     if (size) gl.uniform2f(size, width, height);
+    const time = gl.getUniformLocation(program, "u_time");
+    if (time) gl.uniform1f(time, this.clock);
     let unit = 0;
     for (const [name, layer] of Object.entries(inputs)) {
       gl.activeTexture(gl.TEXTURE0 + unit);
@@ -164,6 +177,25 @@ export class FilmFx {
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 
+  private store(name: string, slots: number, width: number, height: number) {
+    const known = this.kept.get(name);
+    if (known && known.slots[0]?.layer.width === width && known.slots[0]?.layer.height === height)
+      return known;
+    const gl = this.gl;
+    const store = {
+      next: 0,
+      slots: Array.from({ length: slots }, () => {
+        const texture = this.texture(width, height);
+        const frame = gl.createFramebuffer()!;
+        gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+        return { number: -1, layer: { texture, width, height }, frame };
+      }),
+    };
+    this.kept.set(name, store);
+    return store;
+  }
+
   run(picture: HTMLCanvasElement, effects: FilmEffect[], frame: FilmFrame): void {
     const gl = this.gl;
     const width = picture.width;
@@ -180,6 +212,7 @@ export class FilmFx {
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, picture);
     for (const entry of this.pool) entry.busy = false;
+    this.clock = frame.time;
     const ratio = width / Math.max(frame.width, 1);
     const kit: FxKit = {
       width,
@@ -216,6 +249,17 @@ export class FilmFx {
         this.draw(shader, inputs, values, out.frame, width, height);
         return out.layer;
       },
+      keep: (name, slots, number, layer) => {
+        const store = this.store(name, slots, width, height);
+        if (store.slots.some((slot) => slot.number === number)) return;
+        const slot = store.slots[store.next]!;
+        store.next = (store.next + 1) % slots;
+        slot.number = number;
+        this.draw(COPY, { u_in: layer }, {}, slot.frame, width, height);
+      },
+      recall: (name, number) =>
+        this.kept.get(name)?.slots.find((slot) => slot.number === number && slot.layer.width === width)
+          ?.layer,
     };
     let layer: Layer = this.source;
     for (const effect of effects) layer = effect(kit, layer, frame);

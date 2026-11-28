@@ -14,6 +14,9 @@ import { musicPlayer } from "./looks/musicPlayer";
 import { crt } from "./looks/crt";
 import { scanline } from "./looks/scanline";
 import { fisheyeTube } from "./looks/fisheyeTube";
+import { horrorStretch } from "./looks/horrorStretch";
+import { tealSweep } from "./looks/tealSweep";
+import { rubberSway } from "./looks/rubberSway";
 import { negativeStack } from "./looks/negativeStack";
 import { neonScatter } from "./looks/neonScatter";
 import { swipeNeon } from "./looks/swipeNeon";
@@ -45,6 +48,9 @@ export const filmLooks: FilmLook[] = [
   crt,
   scanline,
   fisheyeTube,
+  horrorStretch,
+  tealSweep,
+  rubberSway,
 ];
 
 export function findFilm(id: string | null | undefined): FilmLook | null {

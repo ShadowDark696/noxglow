@@ -297,3 +297,24 @@ export function textRows(words: FilmWord[], longest: number): TextRow[] {
   }
   return rows;
 }
+
+export interface Spoken {
+  word: FilmWord;
+  line: FilmLine;
+  index: number;
+  order: number;
+}
+
+export function spoken(lines: FilmLine[], time: number): Spoken | undefined {
+  let before = 0;
+  for (const line of lines) {
+    if (time >= line.start && time < line.end) {
+      for (let index = line.words.length - 1; index >= 0; index--) {
+        const word = line.words[index]!;
+        if (time >= word.start) return { word, line, index, order: before + index };
+      }
+    }
+    before += line.words.length;
+  }
+  return undefined;
+}
