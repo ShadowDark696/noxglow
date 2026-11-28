@@ -172,6 +172,7 @@ export interface PlayerSettings {
   enabled: boolean;
   design: PlayerDesign;
   position: { x: number; y: number };
+  newTab: boolean;
 }
 
 export interface WallpaperSettings {

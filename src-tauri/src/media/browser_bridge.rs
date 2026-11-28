@@ -264,7 +264,12 @@ pub fn send_command(state: &AppState, action: &str) -> Result<()> {
 pub fn send_open(state: &AppState, url: &str) -> Result<()> {
     broadcast(
         state,
-        serde_json::json!({ "type": "command", "action": "open", "url": url }),
+        serde_json::json!({
+            "type": "command",
+            "action": "open",
+            "url": url,
+            "newTab": state.settings().player.new_tab,
+        }),
     )
 }
 

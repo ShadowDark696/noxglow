@@ -182,6 +182,13 @@ export const sections: { id: SectionId; label: Key; icon: string; blurb: string;
           label: value.replace("-", " ").replace(/^./, (letter) => letter.toUpperCase()),
         })),
       },
+      {
+        kind: "toggle",
+        group: "player",
+        key: "newTab",
+        label: "newTab",
+        hint: "On: a song you pick in Noxglow opens in a new browser tab and the tab that was playing gets paused, so your playlist stays. Off: it replaces the song in the tab that is already playing.",
+      },
     ],
   },
   {

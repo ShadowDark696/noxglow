@@ -83,6 +83,7 @@
   "lazyTray": "Create the tray only when opened",
   "fpsCap": "Frame rate cap",
   "format24h": "24 hour clock",
+  "newTab": "Open songs in a new tab",
   "useMusicVideo": "Use music video",
   "fallback": "Fallback",
   "newPlaylist": "New playlist",

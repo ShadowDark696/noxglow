@@ -425,6 +425,8 @@ pub struct PlayerSettings {
     pub enabled: bool,
     pub design: PlayerDesign,
     pub position: Point,
+    #[serde(default = "enabled")]
+    pub new_tab: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -520,6 +522,7 @@ impl Default for Settings {
                 enabled: true,
                 design: PlayerDesign::Albums,
                 position: Point::default(),
+                new_tab: true,
             },
             wallpaper: WallpaperSettings {
                 enabled: true,

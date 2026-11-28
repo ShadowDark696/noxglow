@@ -271,9 +271,16 @@ function ack(action, detail) {
   if (socket && socket.readyState === 1) socket.send(JSON.stringify({ type: "ack", action, detail }));
 }
 
-async function openInPlayerTab(url) {
+async function openInNewTab(url) {
+  await sendToPlayerTab({ type: "command", action: "pause" });
+  const tab = await chrome.tabs.create({ url, active: false });
+  if (tab && tab.id) startWhenLoaded(tab.id);
+  return "new-tab";
+}
+
+async function openInPlayerTab(url, newTab) {
   try {
-    ack("open", await openUrl(url));
+    ack("open", newTab ? await openInNewTab(url) : await openUrl(url));
   } catch (error) {
     ack("open", `failed: ${String((error && error.message) || error)}`);
     const host = hostOf(url);
@@ -350,7 +357,7 @@ async function connect() {
       return;
     }
     if (payload.action === "open" && payload.url) {
-      openInPlayerTab(payload.url);
+      openInPlayerTab(payload.url, payload.newTab === true);
       return;
     }
     sendToPlayerTab(payload);
