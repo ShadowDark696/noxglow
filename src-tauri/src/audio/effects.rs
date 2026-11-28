@@ -177,6 +177,7 @@ pub struct EffectsSource<S> {
     frames: usize,
     index: usize,
     phase: f64,
+    orbit: f64,
     prev: Vec<f32>,
     exhausted: bool,
     ended: bool,
@@ -210,6 +211,7 @@ where
             frames: 0,
             index: 0,
             phase: 0.0,
+            orbit: 0.0,
             prev: vec![0.0; source_channels],
             exhausted: false,
             ended: false,
@@ -325,12 +327,35 @@ where
         true
     }
 
+    fn pan_frame(&mut self, left: f32, right: f32) -> (f32, f32) {
+        if !self.config.shape.orbit {
+            return (left, right);
+        }
+        let pan = (ORBIT_DEPTH * self.orbit.sin() as f32).clamp(-1.0, 1.0);
+        self.orbit += std::f64::consts::TAU * ORBIT_HZ as f64 / self.rate as f64;
+        if self.orbit >= std::f64::consts::TAU {
+            self.orbit -= std::f64::consts::TAU;
+        }
+        if pan <= 0.0 {
+            let angle = (pan + 1.0) * std::f32::consts::FRAC_PI_2;
+            (left + right * angle.cos(), right * angle.sin())
+        } else {
+            let angle = pan * std::f32::consts::FRAC_PI_2;
+            (left * angle.sin(), right + left * angle.cos())
+        }
+    }
+
     fn mix_frame(&mut self) {
         let source_channels = self.source_channels;
         let channels = self.channels;
         for channel in 0..channels {
             let input = self.frame[channel.min(source_channels - 1)];
             self.out[channel] = self.eq[channel].process(input);
+        }
+        if channels == 2 {
+            let (left, right) = self.pan_frame(self.out[0], self.out[1]);
+            self.out[0] = left;
+            self.out[1] = right;
         }
         for value in &self.out {
             self.pending.push_back(limit(*value));
@@ -354,6 +379,7 @@ where
         self.frames = 0;
         self.index = 0;
         self.phase = 0.0;
+        self.orbit = 0.0;
         self.exhausted = false;
         for slot in &mut self.prev {
             *slot = 0.0;
@@ -456,6 +482,13 @@ mod tests {
                 channels: 2,
                 total: None,
                 seeked: Arc::new(std::sync::Mutex::new(None)),
+            }
+        }
+
+        fn mono(samples: Vec<f32>) -> Self {
+            Self {
+                channels: 1,
+                ..Self::stereo(samples)
             }
         }
 
@@ -656,6 +689,65 @@ mod tests {
         assert_eq!(scaled_duration_ms(180_000, 1.0), 180_000);
         assert_eq!(scaled_duration_ms(180_000, 0.0), 180_000);
         assert_eq!(scaled_duration_ms(180_000, 0.85), 211_765);
+    }
+
+    fn rms_between(
+        samples: &[f32],
+        channels: usize,
+        channel: usize,
+        from: usize,
+        to: usize,
+    ) -> f32 {
+        let mut sum = 0.0;
+        let mut count = 0;
+        for (index, frame) in samples.chunks(channels).enumerate() {
+            if index >= from && index < to {
+                sum += frame[channel] * frame[channel];
+                count += 1;
+            }
+        }
+        if count == 0 {
+            return 0.0;
+        }
+        (sum / count as f32).sqrt()
+    }
+
+    #[test]
+    fn eight_d_swings_between_the_two_sides() {
+        let rate = 44_100.0;
+        let frames = 370_000;
+        let input = sine_pair(rate, 440.0, frames);
+        let config = EffectsConfig {
+            shape: shape_for(EffectPreset::EightD),
+            ..EffectsConfig::default()
+        };
+        let output = run(config, &input);
+        let early_right = rms_between(&output, 2, 1, 22_050, 154_350);
+        let early_left = rms_between(&output, 2, 0, 22_050, 154_350);
+        assert!(
+            early_right > early_left * 1.05,
+            "{early_left} vs {early_right}"
+        );
+        let late_left = rms_between(&output, 2, 0, 207_000, 339_000);
+        let late_right = rms_between(&output, 2, 1, 207_000, 339_000);
+        assert!(late_left > late_right * 1.05, "{late_left} vs {late_right}");
+    }
+
+    #[test]
+    fn mono_is_duplicated_before_the_orbit() {
+        let input: Vec<f32> = (0..4_410)
+            .map(|index| (std::f32::consts::TAU * 440.0 * index as f32 / 44_100.0).sin() * 0.25)
+            .collect();
+        let shared = Arc::new(EffectsShared::new());
+        shared.set(EffectsConfig {
+            shape: shape_for(EffectPreset::EightD),
+            ..EffectsConfig::default()
+        });
+        let mut source = apply(TestSource::mono(input), shared);
+        assert_eq!(source.channels().get(), 2);
+        let output: Vec<f32> = (&mut source).take(64).collect();
+        assert!(output.iter().any(|value| *value != 0.0));
+        assert!(output.chunks(2).any(|frame| frame[0] != frame[1]));
     }
 
     #[test]
