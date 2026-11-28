@@ -23,6 +23,8 @@ use std::sync::Arc;
 use tauri::Manager;
 
 mod logs;
+#[cfg(test)]
+mod perf_test;
 mod report;
 mod single;
 
