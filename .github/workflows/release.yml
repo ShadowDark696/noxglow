@@ -108,10 +108,10 @@ jobs:
             --bundle-dir assets \
             --base-url "https://github.com/ShadowDark696/noxglow/releases/download/${GITHUB_REF_NAME}" \
             --version "${GITHUB_REF_NAME}" \
-            --notes docs/release-notes.md \
+            --notes .github/release-notes.md \
             --out assets/latest.json
       - name: Draft release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" assets/*             --draft --verify-tag             --title "Noxglow ${GITHUB_REF_NAME}"             --notes-file docs/release-notes.md
+          gh release create "${GITHUB_REF_NAME}" assets/*             --draft --verify-tag             --title "Noxglow ${GITHUB_REF_NAME}"             --notes-file .github/release-notes.md
