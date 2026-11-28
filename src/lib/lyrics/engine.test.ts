@@ -106,6 +106,17 @@ describe("interludeAt", () => {
     expect(gap.progress).toBeCloseTo(0.5, 2);
   });
 
+  it("opens a shorter silence when the line has sung word times", () => {
+    const sung = [
+      { startMs: 0, endMs: 5000, text: "a b", words: [{ text: "a", startMs: 0, endMs: 1000 }] },
+      { startMs: 5000, endMs: 7000, text: "c" },
+    ];
+    expect(interludeAt(sung, 0, 2000, playing).kind).toBe("gap");
+    expect(
+      interludeAt([{ ...sung[0]!, words: undefined, endMs: 1000 }, sung[1]!], 0, 2000, playing).kind,
+    ).toBe("none");
+  });
+
   it("keeps short gaps closed while playing and open while paused", () => {
     expect(interludeAt(gapLines, 0, 5000, playing).kind).toBe("none");
     expect(interludeAt(gapLines, 0, 5000, { synced: true, paused: true }).kind).toBe("gap");

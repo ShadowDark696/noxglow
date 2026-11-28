@@ -181,6 +181,7 @@ export function splitVocals(line: LyricLine): VocalSplit {
 }
 
 export const INTERLUDE_MIN_MS = 7500;
+export const WORD_INTERLUDE_MIN_MS = 3000;
 export const INTRO_MIN_MS = 3000;
 
 export interface Interlude {
@@ -214,7 +215,8 @@ export function interludeAt(
   if (!active || !next) return { kind: "none", progress: 0 };
   const gapStart = sungEndMs(active);
   const gap = next.startMs - gapStart;
-  const isOpen = gap >= INTERLUDE_MIN_MS || (paused && gap > 0);
+  const minimum = active.words && active.words.length > 0 ? WORD_INTERLUDE_MIN_MS : INTERLUDE_MIN_MS;
+  const isOpen = gap >= minimum || (paused && gap > 0);
   if (!isOpen || positionMs < gapStart) return { kind: "none", progress: 0 };
   return { kind: "gap", progress: clamp01((positionMs - gapStart) / Math.max(1, gap)) };
 }

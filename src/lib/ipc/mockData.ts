@@ -52,13 +52,16 @@ export const mockLyrics: Lyrics = {
   synced: true,
   source: "mock",
   lines: [
-    "Lights come up across the water",
-    "Every edge begins to hum",
-    "Hold the color, let it carry",
-    "Till the morning overcomes",
-    "We were always meant to glow",
-    "Louder than the quiet below",
-  ].map((text, index) => ({ text, startMs: index * 5000, endMs: index * 5000 + 4800 })),
+    { text: "Lights come up across the water", agent: "v1" },
+    { text: "Every edge begins to hum (hum along)", agent: "v1" },
+    { text: "Hold the color, let it carry", agent: "v2" },
+    { text: "Till the morning overcomes", agent: "v1" },
+    { text: "We were always meant to glow", agent: "v2" },
+    { text: "Louder than the quiet below", agent: "v1" },
+  ].map((line, index) => {
+    const startMs = index * 5000 + (index > 3 ? 6000 : 0);
+    return { ...line, startMs, endMs: startMs + (index === 3 ? 2500 : 4800) };
+  }),
 };
 
 function requestedDesign(): PlayerDesign {
