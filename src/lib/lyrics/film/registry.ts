@@ -4,6 +4,7 @@ import { lyricScroll } from "./looks/lyricScroll";
 import { playbackScreen } from "./looks/playbackScreen";
 import { rainbowStairs } from "./looks/rainbowStairs";
 import { stackAttack } from "./looks/stackAttack";
+import { flickerSerif } from "./looks/flickerSerif";
 import { lightHand } from "./looks/lightHand";
 import { markerDrift } from "./looks/markerDrift";
 import { negativeStack } from "./looks/negativeStack";
@@ -23,6 +24,7 @@ export const filmLooks: FilmLook[] = [
   lightHand,
   vhs,
   markerDrift,
+  flickerSerif,
 ];
 
 export function findFilm(id: string | null | undefined): FilmLook | null {
