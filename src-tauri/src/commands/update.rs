@@ -1,80 +1,133 @@
 use crate::contract::UpdateInfo;
 use crate::error::{AppError, Result};
-use crate::state::AppState;
 use serde::Deserialize;
-use std::sync::Arc;
-use tauri::{AppHandle, State};
-use tauri_plugin_updater::UpdaterExt;
+use std::path::PathBuf;
+use tauri::{AppHandle, Manager};
+use tauri_plugin_updater::{Updater, UpdaterExt};
+use url::Url;
 
-const LATEST: &str = "https://api.github.com/repos/ShadowDark696/noxglow/releases/latest";
+const ENV_ENDPOINT: &str = "NOXGLOW_UPDATE_ENDPOINT";
+const CONFIG_FILE: &str = "updater.json";
 
-#[derive(Debug, Deserialize)]
-struct Release {
+#[derive(Debug, Default, Deserialize)]
+struct UpdaterConfig {
     #[serde(default)]
-    tag_name: String,
-    #[serde(default)]
-    body: Option<String>,
-    #[serde(default)]
-    html_url: Option<String>,
+    endpoint: String,
+}
+
+fn configured_from_env(raw: Option<String>) -> Option<String> {
+    raw.map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+}
+
+fn configured_from_config(raw: &str) -> Option<String> {
+    let config: UpdaterConfig = serde_json::from_str(raw).ok()?;
+    let trimmed = config.endpoint.trim().to_string();
+    if trimmed.is_empty() {
+        return None;
+    }
+    Some(trimmed)
+}
+
+fn endpoint_file(app: &AppHandle) -> Option<PathBuf> {
+    app.path()
+        .app_config_dir()
+        .ok()
+        .map(|dir| dir.join(CONFIG_FILE))
+}
+
+fn configured_endpoint(app: &AppHandle) -> Option<String> {
+    if let Some(value) = configured_from_env(std::env::var(ENV_ENDPOINT).ok()) {
+        return Some(value);
+    }
+    let raw = std::fs::read_to_string(endpoint_file(app)?).ok()?;
+    configured_from_config(&raw)
+}
+
+fn parse_endpoint(raw: &str) -> Result<Url> {
+    Url::parse(raw)
+        .map_err(|error| AppError::InvalidInput(format!("invalid update endpoint: {error}")))
+}
+
+fn build_updater(app: &AppHandle, endpoint: Option<&str>) -> Result<Updater> {
+    let builder = app.updater_builder();
+    let builder = match endpoint {
+        Some(raw) => builder
+            .endpoints(vec![parse_endpoint(raw)?])
+            .map_err(|error| AppError::Message(format!("invalid update endpoint: {error}")))?,
+        None => builder,
+    };
+    builder
+        .build()
+        .map_err(|error| AppError::Message(format!("updater unavailable: {error}")))
+}
+
+fn updater(app: &AppHandle) -> Result<Updater> {
+    let endpoint = configured_endpoint(app);
+    build_updater(app, endpoint.as_deref())
+}
+
+fn nothing_new(current: &str) -> UpdateInfo {
+    UpdateInfo {
+        current: current.to_string(),
+        latest: current.to_string(),
+        available: false,
+        notes: None,
+        url: None,
+    }
 }
 
 #[tauri::command]
-pub async fn update_check(state: State<'_, Arc<AppState>>) -> Result<UpdateInfo> {
+pub async fn check_update(app: AppHandle) -> Result<UpdateInfo> {
     let current = env!("CARGO_PKG_VERSION").to_string();
-    let response = state
-        .http
-        .get(LATEST)
-        .header("accept", "application/vnd.github+json")
-        .send()
-        .await?;
-    if !response.status().is_success() {
-        tracing::debug!(status = %response.status(), "no published release to compare");
-        return Ok(UpdateInfo {
-            latest: current.clone(),
-            available: false,
-            notes: None,
-            url: None,
-            current,
-        });
-    }
-    let release: Release = response.json().await?;
-    let latest = release.tag_name.trim_start_matches('v').to_string();
-    let available = newer(&latest, &current);
-    let notes = release
+    let updater = updater(&app)?;
+    let update = updater
+        .check()
+        .await
+        .map_err(|error| AppError::Message(format!("update check failed: {error}")))?;
+    let Some(update) = update else {
+        return Ok(nothing_new(&current));
+    };
+    let notes = update
         .body
+        .clone()
         .map(|body| body.trim().to_string())
         .filter(|body| !body.is_empty());
     Ok(UpdateInfo {
         current,
-        latest,
-        available,
+        latest: update.version.clone(),
+        available: true,
         notes,
-        url: release.html_url,
+        url: None,
     })
 }
 
-fn parts(version: &str) -> Vec<u64> {
-    version
-        .trim_start_matches('v')
-        .split(['.', '-', '+'])
-        .filter_map(|part| part.parse::<u64>().ok())
-        .collect()
+#[tauri::command]
+pub async fn install_update(app: AppHandle) -> Result<bool> {
+    let updater = updater(&app)?;
+    let update = updater
+        .check()
+        .await
+        .map_err(|error| AppError::Message(format!("update check failed: {error}")))?;
+    let Some(update) = update else {
+        return Ok(false);
+    };
+    tracing::info!(version = %update.version, "installing signed update");
+    update
+        .download_and_install(|_, _| {}, || {})
+        .await
+        .map_err(|error| AppError::Message(format!("update install failed: {error}")))?;
+    app.restart();
 }
 
-fn newer(latest: &str, current: &str) -> bool {
-    let latest = parts(latest);
-    let current = parts(current);
-    if latest.is_empty() || current.is_empty() {
-        return false;
-    }
-    for index in 0..latest.len().max(current.len()) {
-        let left = latest.get(index).copied().unwrap_or_default();
-        let right = current.get(index).copied().unwrap_or_default();
-        if left != right {
-            return left > right;
-        }
-    }
-    false
+#[tauri::command]
+pub async fn update_check(app: AppHandle) -> Result<UpdateInfo> {
+    check_update(app).await
+}
+
+#[tauri::command]
+pub async fn update_install(app: AppHandle) -> Result<bool> {
+    install_update(app).await
 }
 
 #[cfg(test)]
@@ -82,31 +135,38 @@ mod tests {
     use super::*;
 
     #[test]
-    fn compares_versions_without_padding() {
-        assert!(newer("0.2.0", "0.1.0"));
-        assert!(newer("v0.1.1", "0.1"));
-        assert!(!newer("0.1.0", "0.1.0"));
-        assert!(!newer("0.1", "0.1.0"));
-        assert!(!newer("garbage", "0.1.0"));
+    fn empty_endpoint_from_config_is_ignored() {
+        assert_eq!(configured_from_config("{\"endpoint\":\"   \"}"), None);
     }
-}
 
-#[tauri::command]
-pub async fn update_install(app: AppHandle) -> Result<bool> {
-    let updater = app
-        .updater()
-        .map_err(|error| AppError::Message(error.to_string()))?;
-    let Some(update) = updater
-        .check()
-        .await
-        .map_err(|error| AppError::Message(error.to_string()))?
-    else {
-        return Ok(false);
-    };
-    tracing::info!(version = %update.version, "installing update");
-    update
-        .download_and_install(|_, _| {}, || {})
-        .await
-        .map_err(|error| AppError::Message(error.to_string()))?;
-    app.restart();
+    #[test]
+    fn corrupt_endpoint_config_is_ignored() {
+        assert_eq!(configured_from_config("{not json"), None);
+    }
+
+    #[test]
+    fn endpoint_from_config_is_trimmed() {
+        assert_eq!(
+            configured_from_config("{\"endpoint\":\" https://example.com/latest.json \"}"),
+            Some("https://example.com/latest.json".into())
+        );
+    }
+
+    #[test]
+    fn endpoint_from_env_rejects_blank_values() {
+        assert_eq!(configured_from_env(Some("  ".into())), None);
+        assert_eq!(configured_from_env(None), None);
+    }
+
+    #[test]
+    fn invalid_endpoint_is_a_typed_error() {
+        let error = parse_endpoint("not a url").expect_err("invalid url should fail");
+        assert_eq!(error.code(), "invalid-input");
+    }
+
+    #[test]
+    fn https_endpoint_parses() {
+        let url = parse_endpoint("https://example.com/latest.json").expect("valid url");
+        assert_eq!(url.scheme(), "https");
+    }
 }

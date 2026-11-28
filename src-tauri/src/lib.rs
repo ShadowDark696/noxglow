@@ -116,6 +116,8 @@ pub fn run() {
             commands::artist::artist_page,
             commands::extension::extension_state,
             commands::extension::extension_open_folder,
+            commands::update::check_update,
+            commands::update::install_update,
             commands::update::update_check,
             commands::update::update_install,
             commands::curtain::curtain_toggle,
