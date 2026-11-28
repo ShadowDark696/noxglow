@@ -13,6 +13,14 @@ struct Watch {
     discord_key: String,
 }
 
+pub fn ready() -> crate::contract::IntegrationsReady {
+    crate::contract::IntegrationsReady {
+        lastfm: lastfm::configured(),
+        listenbrainz: listenbrainz::configured(),
+        discord: discord::app_id().is_some(),
+    }
+}
+
 pub fn spawn(app: AppHandle) {
     tokio::spawn(async move {
         let state = app.state::<Arc<AppState>>().inner().clone();

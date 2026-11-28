@@ -63,6 +63,7 @@ export const sections: { id: SectionId; label: Key; icon: string; blurb: string;
         group: "edge",
         key: "style",
         label: "edgeStyle",
+        hint: "The look of the light. The preview above shows it live with a test beat, or with your music when something plays.",
         options: [
           { value: "neon", label: "Neon" },
           { value: "aura", label: "Aura" },
@@ -102,6 +103,7 @@ export const sections: { id: SectionId; label: Key; icon: string; blurb: string;
         group: "edge",
         key: "place",
         label: "edgePlace",
+        hint: "Which part of the screen glows.",
         options: [
           { value: "all", label: "All around" },
           { value: "bottom", label: "Bottom" },
@@ -117,7 +119,7 @@ export const sections: { id: SectionId; label: Key; icon: string; blurb: string;
         min: 4,
         max: 80,
         step: 1,
-        hint: "How wide the band of light is.",
+        hint: "How wide the light is. Also sets the size of LEDs, particles and flames.",
       },
       {
         kind: "slider",
@@ -127,7 +129,7 @@ export const sections: { id: SectionId; label: Key; icon: string; blurb: string;
         min: 0,
         max: 1.5,
         step: 0.05,
-        hint: "How far the light bleeds inward.",
+        hint: "How far the soft glow spreads into the screen.",
       },
       {
         kind: "slider",
@@ -137,7 +139,7 @@ export const sections: { id: SectionId; label: Key; icon: string; blurb: string;
         min: 0.2,
         max: 3,
         step: 0.1,
-        hint: "How fast it moves between beats.",
+        hint: "How fast the light moves. The beat still drives the pulses.",
       },
       {
         kind: "toggle",
@@ -148,7 +150,13 @@ export const sections: { id: SectionId; label: Key; icon: string; blurb: string;
         heading: "On the desktop",
         hint: "Big clock on the desktop.",
       },
-      { kind: "toggle", group: "clock", key: "format24h", label: "format24h" },
+      {
+        kind: "toggle",
+        group: "clock",
+        key: "format24h",
+        label: "format24h",
+        hint: "Show 17:30 instead of 5:30.",
+      },
     ],
   },
   {
@@ -157,12 +165,19 @@ export const sections: { id: SectionId; label: Key; icon: string; blurb: string;
     icon: "player",
     blurb: "The floating player and its layout.",
     fields: [
-      { kind: "toggle", group: "player", key: "enabled", label: "enabled" },
+      {
+        kind: "toggle",
+        group: "player",
+        key: "enabled",
+        label: "enabled",
+        hint: "Show the player on the desktop. Turn it off to keep only the light, clock and wallpaper.",
+      },
       {
         kind: "select",
         group: "player",
         key: "design",
         label: "design",
+        hint: "Each design arranges the covers, the song and the controls differently. Settings stay open while it switches.",
         options: designs.map((value) => ({
           value,
           label: value.replace("-", " ").replace(/^./, (letter) => letter.toUpperCase()),
@@ -176,12 +191,19 @@ export const sections: { id: SectionId; label: Key; icon: string; blurb: string;
     icon: "lyrics",
     blurb: "How the karaoke lyrics look and read.",
     fields: [
-      { kind: "toggle", group: "lyrics", key: "enabled", label: "enabled" },
+      {
+        kind: "toggle",
+        group: "lyrics",
+        key: "enabled",
+        label: "enabled",
+        hint: "Show synced lyrics on the desktop when the song has them.",
+      },
       {
         kind: "select",
         group: "lyrics",
         key: "look",
         label: "look",
+        hint: "How each line appears. Auto picks one per song from its cover colors, tempo and how fast the words go.",
         options: allLooks.map((look) => ({ value: look.id, label: look.name })),
       },
       {
@@ -192,13 +214,14 @@ export const sections: { id: SectionId; label: Key; icon: string; blurb: string;
         min: 0.6,
         max: 1.8,
         step: 0.05,
-        hint: "Scale of the lyric lines.",
+        hint: "Text size. Long lines shrink on their own so they never get cut.",
       },
       {
         kind: "select",
         group: "lyrics",
         key: "translate",
         label: "translate",
+        hint: "Adds a translated line under each lyric line.",
         options: [
           { value: "", label: "Off" },
           { value: "es", label: "Español" },
@@ -224,7 +247,13 @@ export const sections: { id: SectionId; label: Key; icon: string; blurb: string;
     icon: "image",
     blurb: "What plays behind everything.",
     fields: [
-      { kind: "toggle", group: "wallpaper", key: "enabled", label: "enabled" },
+      {
+        kind: "toggle",
+        group: "wallpaper",
+        key: "enabled",
+        label: "enabled",
+        hint: "Noxglow draws behind your desktop icons while music plays.",
+      },
       {
         kind: "toggle",
         group: "wallpaper",
@@ -237,13 +266,21 @@ export const sections: { id: SectionId; label: Key; icon: string; blurb: string;
         group: "wallpaper",
         key: "fallback",
         label: "fallback",
+        hint: "What shows when the song has no video: the cover blurred, a moving aurora or your normal wallpaper.",
         options: [
           { value: "artwork-blur", label: "Blurred cover" },
           { value: "aurora", label: "Aurora" },
           { value: "system", label: "My wallpaper" },
         ],
       },
-      { kind: "select", group: "wallpaper", key: "customVideo", label: "myVideos", options: [] },
+      {
+        kind: "select",
+        group: "wallpaper",
+        key: "customVideo",
+        label: "myVideos",
+        hint: "Song video uses each song clip. Add video loads an MP4, WebM or MOV of yours and loops it behind everything.",
+        options: [],
+      },
     ],
   },
   {
@@ -252,12 +289,19 @@ export const sections: { id: SectionId; label: Key; icon: string; blurb: string;
     icon: "glass",
     blurb: "How the liquid glass bends the light.",
     fields: [
-      { kind: "toggle", group: "glass", key: "enabled", label: "enabled" },
+      {
+        kind: "toggle",
+        group: "glass",
+        key: "enabled",
+        label: "enabled",
+        hint: "Real refracting glass on panels. Off uses flat dark panels and saves GPU.",
+      },
       {
         kind: "slider",
         group: "glass",
         key: "distortion",
         label: "distortion",
+        hint: "How much the glass bends what is behind it.",
         min: 0,
         max: 1.5,
         step: 0.05,
@@ -269,7 +313,16 @@ export const sections: { id: SectionId; label: Key; icon: string; blurb: string;
         label: "chromatic",
         hint: "Rainbow fringes on the glass edges.",
       },
-      { kind: "slider", group: "glass", key: "blur", label: "blur", min: 0, max: 8, step: 0.5 },
+      {
+        kind: "slider",
+        group: "glass",
+        key: "blur",
+        label: "blur",
+        hint: "Frosting of the glass. Higher reads better on busy videos.",
+        min: 0,
+        max: 8,
+        step: 0.5,
+      },
     ],
   },
   {
@@ -292,14 +345,33 @@ export const sections: { id: SectionId; label: Key; icon: string; blurb: string;
         label: "hideOnFullscreen",
         hint: "Pause everything while a game or video is fullscreen.",
       },
-      { kind: "toggle", group: "performance", key: "singleVideo", label: "singleVideo" },
-      { kind: "toggle", group: "performance", key: "edgeHalfRes", label: "edgeHalfRes" },
-      { kind: "toggle", group: "performance", key: "lazyTray", label: "lazyTray" },
+      {
+        kind: "toggle",
+        group: "performance",
+        key: "singleVideo",
+        label: "singleVideo",
+        hint: "Decode the music video once and share it, instead of once per screen.",
+      },
+      {
+        kind: "toggle",
+        group: "performance",
+        key: "edgeHalfRes",
+        label: "edgeHalfRes",
+        hint: "Draw the edge light at half resolution. Looks almost the same, uses less GPU.",
+      },
+      {
+        kind: "toggle",
+        group: "performance",
+        key: "lazyTray",
+        label: "lazyTray",
+        hint: "Only animate the tray icon while its menu is open.",
+      },
       {
         kind: "select",
         group: "performance",
         key: "fpsCap",
         label: "fpsCap",
+        hint: "Highest frame rate for the animations.",
         options: ["30", "60", "120"].map((value) => ({ value, label: value })),
       },
     ],
@@ -308,12 +380,8 @@ export const sections: { id: SectionId; label: Key; icon: string; blurb: string;
     id: "integrations",
     label: "integrations",
     icon: "plug",
-    blurb: "Share what you listen to.",
-    fields: [
-      { kind: "toggle", group: "integrations", key: "lastfm", label: "enabled", title: "Last.fm" },
-      { kind: "toggle", group: "integrations", key: "listenbrainz", label: "enabled", title: "ListenBrainz" },
-      { kind: "toggle", group: "integrations", key: "discord", label: "enabled", title: "Discord" },
-    ],
+    blurb: "Send what you listen to to other apps and profiles.",
+    fields: [],
   },
   {
     id: "playlists",

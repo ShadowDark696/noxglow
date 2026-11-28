@@ -60,7 +60,9 @@
     </div>
   {/each}
   <button type="button" class="tile add" disabled={isAdding} onclick={add}>
-    <span>{isAdding ? "…" : t("addVideo")}</span>
+    <span class="plus">+</span>
+    <span>{isAdding ? "Pick a file in the window that opened" : t("addVideo")}</span>
+    <small>MP4, WebM, MOV</small>
   </button>
 </div>
 
@@ -135,7 +137,30 @@
   }
 
   .add {
+    align-content: center;
+    gap: 2px;
+    padding: 6px;
     border-style: dashed;
     border-color: rgba(255, 255, 255, 0.3);
+    text-align: center;
+    transition:
+      background 220ms var(--ease-out),
+      border-color 220ms var(--ease-out);
+  }
+
+  .add:hover {
+    border-color: oklch(from var(--np-accent) 0.8 max(c, 0.14) h);
+    background: rgba(255, 255, 255, 0.12);
+  }
+
+  .plus {
+    font-size: 22px;
+    font-weight: 300;
+    line-height: 1;
+  }
+
+  .add small {
+    font-size: 10px;
+    color: rgba(255, 255, 255, 0.55);
   }
 </style>

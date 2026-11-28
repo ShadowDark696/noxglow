@@ -32,10 +32,10 @@ struct Line {
 }
 
 #[derive(Deserialize)]
-struct Output {
+pub(super) struct Output {
     lines: Vec<Line>,
     #[serde(default)]
-    verdict: Option<String>,
+    pub(super) verdict: Option<String>,
 }
 
 fn root() -> Option<PathBuf> {
@@ -96,6 +96,10 @@ pub async fn align(
     if output.verdict.as_deref() == Some("dudosa") {
         tracing::warn!("liquify aligner marked the sync as doubtful");
     }
+    into_lyrics(output, format!("{} + liquify", lyrics.source))
+}
+
+pub(super) fn into_lyrics(output: Output, source: String) -> Result<Lyrics> {
     let lines: Vec<LyricLine> = output
         .lines
         .into_iter()
@@ -117,7 +121,7 @@ pub async fn align(
     Ok(Lyrics {
         synced: true,
         lines,
-        source: format!("{} + liquify", lyrics.source),
+        source,
     })
 }
 
@@ -139,6 +143,13 @@ async fn run(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .kill_on_drop(true);
+    read_output(command, stage).await
+}
+
+pub(super) async fn read_output(
+    mut command: tokio::process::Command,
+    stage: impl Fn(&str),
+) -> Result<Output> {
     engine::hide(&mut command);
     let mut child = command.spawn()?;
     let stdout = child

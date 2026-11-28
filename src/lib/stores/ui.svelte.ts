@@ -26,11 +26,20 @@ function storedBase(): PanelName {
 
 const base = storedBase();
 
-export const ui = $state<{ panel: PanelName; base: PanelName; isCompact: boolean; artist: string }>({
+export const ui = $state<{
+  panel: PanelName;
+  base: PanelName;
+  isCompact: boolean;
+  artist: string;
+  settingsSection: string;
+  settingsScroll: number;
+}>({
   panel: base,
   base,
   isCompact: false,
   artist: "",
+  settingsSection: "light",
+  settingsScroll: 0,
 });
 
 function setBase(value: PanelName): void {

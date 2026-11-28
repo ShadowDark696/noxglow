@@ -314,6 +314,12 @@ export interface ExtensionSetup {
   folder: string | null;
 }
 
+export interface IntegrationsReady {
+  lastfm: boolean;
+  listenbrainz: boolean;
+  discord: boolean;
+}
+
 export interface RemoteInfo {
   url: string;
   qr: string;
@@ -394,6 +400,7 @@ export interface CommandMap {
   update_install: { args: void; result: boolean };
   curtain_toggle: { args: void; result: boolean };
   remote_info: { args: void; result: RemoteInfo };
+  integrations_ready: { args: void; result: IntegrationsReady };
   lyrics_translate_ready: { args: void; result: boolean };
 }
 

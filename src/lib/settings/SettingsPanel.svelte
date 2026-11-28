@@ -1,13 +1,17 @@
 <script lang="ts">
   import { glass } from "@/lib/glass/glassAction";
-  import { openLogs, setSettings } from "@/lib/ipc/client";
+  import { onMount } from "svelte";
+  import { openLogs } from "@/lib/ipc/client";
   import { t } from "@/lib/i18n/index.svelte";
   import PlaylistsPanel from "@/lib/player/PlaylistsPanel.svelte";
-  import { settingsState } from "@/lib/stores/settings.svelte";
+  import { patchSettings, settingsState } from "@/lib/stores/settings.svelte";
+  import { ui } from "@/lib/stores/ui.svelte";
   import Icon, { type IconName } from "@/lib/ui/Icon.svelte";
   import { slideSection } from "@/lib/ui/motion";
+  import EdgePreview from "./EdgePreview.svelte";
   import ExtensionNotice from "./ExtensionNotice.svelte";
   import FieldRow from "./FieldRow.svelte";
+  import IntegrationsPanel from "./IntegrationsPanel.svelte";
   import LocalFolders from "./LocalFolders.svelte";
   import RemotePanel from "./RemotePanel.svelte";
   import StickersPanel from "./StickersPanel.svelte";
@@ -25,7 +29,10 @@
   const OFFSET_KEY = "noxglow.settingsOffset";
   const VISIBLE_EDGE = 80;
 
-  let activeId = $state<SectionId>("light");
+  let activeId = $state<SectionId>(
+    sections.find((entry) => entry.id === ui.settingsSection)?.id ?? "light",
+  );
+  let scroller = $state<HTMLDivElement>();
   let goingDown = $state(true);
   let offset = $state(readOffset());
   let drag: { x: number; y: number } | null = null;
@@ -42,12 +49,19 @@
     const next = sections.findIndex((entry) => entry.id === id);
     goingDown = next >= slot;
     activeId = id;
+    ui.settingsSection = id;
+    ui.settingsScroll = 0;
+    if (scroller) scroller.scrollTop = 0;
   }
+
+  onMount(() => {
+    if (scroller) scroller.scrollTop = ui.settingsScroll;
+  });
 
   function readValue(field: Field): unknown {
     const group = settingsState.current?.[field.group];
     if (typeof group !== "object" || group === null) return undefined;
-    return Object.entries(group).find(([name]) => name === field.key)?.[1];
+    return Reflect.get(group, field.key);
   }
 
   function readOffset(): { x: number; y: number } {
@@ -86,10 +100,8 @@
   }
 
   function writeValue(field: Field, value: boolean | number | string | null): void {
-    const group = settingsState.current?.[field.group];
-    if (typeof group !== "object" || group === null) return;
     const next = field.key === "translate" && value === "" ? null : value;
-    setSettings({ [field.group]: { ...group, [field.key]: next } });
+    patchSettings(field.group, { [field.key]: next });
   }
 </script>
 
@@ -140,9 +152,16 @@
         <button class="close" aria-label="Close" onclick={onclose}><Icon name="close" size={15} /></button>
       {/if}
     </header>
-    <div class="scroll">
+    <div
+      class="scroll"
+      bind:this={scroller}
+      onscroll={(event) => (ui.settingsScroll = event.currentTarget.scrollTop)}
+    >
       {#key activeId}
         <div class="fields">
+          {#if section.id === "light" && settingsState.current}
+            <EdgePreview settings={settingsState.current.edge} />
+          {/if}
           {#each section.fields as field, index (`${field.group}.${field.key}`)}
             <FieldRow
               {field}
@@ -159,6 +178,9 @@
           {/if}
           {#if section.id === "playlists"}
             <PlaylistsPanel embedded />
+          {/if}
+          {#if section.id === "integrations"}
+            <IntegrationsPanel />
           {/if}
           {#if section.id === "remote"}
             <RemotePanel />

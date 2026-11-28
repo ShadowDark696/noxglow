@@ -3,6 +3,7 @@ mod anchor;
 mod capture;
 mod engine;
 mod liquify;
+mod vocals;
 
 use crate::contract::{LyricSyncStage, LyricSyncStatus, Lyrics};
 use crate::error::{AppError, Result};
@@ -16,7 +17,7 @@ pub use capture::receive;
 static BUSY: AtomicBool = AtomicBool::new(false);
 
 pub fn ready(app: &AppHandle) -> bool {
-    liquify::available() || engine::ready(app)
+    vocals::available() || liquify::available() || engine::ready(app)
 }
 
 fn report(app: &AppHandle, stage: LyricSyncStage, percent: f64, message: Option<String>) {
@@ -46,7 +47,13 @@ pub async fn run(app: &AppHandle, state: &AppState, lyrics: &Lyrics) -> Result<L
     }
     let result = steps(app, state, lyrics)
         .await
-        .map(|aligned| anchor::keep_lines(lyrics, aligned));
+        .map(|(aligned, is_trusted)| {
+            if is_trusted {
+                aligned
+            } else {
+                anchor::keep_lines(lyrics, aligned)
+            }
+        });
     BUSY.store(false, Ordering::SeqCst);
     match &result {
         Ok(_) => report(app, LyricSyncStage::Done, 1.0, None),
@@ -55,7 +62,27 @@ pub async fn run(app: &AppHandle, state: &AppState, lyrics: &Lyrics) -> Result<L
     result
 }
 
-async fn steps(app: &AppHandle, state: &AppState, lyrics: &Lyrics) -> Result<Lyrics> {
+fn stage_report(app: &AppHandle) -> impl Fn(&str) + '_ {
+    move |name| match name {
+        "separar" | "transcribir" => report(app, LyricSyncStage::Transcribe, 0.0, None),
+        "alinear" => report(app, LyricSyncStage::Align, 0.0, None),
+        _ => {}
+    }
+}
+
+async fn steps(app: &AppHandle, state: &AppState, lyrics: &Lyrics) -> Result<(Lyrics, bool)> {
+    if vocals::available() {
+        report(app, LyricSyncStage::Listen, 0.0, None);
+        let samples = capture::request(state).await?;
+        report(app, LyricSyncStage::Transcribe, 0.0, None);
+        return vocals::align(lyrics, &samples, stage_report(app)).await;
+    }
+    legacy_steps(app, state, lyrics)
+        .await
+        .map(|aligned| (aligned, false))
+}
+
+async fn legacy_steps(app: &AppHandle, state: &AppState, lyrics: &Lyrics) -> Result<Lyrics> {
     if liquify::available() {
         report(app, LyricSyncStage::Listen, 0.0, None);
         let samples = capture::request(state).await?;

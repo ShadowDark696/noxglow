@@ -7,7 +7,7 @@
 
   let { options, value, onchange }: Props = $props();
 
-  type Kind = "glow" | "travel" | "corners" | "rise" | "fall" | "flash" | "bars" | "ticker";
+  type Kind = "glow" | "travel" | "corners" | "rise" | "fall" | "flash" | "bars" | "ticker" | "led";
 
   const kinds: Record<string, Kind> = {
     comet: "travel",
@@ -30,7 +30,7 @@
     petals: "fall",
     lightning: "flash",
     equalizer: "bars",
-    led: "bars",
+    led: "led",
     ticker: "ticker",
   };
 
@@ -365,6 +365,19 @@
     }
   }
 
+  .screen.led::before {
+    content: "";
+    position: absolute;
+    inset: 3px;
+    border: 4px dotted var(--glow);
+    border-radius: 8px;
+    filter: drop-shadow(0 0 3px var(--glow)) drop-shadow(0 0 7px var(--glow));
+  }
+
+  .screen.led {
+    box-shadow: inset 0 0 16px 2px var(--glow);
+  }
+
   .words {
     position: absolute;
     bottom: 6px;
@@ -385,6 +398,11 @@
     to {
       translate: -110% 0;
     }
+  }
+
+  .tile:not(:hover):not(.active) .screen,
+  .tile:not(:hover):not(.active) .screen * {
+    animation-play-state: paused;
   }
 
   @media (prefers-reduced-motion: reduce) {

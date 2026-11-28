@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { allLooks, findLook, letterLooks } from "@/lib/lyrics/looks/catalog";
+  import { allLooks, AUTO_LOOK, findLook, letterLooks } from "@/lib/lyrics/looks/catalog";
   import Icon from "@/lib/ui/Icon.svelte";
   import "@/lib/lyrics/looks.css";
   import "@/lib/lyrics/looks-video.css";
@@ -11,7 +11,7 @@
 
   let { value, onchange }: Props = $props();
 
-  const current = $derived(findLook(value).id);
+  const current = $derived(value === AUTO_LOOK ? AUTO_LOOK : findLook(value).id);
 
   const sample = ["Blood", "In", "Your", "Eyes"];
   const NOW = 2;
@@ -35,6 +35,22 @@
 </script>
 
 <div class="grid" role="radiogroup" aria-label="Look">
+  <button
+    class="card auto"
+    class:selected={current === AUTO_LOOK}
+    role="radio"
+    aria-checked={current === AUTO_LOOK}
+    onclick={() => onchange(AUTO_LOOK)}
+  >
+    <div class="preview">
+      <span class="auto-mark">AUTO</span>
+      <span class="auto-hint">Picks a look per song</span>
+    </div>
+    <span class="name">Auto</span>
+    {#if current === AUTO_LOOK}
+      <span class="badge"><Icon name="check" size={11} /></span>
+    {/if}
+  </button>
   {#each allLooks as look, order (look.id)}
     {@const byLetter = letterLooks.has(look.id)}
     <button
@@ -116,8 +132,10 @@
     color: inherit;
     font: inherit;
     cursor: pointer;
+    content-visibility: auto;
+    contain-intrinsic-size: auto 112px;
     animation: card-in 480ms var(--ease-out) both;
-    animation-delay: calc(min(var(--k), 18) * 22ms);
+    animation-delay: calc(min(var(--k, 0), 18) * 22ms);
     transition:
       transform 360ms cubic-bezier(0.34, 1.5, 0.5, 1),
       box-shadow 260ms var(--ease-out),
@@ -150,6 +168,7 @@
     place-items: center;
     height: 70px;
     overflow: hidden;
+    contain: layout paint;
     border-radius: 13px;
     background:
       radial-gradient(120% 90% at 50% 0%, rgba(255, 255, 255, 0.1), transparent 60%), rgba(0, 0, 0, 0.42);
@@ -159,6 +178,38 @@
 
   .card:hover .preview {
     transform: scale(1.04);
+  }
+
+  .card:not(:hover):not(.selected) .preview :global(*),
+  .card:not(:hover):not(.selected) .preview :global(*::before),
+  .card:not(:hover):not(.selected) .preview :global(*::after) {
+    animation-play-state: paused !important;
+  }
+
+  .auto .preview {
+    gap: 2px;
+    align-content: center;
+    background:
+      conic-gradient(
+        from 200deg at 50% 60%,
+        oklch(from var(--np-accent) 0.7 max(c, 0.14) h / 0.55),
+        rgba(120, 90, 255, 0.4),
+        rgba(255, 90, 160, 0.4),
+        oklch(from var(--np-accent) 0.7 max(c, 0.14) h / 0.55)
+      ),
+      rgba(0, 0, 0, 0.42);
+  }
+
+  .auto-mark {
+    font-size: 20px;
+    font-weight: 900;
+    letter-spacing: 0.18em;
+  }
+
+  .auto-hint {
+    font-size: 10px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.75);
   }
 
   .preview .lyric-line {

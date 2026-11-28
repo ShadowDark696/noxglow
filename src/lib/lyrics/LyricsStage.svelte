@@ -4,6 +4,8 @@
   import { t } from "@/lib/i18n/index.svelte";
   import { interpolatedPositionMs, nowPlaying } from "@/lib/stores/nowPlaying.svelte";
   import { lyricsState } from "@/lib/stores/lyrics.svelte";
+  import { beat } from "@/lib/stores/beat";
+  import { palette } from "@/lib/stores/palette.svelte";
   import { settingsState } from "@/lib/stores/settings.svelte";
   import {
     clamp01,
@@ -13,7 +15,8 @@
     splitVocals,
     wordProgress,
   } from "./engine";
-  import { findLook, letterLooks } from "./looks/catalog";
+  import { pickAutoLook, readMood } from "./looks/autoLook";
+  import { AUTO_LOOK, findLook, letterLooks } from "./looks/catalog";
   import { createClock, resetClock, stepClock } from "./clock";
   import LiquidLyrics from "./LiquidLyrics.svelte";
   import InterludeDots from "./InterludeDots.svelte";
@@ -27,7 +30,13 @@
   let positionMs = $state(0);
 
   const lines = $derived(lyricsState.current?.lines ?? []);
-  const look = $derived(findLook(settingsState.current?.lyrics.look ?? "liquid"));
+  const chosenLook = $derived(settingsState.current?.lyrics.look ?? "liquid");
+  const autoLook = $derived(
+    chosenLook === AUTO_LOOK
+      ? pickAutoLook(nowPlaying.track?.id ?? "", readMood(nowPlaying.track, palette, lines, beat.bpm))
+      : null,
+  );
+  const look = $derived(findLook(autoLook ?? chosenLook));
   const size = $derived(settingsState.current?.lyrics.size ?? 1);
   const activeIndex = $derived(findActiveLineIndex(lines, positionMs));
   const activeLine = $derived(activeIndex >= 0 ? lines[activeIndex] : undefined);
@@ -72,6 +81,27 @@
   function playIn(element: HTMLElement) {
     if (look.id === "reveal") return;
     look.enter(element);
+  }
+
+  function fitRoom(element: HTMLElement) {
+    const stage = element.parentElement;
+    if (!stage) return;
+    const measure = () => {
+      element.style.setProperty("--room", "1");
+      const box = getComputedStyle(stage);
+      const height = stage.clientHeight - parseFloat(box.paddingTop) - parseFloat(box.paddingBottom);
+      const width = stage.clientWidth - parseFloat(box.paddingLeft) - parseFloat(box.paddingRight);
+      const ratio = Math.min(
+        1,
+        height / Math.max(1, element.offsetHeight),
+        width / Math.max(1, element.scrollWidth),
+      );
+      if (ratio < 1) element.style.setProperty("--room", (ratio * 0.94).toFixed(3));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(stage);
+    return { destroy: () => observer.disconnect() };
   }
 
   function playOut(element: HTMLElement) {
@@ -150,6 +180,7 @@
           class="lyric-line look-{look.id} side-{side}"
           class:letters={byLetter}
           style:--n={shownWords.length}
+          use:fitRoom
           use:playIn
           out:playOut
         >

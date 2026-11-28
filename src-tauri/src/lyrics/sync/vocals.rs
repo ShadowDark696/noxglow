@@ -1,0 +1,90 @@
+use super::{engine, liquify};
+use crate::contract::Lyrics;
+use crate::error::{AppError, Result};
+use std::path::PathBuf;
+use std::process::Stdio;
+use std::sync::OnceLock;
+use std::time::Duration;
+
+const BRIDGE: &str = include_str!("vocal_bridge.py");
+const LIMIT: Duration = Duration::from_secs(25 * 60);
+const PROBE: &str = "import importlib.util as u, sys; sys.exit(0 if u.find_spec(\"demucs\") and u.find_spec(\"faster_whisper\") else 1)";
+
+static PYTHON: OnceLock<Option<PathBuf>> = OnceLock::new();
+
+fn candidates() -> Vec<PathBuf> {
+    let mut list = Vec::new();
+    if let Some(path) = std::env::var_os("NOXGLOW_PYTHON") {
+        list.push(PathBuf::from(path));
+    }
+    list.push(PathBuf::from("python"));
+    list.push(PathBuf::from("python3"));
+    list
+}
+
+fn probe(python: &PathBuf) -> bool {
+    let mut command = std::process::Command::new(python);
+    command
+        .args(["-c", PROBE])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    engine::hide_std(&mut command);
+    command
+        .status()
+        .map(|status| status.success())
+        .unwrap_or(false)
+}
+
+fn python() -> Option<&'static PathBuf> {
+    PYTHON
+        .get_or_init(|| candidates().into_iter().find(probe))
+        .as_ref()
+}
+
+pub fn available() -> bool {
+    python().is_some()
+}
+
+pub async fn align(
+    lyrics: &Lyrics,
+    samples: &[i16],
+    stage: impl Fn(&str),
+) -> Result<(Lyrics, bool)> {
+    let python = python()
+        .ok_or_else(|| AppError::Message("Falta Python con demucs y faster-whisper".into()))?;
+    let work =
+        std::env::temp_dir().join(format!("noxglow-vocals-{}", uuid::Uuid::new_v4().simple()));
+    tokio::fs::create_dir_all(&work).await?;
+    let audio = work.join("song.wav");
+    let text = work.join("lyrics.txt");
+    let script = work.join("vocal_bridge.py");
+    tokio::fs::write(&audio, engine::wav(samples)).await?;
+    let joined = lyrics
+        .lines
+        .iter()
+        .map(|line| line.text.trim())
+        .filter(|line| !line.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n");
+    tokio::fs::write(&text, joined).await?;
+    tokio::fs::write(&script, BRIDGE).await?;
+    let mut command = tokio::process::Command::new(python);
+    command
+        .env("PYTHONIOENCODING", "utf-8")
+        .arg(&script)
+        .arg(&audio)
+        .arg(&text)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true);
+    let result = tokio::time::timeout(LIMIT, liquify::read_output(command, stage)).await;
+    let _ = tokio::fs::remove_dir_all(&work).await;
+    let output =
+        result.map_err(|_| AppError::Message("Separar la voz tardo demasiado".into()))??;
+    let is_trusted = output.verdict.as_deref() == Some("ok");
+    if !is_trusted {
+        tracing::warn!("vocal aligner heard few lyric words, keeping provider line times");
+    }
+    let aligned = liquify::into_lyrics(output, format!("{} + whisper", lyrics.source))?;
+    Ok((aligned, is_trusted))
+}

@@ -68,7 +68,7 @@ void main() {
   float perimeter = (px.x / uResolution.x + px.y / uResolution.y) * 0.5;
   float wave = 0.5 + 0.5 * sin(perimeter * 6.2831 * 1.5 + uTime * 0.6);
   vec3 tint = vivid(mix(mix(uColorA, uColorB, wave), uColorC, 0.5 + 0.5 * sin(perimeter * 9.0 - uTime * 0.4)));
-  float soft = exp(-dist / (t * 0.8)) * 1.1 + exp(-dist / (t * 2.2)) * 0.5 * uGlow;
+  float soft = exp(-dist / t) * 1.25 + exp(-dist / (t * 3.0)) * 0.75 * uGlow;
   float light = 0.0;
   float white = 0.0;
   float sparkleReach = t * 1.6;
@@ -105,11 +105,12 @@ void main() {
     float index = floor(along / width);
     float local = fract(along / width);
     float band = hash(vec2(index, lane));
-    float level = band < 0.33 ? uBass : band < 0.66 ? uMid : uHigh;
-    float jitter = 0.6 + 0.4 * sin(uTime * 7.0 + index * 1.7);
-    float height = t * (0.6 + 5.0 * clamp(level * jitter, 0.0, 1.0));
+    vec3 mixer = band < 0.33 ? vec3(0.75, 0.2, 0.05) : band < 0.66 ? vec3(0.2, 0.65, 0.15) : vec3(0.05, 0.3, 0.65);
+    float level = dot(mixer, vec3(uBass, uMid, uHigh));
+    float jitter = 0.55 + 0.45 * sin(uTime * (5.0 + band * 6.0) + index * 1.7);
+    float height = t * (0.7 + 6.5 * clamp(level * jitter + uSpark * 0.15, 0.0, 1.0));
     float bar = step(local, 0.68) * (1.0 - smoothstep(height - 2.0, height, dist));
-    light = bar * 1.2 + exp(-dist / (t * 1.4)) * 0.25 * uGlow;
+    light = bar * 1.35 + exp(-dist / (t * 1.6)) * 0.45 * uGlow;
     white = bar * smoothstep(height * 0.5, height, dist) * 0.4;
     sparkleReach = t * 0.6;
   } else if (uStyle < 6.5) {
@@ -181,6 +182,8 @@ export class EdgeLight {
   private target = 0;
   private lastTime = 0;
   private settings: EdgeSettings | null = null;
+  private zoom = 1;
+  private peaks = { bass: 0.2, mid: 0.08, high: 0.04 };
   private beatSource: () => BeatFrame;
   private isPlaying = false;
 
@@ -256,12 +259,17 @@ export class EdgeLight {
     const w = Math.max(2, Math.round(width * this.scale));
     const h = Math.max(2, Math.round(height * this.scale));
     this.renderer.setSize(w, h);
-    this.uniforms.uScale!.value = this.scale;
+    this.uniforms.uScale!.value = this.scale * this.zoom;
     this.canvas.style.width = "100%";
     this.canvas.style.height = "100%";
     this.uniforms.uResolution!.value = [w, h];
-    this.uniforms.uThickness!.value = (this.settings?.thickness ?? 24) * this.scale;
+    this.uniforms.uThickness!.value = (this.settings?.thickness ?? 24) * this.scale * this.zoom;
     this.wake();
+  }
+
+  setZoom(zoom: number): void {
+    this.zoom = zoom;
+    if (this.width > 0) this.resize(this.width, this.height);
   }
 
   setScale(scale: number): void {
@@ -285,7 +293,7 @@ export class EdgeLight {
 
   setSettings(settings: EdgeSettings): void {
     this.settings = settings;
-    this.uniforms.uThickness!.value = settings.thickness * this.scale;
+    this.uniforms.uThickness!.value = settings.thickness * this.scale * this.zoom;
     this.uniforms.uGlow!.value = settings.glow;
     this.uniforms.uStyle!.value = STYLES[settings.style] ?? 0;
     this.uniforms.uPlace!.value = PLACES[settings.place ?? "all"] ?? 0;
@@ -309,27 +317,36 @@ export class EdgeLight {
     this.frame = 0;
   }
 
+  private level(value: number, key: "bass" | "mid" | "high", delta: number, floor: number): number {
+    const peak = Math.max(value, this.peaks[key] * Math.exp(-delta * 0.35), floor);
+    this.peaks[key] = peak;
+    return Math.min(1, value / peak);
+  }
+
   private tick(time: number): void {
     const delta = Math.min(0.1, (time - this.lastTime) / 1000);
     this.lastTime = time;
     const isEnabled = this.settings?.enabled ?? true;
     const beat = this.beatSource();
-    this.target = isEnabled && this.isPlaying ? 0.35 + beat.bass * 0.9 + beat.energy * 0.2 : 0;
+    const bass = this.level(beat.bass, "bass", delta, 0.08);
+    const mid = this.level(beat.mid, "mid", delta, 0.03);
+    const high = this.level(beat.high, "high", delta, 0.015);
+    this.target = isEnabled && this.isPlaying ? 0.72 + bass * 0.5 + beat.energy * 0.15 : 0;
     if (this.settings?.style === "ticker") this.target *= 0.3;
     const rate = this.target > this.intensity ? 14 : 2.2;
     this.intensity += (this.target - this.intensity) * Math.min(1, rate * delta);
     this.spark = beat.onset ? 1 : this.spark * Math.exp(-delta * 6);
     this.phase = (this.phase + delta * (0.06 + beat.energy * 0.3)) % 1;
     const uniforms = this.uniforms;
-    uniforms.uBass!.value = beat.bass;
-    uniforms.uMid!.value = beat.mid;
-    uniforms.uHigh!.value = beat.high;
+    uniforms.uBass!.value = bass;
+    uniforms.uMid!.value = mid;
+    uniforms.uHigh!.value = high;
     uniforms.uPhase!.value = this.phase;
     uniforms.uEnergy!.value = beat.energy;
     const speed = this.settings?.speed ?? 1;
     this.clock += delta * speed;
     if (this.isPlaying && (beat.onset || this.clock - this.lastEvent > 1.3)) {
-      if (this.clock - this.lastEvent > 0.18) this.pushEvent(this.clock, beat.onset ? 0.4 + beat.bass : 0.3);
+      if (this.clock - this.lastEvent > 0.18) this.pushEvent(this.clock, beat.onset ? 0.4 + bass : 0.3);
     }
     this.draw();
     const isIdle = this.target === 0 && this.intensity < 0.004;

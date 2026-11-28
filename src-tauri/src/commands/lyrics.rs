@@ -41,8 +41,10 @@ pub async fn lyrics_sync(
 }
 
 #[tauri::command]
-pub fn lyrics_sync_ready(app: AppHandle) -> bool {
-    crate::lyrics::sync::ready(&app)
+pub async fn lyrics_sync_ready(app: AppHandle) -> bool {
+    tokio::task::spawn_blocking(move || crate::lyrics::sync::ready(&app))
+        .await
+        .unwrap_or(false)
 }
 
 #[tauri::command]

@@ -41,10 +41,12 @@ pub fn list(app: &AppHandle) -> Result<Vec<String>> {
     Ok(entries.into_iter().map(|(_, path)| path).collect())
 }
 
-pub fn add(app: &AppHandle) -> Result<Option<String>> {
+pub fn add(app: &AppHandle, window: &tauri::WebviewWindow) -> Result<Option<String>> {
     let Some(picked) = app
         .dialog()
         .file()
+        .set_parent(window)
+        .set_title("Choose a video for your wallpaper")
         .add_filter("Video", &EXTENSIONS)
         .blocking_pick_file()
     else {

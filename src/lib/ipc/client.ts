@@ -90,4 +90,5 @@ export const installUpdate = () => invoke("update_install");
 export const toggleCurtain = () => invoke("curtain_toggle");
 export const localPickFolder = () => invoke("local_pick_folder");
 export const remoteInfo = () => invoke("remote_info");
+export const integrationsReady = () => invoke("integrations_ready");
 export const lyricsTranslateReady = () => invoke("lyrics_translate_ready");

@@ -137,6 +137,15 @@ pub(super) fn hide(command: &mut tokio::process::Command) {
 #[cfg(not(windows))]
 pub(super) fn hide(_command: &mut tokio::process::Command) {}
 
+#[cfg(windows)]
+pub(super) fn hide_std(command: &mut std::process::Command) {
+    use std::os::windows::process::CommandExt;
+    command.creation_flags(0x0800_0000);
+}
+
+#[cfg(not(windows))]
+pub(super) fn hide_std(_command: &mut std::process::Command) {}
+
 pub(super) fn wav(samples: &[i16]) -> Vec<u8> {
     let data = (samples.len() * 2) as u32;
     let mut bytes = Vec::with_capacity(44 + data as usize);

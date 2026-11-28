@@ -659,6 +659,14 @@ pub struct RemoteInfo {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct IntegrationsReady {
+    pub lastfm: bool,
+    pub listenbrainz: bool,
+    pub discord: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct UpdateInfo {
     pub current: String,
     pub latest: String,

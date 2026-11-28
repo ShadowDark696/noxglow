@@ -70,8 +70,11 @@ pub async fn wallpaper_videos(app: tauri::AppHandle) -> Result<Vec<String>> {
 }
 
 #[tauri::command]
-pub async fn wallpaper_add_video(app: tauri::AppHandle) -> Result<Option<String>> {
-    tokio::task::spawn_blocking(move || crate::wallpaper::videos::add(&app))
+pub async fn wallpaper_add_video(
+    app: tauri::AppHandle,
+    window: tauri::WebviewWindow,
+) -> Result<Option<String>> {
+    tokio::task::spawn_blocking(move || crate::wallpaper::videos::add(&app, &window))
         .await
         .map_err(|error| crate::error::AppError::Message(error.to_string()))?
 }

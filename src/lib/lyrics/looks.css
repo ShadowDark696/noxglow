@@ -166,29 +166,120 @@
   }
 
   .look-torn-paper {
-    font-family: Georgia, serif;
-    --fill: #20150c;
-    --dim: rgba(32, 21, 12, 0.35);
-    background: #eadfc8;
-    padding: 0.15em 0.6em;
-    clip-path: polygon(
-      0 6%,
-      4% 0,
-      12% 5%,
-      22% 0,
-      36% 4%,
-      52% 0,
-      70% 5%,
-      88% 0,
-      100% 4%,
-      98% 96%,
-      84% 100%,
-      64% 95%,
-      44% 100%,
-      24% 96%,
-      8% 100%,
-      0 94%
+    --fill: #121212;
+    --dim: rgba(18, 18, 18, 0.5);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 0.34em 0.26em;
+    font-family: "Courier New", "Cascadia Mono", Consolas, monospace;
+    font-weight: 700;
+    text-transform: lowercase;
+    letter-spacing: -0.02em;
+    line-height: 1;
+  }
+
+  .look-torn-paper .lyric-word {
+    --tilt: -2.2deg;
+    --rip: polygon(
+      0 8%,
+      6% 0,
+      14% 6%,
+      27% 1%,
+      41% 7%,
+      55% 0,
+      68% 5%,
+      83% 0,
+      94% 6%,
+      100% 2%,
+      98% 30%,
+      100% 58%,
+      97% 94%,
+      86% 100%,
+      72% 95%,
+      57% 100%,
+      43% 94%,
+      29% 100%,
+      15% 95%,
+      4% 100%,
+      0 88%,
+      2% 52%
     );
+    margin: 0;
+    padding: 0.2em 0.46em 0.24em;
+    background:
+      linear-gradient(90deg, var(--fill) calc(var(--p, 0) * 100%), var(--dim) 0),
+      radial-gradient(140% 120% at 30% 20%, #fffdf7, #efe9dc 62%, #ded6c4);
+    -webkit-background-clip: text, padding-box;
+    background-clip: text, padding-box;
+    clip-path: var(--rip);
+    filter: drop-shadow(0 0.06em 0.05em rgba(0, 0, 0, 0.55));
+    transform: rotate(var(--tilt)) translateY(0);
+    transition:
+      transform 420ms cubic-bezier(0.22, 1.4, 0.36, 1),
+      opacity 220ms ease;
+  }
+
+  .look-torn-paper .lyric-word:nth-child(3n + 2) {
+    --tilt: 1.8deg;
+    --rip: polygon(
+      0 3%,
+      9% 7%,
+      22% 0,
+      37% 6%,
+      49% 2%,
+      63% 8%,
+      78% 1%,
+      91% 7%,
+      100% 0,
+      97% 40%,
+      100% 71%,
+      96% 100%,
+      82% 94%,
+      66% 100%,
+      51% 95%,
+      35% 100%,
+      19% 94%,
+      7% 100%,
+      0 92%,
+      3% 47%
+    );
+  }
+
+  .look-torn-paper .lyric-word:nth-child(3n) {
+    --tilt: -0.8deg;
+    --rip: polygon(
+      2% 0,
+      18% 5%,
+      33% 0,
+      47% 6%,
+      61% 1%,
+      76% 7%,
+      89% 0,
+      100% 5%,
+      98% 62%,
+      100% 96%,
+      88% 100%,
+      74% 94%,
+      60% 100%,
+      45% 95%,
+      31% 100%,
+      16% 94%,
+      0 100%,
+      2% 64%,
+      0 28%
+    );
+  }
+
+  .look-torn-paper .lyric-word[data-state="future"] {
+    opacity: 0;
+    filter: none;
+    transform: rotate(calc(var(--tilt) * -3)) translateY(0.4em) scale(0.86);
+  }
+
+  .look-torn-paper .lyric-word[data-state="now"] {
+    transform: rotate(calc(var(--tilt) * 1.6)) translateY(-0.08em) scale(1.08);
   }
 
   .look-neon-drizzle {
@@ -282,16 +373,19 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 0.02em;
-    line-height: 0.92;
+    gap: 0.04em;
+    line-height: 1.08;
     text-transform: uppercase;
+    --fit: min(1, 6 / var(--n, 1));
   }
 
   .look-word-block .lyric-word {
     display: block;
     font-family: Georgia, serif;
     font-size: 1em;
-    clip-path: inset(0 0 100% 0);
+    margin: 0;
+    padding: 0.04em 0.2em;
+    clip-path: inset(-0.35em -0.5em 100% -0.5em);
     transition:
       clip-path 260ms cubic-bezier(0.22, 1, 0.36, 1),
       opacity 260ms ease;
@@ -349,7 +443,7 @@
 
   .look-word-block .lyric-word[data-state="now"],
   .look-word-block .lyric-word[data-state="past"] {
-    clip-path: inset(0 0 0 0);
+    clip-path: inset(-0.35em -0.5em -0.35em -0.5em);
   }
 
   .look-word-block .lyric-word[data-state="past"] {

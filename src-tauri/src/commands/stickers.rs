@@ -19,11 +19,16 @@ pub async fn stickers_list(app: AppHandle) -> Result<Vec<Sticker>> {
 }
 
 #[tauri::command]
-pub async fn sticker_add(app: AppHandle, spot: Option<StickerSpot>) -> Result<Option<Sticker>> {
+pub async fn sticker_add(
+    app: AppHandle,
+    window: tauri::WebviewWindow,
+    spot: Option<StickerSpot>,
+) -> Result<Option<Sticker>> {
     blocking(move || {
         let Some(picked) = app
             .dialog()
             .file()
+            .set_parent(&window)
             .add_filter("Image", &EXTENSIONS)
             .blocking_pick_file()
         else {

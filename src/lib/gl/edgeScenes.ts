@@ -84,6 +84,7 @@ uniform vec4 uEv3;
 const float TAU = 6.2831853;
 
 vec2 px;
+float Z;
 float S;
 float D;
 float L;
@@ -180,7 +181,7 @@ vec4 rim(bool twin) {
   if (strength <= 0.0) return vec4(0.0);
   float waves = max(floor(L / (440.0 * uScale) + 0.5), 1.0);
   float ripple = 1.0 + 0.28 * sin(along * waves * TAU - uTime * 2.4);
-  float reach = uThickness * ripple * mix(0.55, 1.0, clamp(strength, 0.0, 1.0)) * (1.0 + uBass * 0.3);
+  float reach = uThickness * 1.4 * ripple * mix(0.6, 1.0, clamp(strength, 0.0, 1.0)) * (1.0 + uBass * 0.3);
   float core = exp(-D / (reach * 0.16));
   float halo = exp(-(D / reach) * (D / reach));
   vec3 colorA = vivid(uColorA);
@@ -194,13 +195,14 @@ vec4 rim(bool twin) {
 vec4 scene();
 
 void main() {
+  Z = uThickness / 24.0;
   vec4 color = vec4(0.0);
   for (int side = 0; side < 4; side++) {
     locate(side);
     vec4 part = scene();
     color = vec4(max(color.rgb, part.rgb), max(color.a, part.a));
   }
-  float mask = placeMask() * uIntensity;
+  float mask = placeMask() * uIntensity * 1.4;
   float alpha = clamp(color.a * mask, 0.0, 1.0);
   outColor = vec4(color.rgb * mask, alpha);
 }
@@ -421,23 +423,25 @@ vec4 scene() {
 `,
   led: /* glsl */ `
 vec4 scene() {
-  float spacing = 20.0 * uScale;
+  float spacing = 26.0 * Z;
   float index = floor(S / spacing);
-  float count = floor(L / spacing);
-  vec2 q = vec2(S - (index + 0.5) * spacing, D - 7.0 * uScale);
-  float radius = 5.5 * uScale;
+  float count = max(1.0, floor(L / spacing));
+  vec2 q = vec2(S - (index + 0.5) * spacing, D - 11.0 * Z);
+  float radius = 6.5 * Z;
   float lamp = fill(length(q) - radius);
-  float head = fract(uPhase) * count;
-  float behind = mod(head - index, count);
-  float chase = exp(-behind / 7.0);
-  float second = exp(-mod(head + count * 0.5 - index, count) / 7.0);
-  float bright = clamp(0.45 + max(chase, second) * 1.2 + uSpark * 0.8, 0.0, 1.6);
-  float block = floor(index / 6.0 + uTime * 0.5);
-  vec3 c = vivid(mod(block, 2.0) < 1.0 ? uColorA : uColorB);
-  float spill = exp(-length(q) / (16.0 * uScale)) * 0.8 * uGlow;
-  vec3 color = mix(c, vec3(1.0), lamp * bright * 0.35) * (lamp + spill) * bright;
-  float housing = fill(length(q) - radius - 1.2 * uScale) * 0.25;
-  return vec4(color + vec3(0.05) * housing, clamp((lamp + spill) * bright + housing, 0.0, 1.0));
+  float head = fract(uPhase * 1.6) * count;
+  float chase = exp(-mod(head - index, count) / 9.0);
+  float second = exp(-mod(head + count * 0.5 - index, count) / 9.0);
+  float pulse = 0.5 + 0.5 * sin(uTime * 3.0 - index * 0.35);
+  float bright = 0.8 + max(chase, second) * 0.9 + uBass * 0.7 + uSpark * 0.6 + pulse * 0.25;
+  float band = floor(index / 5.0 + uTime * 0.7);
+  vec3 c = vivid(mod(band, 3.0) < 1.0 ? uColorA : mod(band, 3.0) < 2.0 ? uColorB : uColorC);
+  float core = exp(-length(q) / (2.6 * Z));
+  float spill = exp(-length(q) / (18.0 * Z)) * 0.9 * uGlow;
+  float wash = exp(-D / (60.0 * Z)) * (0.35 + uBass * 0.4) * uGlow;
+  vec3 color = mix(c, vec3(1.0), clamp(core * 0.8, 0.0, 0.8)) * (lamp + spill) * bright + c * wash;
+  float light = clamp((lamp + spill) * bright + wash, 0.0, 1.0);
+  return vec4(color, light);
 }
 `,
   leaks: /* glsl */ `
@@ -582,8 +586,8 @@ export function isSceneLook(style: string): style is SceneLook {
 }
 
 export function sceneFragment(look: SceneLook): string {
-  if (look in FLOATER_SHAPES) return common + floaters;
-  return common + bodies[look as keyof typeof bodies];
+  const body = look in FLOATER_SHAPES ? floaters : bodies[look as keyof typeof bodies];
+  return common + body.replaceAll("uScale", "Z");
 }
 
 export function sceneShape(look: SceneLook): number {

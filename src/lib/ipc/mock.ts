@@ -265,6 +265,7 @@ export async function mockInvoke<K extends keyof CommandMap>(
       folder: null,
     }),
     extension_open_folder: () => undefined,
+    integrations_ready: () => ({ lastfm: false, listenbrainz: false, discord: false }),
     remote_info: () => ({
       url: "http://192.168.0.10:47832/?token=mock-token",
       qr: `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240"><rect width="240" height="240" fill="#fff"/><rect x="20" y="20" width="60" height="60" fill="#000"/><rect x="160" y="20" width="60" height="60" fill="#000"/><rect x="20" y="160" width="60" height="60" fill="#000"/></svg>')}`,

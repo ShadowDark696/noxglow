@@ -2,6 +2,7 @@
   import type { Sticker, StickerSpot } from "@shared/contract";
   import { onMount } from "svelte";
   import { t } from "@/lib/i18n/index.svelte";
+  import Dropdown from "@/lib/ui/Dropdown.svelte";
   import {
     addNewSticker,
     clearAllStickers,
@@ -56,11 +57,12 @@
     </div>
   {/if}
   <div class="controls">
-    <select bind:value={spot} aria-label={t("stickerSpot")}>
-      {#each spots as entry (entry.value)}
-        <option value={entry.value}>{t(entry.key)}</option>
-      {/each}
-    </select>
+    <Dropdown
+      options={spots.map((entry) => ({ value: entry.value, label: t(entry.key) }))}
+      value={spot}
+      label={t("stickerSpot")}
+      onchange={(next) => (spot = spots.find((entry) => entry.value === next)?.value ?? "player")}
+    />
     <button type="button" class="action" disabled={isAdding} onclick={add}>
       {isAdding ? t("working") : t("addSticker")}
     </button>
@@ -151,16 +153,6 @@
     flex-wrap: wrap;
     gap: 8px;
     align-items: center;
-  }
-
-  select {
-    padding: 7px 10px;
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    border-radius: 999px;
-    background: rgba(20, 20, 26, 0.8);
-    color: inherit;
-    font: inherit;
-    font-size: 13px;
   }
 
   .action {

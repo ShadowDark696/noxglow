@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Component } from "svelte";
   import { settingsState } from "@/lib/stores/settings.svelte";
   import { designLoaders, floatingDesigns } from "./designs/registry";
 
@@ -6,7 +7,17 @@
   const position = $derived(settingsState.current?.player.position ?? { x: 0.5, y: 0.5 });
   const isFloating = $derived(floatingDesigns.includes(design));
   const isFullBleed = $derived(design === "albums" || design === "albums-dark" || design === "stage");
-  const loading = $derived(designLoaders[design]());
+  let Current = $state<Component | null>(null);
+
+  $effect(() => {
+    let isLive = true;
+    designLoaders[design]().then((module) => {
+      if (isLive) Current = module.default;
+    });
+    return () => {
+      isLive = false;
+    };
+  });
 </script>
 
 <div
@@ -16,10 +27,9 @@
   style:left={isFloating ? `${position.x * 100}%` : undefined}
   style:top={isFloating ? `${position.y * 100}%` : undefined}
 >
-  {#await loading then module}
-    {@const Design = module.default}
-    <Design />
-  {/await}
+  {#if Current}
+    <Current />
+  {/if}
 </div>
 
 <style>

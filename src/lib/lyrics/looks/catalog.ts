@@ -81,7 +81,7 @@ export const extraLooks: LyricLook[] = [
   look("wet-glass", "Wet Glass", "blurIn", "blur", 900, "webgl"),
   look("rubber-sway", "Rubber Sway", "sway", "shrink", 800),
   look("color-burst", "Color Burst", "pop", "grow", 520),
-  look("torn-paper", "Torn Paper", "glitch", "fade", 520),
+  look("torn-paper", "Torn Paper", "pop", "fade", 520),
   look("neon-drizzle", "Neon Drizzle", "drop", "blur", 720),
   look("red-stage", "Red Stage", "zoomOut", "fade", 600),
   look("vhs", "VHS", "glitch", "fade", 600, "webgl"),
@@ -130,6 +130,8 @@ export const letterLooks = new Set([
   "fire",
   "typewriter-ink",
 ]);
+
+export const AUTO_LOOK = "auto";
 
 export const allLooks: LyricLook[] = [...kineticLooks, ...videoLooks, ...extraLooks];
 

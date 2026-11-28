@@ -1,8 +1,10 @@
 <script lang="ts">
   import { t } from "@/lib/i18n/index.svelte";
+  import Dropdown from "@/lib/ui/Dropdown.svelte";
   import Segmented from "@/lib/ui/Segmented.svelte";
   import Slider from "@/lib/ui/Slider.svelte";
   import Switch from "@/lib/ui/Switch.svelte";
+  import DesignPicker from "./DesignPicker.svelte";
   import EdgeStylePicker from "./EdgeStylePicker.svelte";
   import LookPicker from "./LookPicker.svelte";
   import VideoPicker from "./VideoPicker.svelte";
@@ -30,35 +32,39 @@
 {#if field.group === "edge" && field.key === "style" && field.kind === "select"}
   <div class="block" style:--k={order}>
     <span class="caption">{title}</span>
+    {#if field.hint}<p class="note">{field.hint}</p>{/if}
     <EdgeStylePicker options={field.options} value={String(value)} {onchange} />
+  </div>
+{:else if field.key === "design" && field.kind === "select"}
+  <div class="block" style:--k={order}>
+    <span class="caption">{title}</span>
+    {#if field.hint}<p class="note">{field.hint}</p>{/if}
+    <DesignPicker options={field.options} value={String(value)} {onchange} />
   </div>
 {:else if field.key === "customVideo"}
   <div class="block" style:--k={order}>
     <span class="caption">{title}</span>
+    {#if field.hint}<p class="note">{field.hint}</p>{/if}
     <VideoPicker value={(value as string | null) ?? null} {onchange} />
   </div>
 {:else if field.key === "look"}
   <div class="block" style:--k={order}>
     <span class="caption">{title}</span>
+    {#if field.hint}<p class="note">{field.hint}</p>{/if}
     <LookPicker value={String(value)} {onchange} />
   </div>
 {:else if field.key === "translate" && field.kind === "select"}
   <div class="row" style:--k={order}>
-    <span class="title">{title}</span>
-    <select
-      class="select"
-      value={String(value ?? "")}
-      aria-label={title}
-      onchange={(event) => onchange(event.currentTarget.value)}
-    >
-      {#each field.options as option (option.value)}
-        <option value={option.value}>{option.label}</option>
-      {/each}
-    </select>
+    <span class="title">
+      {title}
+      {#if field.hint}<small>{field.hint}</small>{/if}
+    </span>
+    <Dropdown options={field.options} value={String(value ?? "")} label={title} {onchange} />
   </div>
 {:else if field.kind === "select" && field.options.length > 4}
   <div class="block" style:--k={order}>
     <span class="caption">{title}</span>
+    {#if field.hint}<p class="note">{field.hint}</p>{/if}
     <Segmented
       options={field.options}
       value={String(value)}
@@ -99,7 +105,6 @@
     from {
       opacity: 0;
       transform: translate3d(0, 10px, 0) scale(0.98);
-      filter: blur(6px);
     }
   }
 
@@ -156,16 +161,6 @@
       inset 3px 0 0 oklch(from var(--np-accent) 0.78 max(c, 0.14) h);
   }
 
-  .select {
-    padding: 7px 10px;
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    border-radius: 999px;
-    background: rgba(20, 20, 26, 0.8);
-    color: inherit;
-    font: inherit;
-    font-size: 13px;
-  }
-
   .title {
     display: grid;
     gap: 2px;
@@ -179,6 +174,13 @@
     display: grid;
     gap: 10px;
     padding: 6px 0;
+  }
+
+  .note {
+    margin: -4px 0 2px;
+    font-size: 12px;
+    line-height: 1.45;
+    color: rgba(255, 255, 255, 0.55);
   }
 
   .caption {
