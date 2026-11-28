@@ -1,6 +1,6 @@
 use crate::contract::{EffectPreset, EffectsSettings};
 
-pub const BANDS: [f32; 10] = [
+const BANDS: [f32; 10] = [
     32.0, 64.0, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0,
 ];
 const Q: f32 = 1.1;

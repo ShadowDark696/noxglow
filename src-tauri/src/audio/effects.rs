@@ -11,11 +11,11 @@ const BLOCK: usize = 512;
 const BUF_FRAMES: usize = BLOCK + 8;
 const LIMIT_KNEE: f32 = 0.9;
 
-pub const ECHO_DELAY_MS: f32 = 320.0;
-pub const ECHO_FEEDBACK: f32 = 0.35;
-pub const ORBIT_HZ: f32 = 0.12;
-pub const ORBIT_DEPTH: f32 = 0.95;
-pub const WIDE_SIDE_GAIN: f32 = 1.6;
+const ECHO_DELAY_MS: f32 = 320.0;
+const ECHO_FEEDBACK: f32 = 0.35;
+const ORBIT_HZ: f32 = 0.12;
+const ORBIT_DEPTH: f32 = 0.95;
+const WIDE_SIDE_GAIN: f32 = 1.6;
 
 fn cubic(y0: f32, y1: f32, y2: f32, y3: f32, t: f32) -> f32 {
     let a = -0.5 * y0 + 1.5 * y1 - 1.5 * y2 + 0.5 * y3;
@@ -52,12 +52,6 @@ impl Default for Shape {
             echo: 0.0,
             reverb: 0.0,
         }
-    }
-}
-
-impl Shape {
-    pub fn is_flat(self) -> bool {
-        self.rate == 1.0 && !self.orbit && !self.wide && self.echo == 0.0 && self.reverb == 0.0
     }
 }
 
@@ -1129,6 +1123,7 @@ mod tests {
         assert_eq!(shape_for(EffectPreset::NextRoom).reverb, 0.30);
         assert!(shape_for(EffectPreset::WideStereo).wide);
         assert_eq!(shape_for(EffectPreset::Echo).echo, 0.35);
-        assert!(shape_for(EffectPreset::Rock).is_flat());
+        assert_eq!(shape_for(EffectPreset::Rock), Shape::default());
+        assert_eq!(shape_for(EffectPreset::Custom), Shape::default());
     }
 }
