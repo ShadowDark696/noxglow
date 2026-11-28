@@ -19,6 +19,9 @@ import { tealSweep } from "./looks/tealSweep";
 import { rubberSway } from "./looks/rubberSway";
 import { wetGlass } from "./looks/wetGlass";
 import { neonDrizzle } from "./looks/neonDrizzle";
+import { redStage } from "./looks/redStage";
+import { boltPop } from "./looks/boltPop";
+import { redSparkle } from "./looks/redSparkle";
 import { negativeStack } from "./looks/negativeStack";
 import { neonScatter } from "./looks/neonScatter";
 import { swipeNeon } from "./looks/swipeNeon";
@@ -55,6 +58,9 @@ export const filmLooks: FilmLook[] = [
   rubberSway,
   wetGlass,
   neonDrizzle,
+  redStage,
+  boltPop,
+  redSparkle,
 ];
 
 export function findFilm(id: string | null | undefined): FilmLook | null {
