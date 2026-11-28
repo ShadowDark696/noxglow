@@ -76,8 +76,8 @@
     {:else}
       <CoverFlow cardSize={206} tools={isSearching ? undefined : toolsRow} />
     {/if}
-    {#if isSearching}
-      <div class="slot search"><Search shouldFocus /></div>
+    {#if !ui.isCompact}
+      <div class="slot search"><Search shouldFocus={isSearching} /></div>
     {/if}
     <div class="bar"><PlayerBar /></div>
   </div>
@@ -152,7 +152,7 @@
 
   .slot.search {
     display: block;
-    margin-top: calc(36 * var(--u, 1px));
+    margin-top: calc(22 * var(--u, 1px));
     padding: 0;
   }
 
