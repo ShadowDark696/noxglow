@@ -23,6 +23,7 @@ use std::sync::Arc;
 use tauri::Manager;
 
 mod logs;
+mod report;
 mod single;
 
 pub use contract::*;
@@ -39,6 +40,7 @@ pub fn run() {
     let _runtime_guard = runtime.enter();
     let _ = rustls::crypto::ring::default_provider().install_default();
     logs::init();
+    report::install();
 
     let started = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
