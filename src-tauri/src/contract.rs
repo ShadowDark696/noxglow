@@ -680,3 +680,16 @@ pub struct UpdateInfo {
     pub notes: Option<String>,
     pub url: Option<String>,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn led_edge_style_serializes_as_led() {
+        let value = serde_json::to_value(EdgeStyle::Led).expect("edge style should serialize");
+        assert_eq!(value, serde_json::json!("led"));
+        let parsed: EdgeStyle = serde_json::from_value(value).expect("led should deserialize");
+        assert_eq!(parsed, EdgeStyle::Led);
+    }
+}

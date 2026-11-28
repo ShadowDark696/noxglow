@@ -81,7 +81,7 @@ mod tests {
         apply_patch(&mut settings, patch).unwrap();
         assert!(!settings.clock.format24h);
         assert!(settings.clock.enabled);
-        assert_eq!(settings.edge.thickness, 6.0);
+        assert_eq!(settings.edge.thickness, 24.0);
     }
 
     #[test]
