@@ -345,6 +345,15 @@ where
         }
     }
 
+    fn widen_frame(&mut self, left: f32, right: f32) -> (f32, f32) {
+        if !self.config.shape.wide {
+            return (left, right);
+        }
+        let mid = (left + right) * 0.5;
+        let side = (left - right) * 0.5 * WIDE_SIDE_GAIN;
+        (mid + side, mid - side)
+    }
+
     fn mix_frame(&mut self) {
         let source_channels = self.source_channels;
         let channels = self.channels;
@@ -354,6 +363,7 @@ where
         }
         if channels == 2 {
             let (left, right) = self.pan_frame(self.out[0], self.out[1]);
+            let (left, right) = self.widen_frame(left, right);
             self.out[0] = left;
             self.out[1] = right;
         }
@@ -748,6 +758,60 @@ mod tests {
         let output: Vec<f32> = (&mut source).take(64).collect();
         assert!(output.iter().any(|value| *value != 0.0));
         assert!(output.chunks(2).any(|frame| frame[0] != frame[1]));
+    }
+
+    fn correlation(samples: &[f32]) -> f32 {
+        let mut sum_lr = 0.0;
+        let mut sum_ll = 0.0;
+        let mut sum_rr = 0.0;
+        for frame in samples.chunks(2) {
+            sum_lr += frame[0] * frame[1];
+            sum_ll += frame[0] * frame[0];
+            sum_rr += frame[1] * frame[1];
+        }
+        if sum_ll <= 0.0 || sum_rr <= 0.0 {
+            return 1.0;
+        }
+        sum_lr / (sum_ll.sqrt() * sum_rr.sqrt())
+    }
+
+    fn skewed_pair(rate: f32, frames: usize) -> Vec<f32> {
+        let mut out = Vec::with_capacity(frames * 2);
+        for index in 0..frames {
+            let time = index as f32 / rate;
+            let left = (std::f32::consts::TAU * 440.0 * time).sin() * 0.2;
+            let right = left + (std::f32::consts::TAU * 660.0 * time).sin() * 0.06;
+            out.push(left);
+            out.push(right);
+        }
+        out
+    }
+
+    #[test]
+    fn wide_stereo_lowers_the_correlation() {
+        let input = skewed_pair(44_100.0, 4_410);
+        let config = EffectsConfig {
+            shape: shape_for(EffectPreset::WideStereo),
+            ..EffectsConfig::default()
+        };
+        let output = run(config, &input);
+        let before = correlation(&input);
+        let after = correlation(&output);
+        assert!(before > 0.95, "input correlation {before}");
+        assert!(after < before - 0.05, "{before} -> {after}");
+        assert!(output.iter().all(|value| value.is_finite()));
+        assert!(output.iter().all(|value| value.abs() <= 1.0));
+    }
+
+    #[test]
+    fn wide_stereo_leaves_a_mono_signal_alone() {
+        let input = sine_pair(44_100.0, 440.0, 1_000);
+        let config = EffectsConfig {
+            shape: shape_for(EffectPreset::WideStereo),
+            ..EffectsConfig::default()
+        };
+        let output = run(config, &input);
+        assert_eq!(output, input);
     }
 
     #[test]
