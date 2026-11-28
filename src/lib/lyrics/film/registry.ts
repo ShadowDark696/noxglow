@@ -4,7 +4,9 @@ import { lyricScroll } from "./looks/lyricScroll";
 import { playbackScreen } from "./looks/playbackScreen";
 import { rainbowStairs } from "./looks/rainbowStairs";
 import { stackAttack } from "./looks/stackAttack";
+import { negativeStack } from "./looks/negativeStack";
 import { wordFloat } from "./looks/wordFloat";
+import { wordPile } from "./looks/wordPile";
 
 export const filmLooks: FilmLook[] = [
   rainbowStairs,
@@ -13,6 +15,8 @@ export const filmLooks: FilmLook[] = [
   lyricScroll,
   playbackScreen,
   wordFloat,
+  wordPile,
+  negativeStack,
 ];
 
 export function findFilm(id: string | null | undefined): FilmLook | null {
