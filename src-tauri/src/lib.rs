@@ -27,6 +27,7 @@ mod logs;
 pub use contract::*;
 
 pub fn run() {
+    let started_at = std::time::Instant::now();
     let Ok(runtime) = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
@@ -50,7 +51,7 @@ pub fn run() {
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             None,
         ))
-        .setup(|app| {
+        .setup(move |app| {
             let state = Arc::new(AppState::create(app.handle())?);
             app.manage(state);
             crate::events::install(app.handle());
@@ -66,6 +67,10 @@ pub fn run() {
             crate::media::browser_bridge::spawn(app.handle().clone());
             crate::hotkeys::install(app.handle())?;
             tracing::info!("noxglow backend ready");
+            tracing::info!(
+                elapsed_ms = started_at.elapsed().as_millis(),
+                "startup complete"
+            );
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
