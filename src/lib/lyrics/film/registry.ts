@@ -4,6 +4,7 @@ import { lyricScroll } from "./looks/lyricScroll";
 import { playbackScreen } from "./looks/playbackScreen";
 import { rainbowStairs } from "./looks/rainbowStairs";
 import { stackAttack } from "./looks/stackAttack";
+import { colorBurst } from "./looks/colorBurst";
 import { flickerSerif } from "./looks/flickerSerif";
 import { lightHand } from "./looks/lightHand";
 import { markerDrift } from "./looks/markerDrift";
@@ -31,6 +32,7 @@ export const filmLooks: FilmLook[] = [
   wideStack,
   mixDeck,
   swipeNeon,
+  colorBurst,
 ];
 
 export function findFilm(id: string | null | undefined): FilmLook | null {
