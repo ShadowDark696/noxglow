@@ -424,6 +424,7 @@ export interface CommandMap {
   open_web: { args: { url: string }; result: void };
   lyrics_translate_ready: { args: void; result: boolean };
   translate_lyrics: { args: { lines: LyricLine[]; targetLang: string }; result: LyricLine[] };
+  estimate_word_timing: { args: { lines: LyricLine[] }; result: LyricLine[] };
 }
 
 export interface AppErrorPayload {

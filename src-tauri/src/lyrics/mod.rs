@@ -4,6 +4,7 @@ pub mod lrclib;
 pub mod providers;
 pub mod sync;
 pub mod translate;
+pub mod words;
 
 use crate::contract::{Lyrics, Track};
 use crate::events::{self, Event};

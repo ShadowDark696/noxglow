@@ -63,6 +63,11 @@ pub fn lyrics_translate_ready() -> bool {
 }
 
 #[tauri::command]
+pub fn estimate_word_timing(lines: Vec<LyricLine>) -> Result<Vec<LyricLine>> {
+    Ok(crate::lyrics::words::estimate(&lines))
+}
+
+#[tauri::command]
 pub async fn translate_lyrics(
     app: AppHandle,
     state: State<'_, Arc<AppState>>,
