@@ -68,7 +68,7 @@ void main() {
   float perimeter = (px.x / uResolution.x + px.y / uResolution.y) * 0.5;
   float wave = 0.5 + 0.5 * sin(perimeter * 6.2831 * 1.5 + uTime * 0.6);
   vec3 tint = vivid(mix(mix(uColorA, uColorB, wave), uColorC, 0.5 + 0.5 * sin(perimeter * 9.0 - uTime * 0.4)));
-  float soft = exp(-dist / t) * 1.25 + exp(-dist / (t * 3.0)) * 0.75 * uGlow;
+  float soft = exp(-dist / t) * 1.6 + exp(-dist / (t * 3.5)) * 1.1 * uGlow + exp(-dist / (t * 5.0)) * 0.22 * uGlow;
   float light = 0.0;
   float white = 0.0;
   float sparkleReach = t * 1.6;
@@ -132,16 +132,22 @@ void main() {
     white = (outer + inner) * 0.5;
   }
   vec3 hot = mix(tint, vec3(1.0), clamp(white, 0.0, 1.0));
-  vec2 drift = uStyle > 0.5 && uStyle < 1.5 ? vec2(0.0, uTime * 6.0) : vec2(0.0);
-  vec2 cellSize = vec2(15.0);
-  vec2 cell = floor((px + drift) / cellSize);
-  vec2 local = fract((px + drift) / cellSize);
-  float seed = hash(cell + lane * 31.0);
-  vec2 center = vec2(hash(cell + 3.1), hash(cell + 7.7));
-  float point = smoothstep(2.2, 0.0, length(local - center) * cellSize.x);
-  float twinkle = 0.5 + 0.5 * sin(uTime * 3.0 + seed * 50.0);
-  float sparkle = point * step(0.62, seed) * twinkle * exp(-dist / sparkleReach) * (1.2 + uSpark * 1.5);
-  light *= uIntensity;
+  vec2 inward = lane > 0.5 ? vec2(px.x < half_.x ? 1.0 : -1.0, 0.0) : vec2(0.0, px.y < half_.y ? 1.0 : -1.0);
+  vec2 drift = uStyle > 0.5 && uStyle < 1.5 ? vec2(0.0, uTime * 6.0) : -inward * uTime * (10.0 + uBass * 18.0);
+  float sparkle = 0.0;
+  for (int layer = 0; layer < 2; layer++) {
+    float size = layer == 0 ? 15.0 : 9.0;
+    vec2 moved = (px + drift * (1.0 + float(layer) * 0.6)) / size;
+    vec2 cell = floor(moved);
+    vec2 local = fract(moved);
+    float seed = hash(cell + lane * 31.0 + float(layer) * 17.0);
+    vec2 center = vec2(hash(cell + 3.1), hash(cell + 7.7));
+    float point = smoothstep(layer == 0 ? 2.4 : 1.6, 0.0, length(local - center) * size);
+    float twinkle = 0.5 + 0.5 * sin(uTime * 3.0 + seed * 50.0);
+    sparkle += point * step(layer == 0 ? 0.5 : 0.62, seed) * twinkle;
+  }
+  sparkle *= exp(-dist / (sparkleReach * 2.2)) * (1.5 + uSpark * 1.8);
+  light *= uIntensity * 1.15;
   float alpha = clamp(light + sparkle * uIntensity, 0.0, 1.0);
   outColor = vec4(hot * light + mix(tint, vec3(1.0), 0.5) * sparkle * uIntensity, alpha);
 }
@@ -331,7 +337,7 @@ export class EdgeLight {
     const bass = this.level(beat.bass, "bass", delta, 0.08);
     const mid = this.level(beat.mid, "mid", delta, 0.03);
     const high = this.level(beat.high, "high", delta, 0.015);
-    this.target = isEnabled && this.isPlaying ? 0.72 + bass * 0.5 + beat.energy * 0.15 : 0;
+    this.target = isEnabled && this.isPlaying ? 0.95 + bass * 0.55 + beat.energy * 0.2 : 0;
     if (this.settings?.style === "ticker") this.target *= 0.3;
     const rate = this.target > this.intensity ? 14 : 2.2;
     this.intensity += (this.target - this.intensity) * Math.min(1, rate * delta);
