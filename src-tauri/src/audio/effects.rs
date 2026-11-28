@@ -1063,6 +1063,64 @@ mod tests {
     }
 
     #[test]
+    fn switching_presets_midway_does_not_click() {
+        let rate = 44_100.0;
+        let shared = Arc::new(EffectsShared::new());
+        let input = sine_pair(rate, 440.0, 44_100);
+        let mut source = apply(TestSource::stereo(input), shared.clone());
+        let mut output: Vec<f32> = (&mut source).take(20_000).collect();
+        shared.set(EffectsConfig {
+            shape: shape_for(EffectPreset::Nightcore),
+            ..EffectsConfig::default()
+        });
+        output.extend((&mut source).take(20_000));
+        shared.set(EffectsConfig {
+            shape: shape_for(EffectPreset::EightD),
+            ..EffectsConfig::default()
+        });
+        output.extend(source);
+        assert!(output.iter().all(|value| value.is_finite()));
+        let biggest = output
+            .chunks(2)
+            .zip(output.chunks(2).skip(1))
+            .map(|(frame, next)| (frame[0] - next[0]).abs().max((frame[1] - next[1]).abs()))
+            .fold(0.0f32, f32::max);
+        assert!(biggest < 0.5, "jump of {biggest}");
+    }
+
+    #[test]
+    #[ignore]
+    fn full_chain_cpu_cost() {
+        let rate = 44_100.0f32;
+        let seconds = 60.0f64;
+        let frames = (rate as f64 * seconds) as usize;
+        let input = sine_pair(rate, 440.0, frames);
+        let presets = [
+            EffectPreset::Nightcore,
+            EffectPreset::Echo,
+            EffectPreset::EightD,
+            EffectPreset::WideStereo,
+        ];
+        for preset in presets {
+            let config = EffectsConfig {
+                shape: shape_for(preset),
+                ..EffectsConfig::default()
+            };
+            let started = std::time::Instant::now();
+            let output = run(config, &input);
+            let elapsed = started.elapsed().as_secs_f64();
+            let expected = (frames as f64 / config.shape.rate as f64).round() as usize;
+            let drift = (output.len() / 2) as i64 - expected as i64;
+            assert!(drift.abs() <= 4, "{preset:?} drifted {drift} frames");
+            println!(
+                "{preset:?}: {seconds} s de audio en {elapsed:.2} s, {:.2}x tiempo real",
+                seconds / elapsed.max(f64::EPSILON)
+            );
+            assert!(elapsed < seconds * 20.0, "{preset:?} took {elapsed:.2} s");
+        }
+    }
+
+    #[test]
     fn shapes_match_the_extension() {
         assert_eq!(shape_for(EffectPreset::Nightcore).rate, 1.25);
         assert_eq!(shape_for(EffectPreset::Slowed).rate, 0.85);
