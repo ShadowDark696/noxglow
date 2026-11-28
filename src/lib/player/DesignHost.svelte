@@ -1,12 +1,17 @@
 <script lang="ts">
   import type { Component } from "svelte";
+  import { fade } from "svelte/transition";
+  import LyricsStage from "@/lib/lyrics/LyricsStage.svelte";
   import { settingsState } from "@/lib/stores/settings.svelte";
+  import { toggleLyricsOnly, ui } from "@/lib/stores/ui.svelte";
+  import IconButton from "@/lib/ui/IconButton.svelte";
   import { designLoaders, floatingDesigns } from "./designs/registry";
 
   const design = $derived(settingsState.current?.player.design ?? "albums");
   const position = $derived(settingsState.current?.player.position ?? { x: 0.5, y: 0.5 });
   const isFloating = $derived(floatingDesigns.includes(design));
   const isFullBleed = $derived(design === "albums" || design === "albums-dark" || design === "stage");
+  const hasOwnEye = $derived(design === "albums" || design === "albums-dark");
   let Current = $state<Component | null>(null);
 
   $effect(() => {
@@ -24,13 +29,28 @@
   class="host"
   class:floating={isFloating}
   class:fill={isFullBleed}
+  class:hidden={ui.isLyricsOnly}
   style:left={isFloating ? `${position.x * 100}%` : undefined}
   style:top={isFloating ? `${position.y * 100}%` : undefined}
 >
   {#if Current}
     <Current />
   {/if}
+  {#if !hasOwnEye}
+    <span class="eye" class:corner={!isFullBleed}>
+      <IconButton name="eye" label="Only lyrics" size={16} onclick={toggleLyricsOnly} />
+    </span>
+  {/if}
 </div>
+
+{#if ui.isLyricsOnly}
+  <div class="only" transition:fade={{ duration: 260 }}>
+    <div class="stage"><LyricsStage /></div>
+    <div class="back">
+      <IconButton name="eye" label="Show player" size={18} onclick={toggleLyricsOnly} />
+    </div>
+  </div>
+{/if}
 
 <style>
   .host {
@@ -40,6 +60,7 @@
     left: 0;
     display: grid;
     justify-items: center;
+    transition: opacity 260ms ease;
   }
 
   .fill {
@@ -51,5 +72,61 @@
     bottom: auto;
     width: auto;
     transform: translate(-50%, -50%);
+  }
+
+  .hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .eye {
+    --button-box: 28;
+    position: fixed;
+    right: 18px;
+    bottom: 18px;
+    z-index: 40;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.35);
+    opacity: 0.55;
+    transition: opacity 200ms ease;
+  }
+
+  .eye.corner {
+    position: absolute;
+    top: -12px;
+    right: -12px;
+    bottom: auto;
+    opacity: 0;
+  }
+
+  .host:hover .eye,
+  .eye:hover {
+    opacity: 1;
+  }
+
+  .only {
+    position: fixed;
+    inset: 12% 10% 8%;
+    z-index: 20;
+    display: grid;
+    grid-template-rows: 1fr auto;
+  }
+
+  .stage {
+    min-height: 0;
+    overflow: hidden;
+    font-size: 1.6em;
+  }
+
+  .back {
+    --button-box: 34;
+    display: flex;
+    justify-content: center;
+    opacity: 0.55;
+    transition: opacity 200ms ease;
+  }
+
+  .back:hover {
+    opacity: 1;
   }
 </style>

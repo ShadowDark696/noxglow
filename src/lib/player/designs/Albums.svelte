@@ -54,17 +54,10 @@
 {/snippet}
 
 <div class="design" class:dark={isDark} class:stage-layout={isStage}>
-  {#if ui.isLyricsOnly}
-    <div class="only" transition:fade={{ duration: 260 }}>
-      <div class="only-stage"><LyricsStage /></div>
-      <div class="only-tools">
-        <IconButton name="eye" label="Show player" size={scaled(18)} onclick={toggleLyricsOnly} />
-      </div>
-    </div>
-  {:else if !ui.isCompact}
+  {#if !ui.isCompact}
     <div class="list" transition:fade={{ duration: 200 }}><UpNext /></div>
   {/if}
-  <div class="column" class:gone={ui.isLyricsOnly}>
+  <div class="column">
     {#if ui.isCompact}
       <div class="slot">{@render toolsRow()}</div>
     {:else if isLyrics}
@@ -85,38 +78,6 @@
 </div>
 
 <style>
-  .gone {
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 260ms ease;
-  }
-
-  .only {
-    position: absolute;
-    inset: 12% 10% 10%;
-    display: grid;
-    grid-template-rows: 1fr auto;
-    pointer-events: auto;
-  }
-
-  .only-stage {
-    min-height: 0;
-    overflow: hidden;
-    font-size: 1.6em;
-  }
-
-  .only-tools {
-    --button-box: 34;
-    display: flex;
-    justify-content: center;
-    opacity: 0.55;
-    transition: opacity 200ms ease;
-  }
-
-  .only-tools:hover {
-    opacity: 1;
-  }
-
   .design {
     position: fixed;
     inset: 0;
