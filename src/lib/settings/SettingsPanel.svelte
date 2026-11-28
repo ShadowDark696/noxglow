@@ -14,6 +14,7 @@
   import IntegrationsPanel from "./IntegrationsPanel.svelte";
   import LocalFolders from "./LocalFolders.svelte";
   import RemotePanel from "./RemotePanel.svelte";
+  import ShortcutsPanel from "./ShortcutsPanel.svelte";
   import StickersPanel from "./StickersPanel.svelte";
   import TranslateNote from "./TranslateNote.svelte";
   import UpdateButton from "./UpdateButton.svelte";
@@ -29,9 +30,7 @@
   const OFFSET_KEY = "noxglow.settingsOffset";
   const VISIBLE_EDGE = 80;
 
-  let activeId = $state<SectionId>(
-    sections.find((entry) => entry.id === ui.settingsSection)?.id ?? "light",
-  );
+  let activeId = $state<SectionId>(sections.find((entry) => entry.id === ui.settingsSection)?.id ?? "light");
   let scroller = $state<HTMLDivElement>();
   let goingDown = $state(true);
   let offset = $state(readOffset());
@@ -188,6 +187,7 @@
           {#if section.id === "extras"}
             <LocalFolders />
             <StickersPanel />
+            <ShortcutsPanel />
             <ExtensionNotice />
             <UpdateButton />
           {/if}

@@ -165,5 +165,15 @@
   "lyricSyncAlign": "Acomodando cada palabra…",
   "lyricSyncDone": "Letra sincronizada",
   "lyricSyncFailed": "No se pudo: {message}",
-  "lyricSyncRecording": "Escuchando la canción mientras suena {percent}%"
+  "lyricSyncRecording": "Escuchando la canción mientras suena {percent}%",
+  "shortcuts": "Atajos",
+  "shortcutsHint": "Funcionan en todo Windows, aunque Noxglow esté en segundo plano. Hacé clic en uno y apretá las teclas nuevas; Esc cancela.",
+  "shortcutPlayPause": "Reproducir / pausar",
+  "shortcutNext": "Siguiente canción",
+  "shortcutPrevious": "Canción anterior",
+  "shortcutLyrics": "Mostrar solo la letra",
+  "shortcutPress": "Apretá las teclas...",
+  "shortcutNeedsModifier": "Sumá Ctrl, Alt o Shift, o usá una tecla multimedia o F.",
+  "shortcutTaken": "Ya lo usa {action}.",
+  "shortcutsReset": "Volver a los de fábrica"
 }

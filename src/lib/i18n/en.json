@@ -165,5 +165,15 @@
   "lyricSyncAlign": "Placing every word…",
   "lyricSyncDone": "Lyrics timed",
   "lyricSyncFailed": "Could not do it: {message}",
-  "lyricSyncRecording": "Listening while it plays {percent}%"
+  "lyricSyncRecording": "Listening while it plays {percent}%",
+  "shortcuts": "Shortcuts",
+  "shortcutsHint": "Work anywhere in Windows, even with Noxglow in the background. Click one and press the new keys; Esc cancels.",
+  "shortcutPlayPause": "Play / pause",
+  "shortcutNext": "Next song",
+  "shortcutPrevious": "Previous song",
+  "shortcutLyrics": "Show lyrics only",
+  "shortcutPress": "Press the keys...",
+  "shortcutNeedsModifier": "Add Ctrl, Alt or Shift, or use a media or F key.",
+  "shortcutTaken": "Already used by {action}.",
+  "shortcutsReset": "Back to defaults"
 }
