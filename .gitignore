@@ -10,3 +10,8 @@ src-tauri/gen/
 *.log
 src-tauri/resources/ffmpeg.exe
 src-tauri/target-agent/
+
+docs/
+briefs/
+plan.md
+.codebase-memory/
