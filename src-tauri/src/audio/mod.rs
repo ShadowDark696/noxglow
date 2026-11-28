@@ -2,6 +2,7 @@ pub mod analyzer;
 #[cfg(target_os = "windows")]
 pub mod app_tap;
 pub mod capture;
+pub mod effects;
 pub mod eq;
 mod fft;
 pub mod offline;

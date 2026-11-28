@@ -1,4 +1,4 @@
-use crate::audio::eq::{self, EqShared};
+use crate::audio::effects::{self, EffectsShared};
 use crate::contract::EffectsSettings;
 use crate::error::{AppError, Result};
 use rodio::Player;
@@ -26,13 +26,13 @@ enum Command {
 
 pub struct LocalPlayer {
     sender: Sender<Command>,
-    effects: Arc<EqShared>,
+    effects: Arc<EffectsShared>,
 }
 
 impl LocalPlayer {
     pub fn start() -> Self {
         let (sender, receiver) = std::sync::mpsc::channel();
-        let effects = Arc::new(EqShared::new());
+        let effects = Arc::new(EffectsShared::new());
         let shared = effects.clone();
         std::thread::Builder::new()
             .name("noxglow-local-player".into())
@@ -42,8 +42,7 @@ impl LocalPlayer {
     }
 
     pub fn set_effects(&self, effects: &EffectsSettings) {
-        let gains = eq::gains_from_settings(effects).map(|gain| gain as f32);
-        self.effects.set(gains);
+        self.effects.set(effects::config_for(effects));
     }
 
     pub fn play(&self, path: PathBuf) -> Result<()> {
@@ -87,7 +86,7 @@ impl LocalPlayer {
     }
 }
 
-fn run(receiver: Receiver<Command>, effects: Arc<EqShared>) {
+fn run(receiver: Receiver<Command>, effects: Arc<EffectsShared>) {
     let Ok(output) = rodio::DeviceSinkBuilder::open_default_sink() else {
         tracing::warn!("no default audio output available for local playback");
         return;
@@ -102,7 +101,7 @@ fn run(receiver: Receiver<Command>, effects: Arc<EqShared>) {
                     Ok(file) => match rodio::Decoder::try_from(file) {
                         Ok(source) => {
                             player.set_volume(volume);
-                            player.append(eq::apply(source, effects.clone()));
+                            player.append(effects::apply(source, effects.clone()));
                             player.play();
                             tracing::info!(path = %path.display(), "local playback started");
                         }

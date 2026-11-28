@@ -1,9 +1,4 @@
 use crate::contract::{EffectPreset, EffectsSettings};
-use rodio::source::SeekError;
-use rodio::{ChannelCount, Sample, SampleRate, Source};
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, RwLock};
-use std::time::Duration;
 
 pub const BANDS: [f32; 10] = [
     32.0, 64.0, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0,
@@ -157,55 +152,12 @@ impl Biquad {
     }
 }
 
-#[derive(Debug, Clone, Copy)]
-pub struct EqCurve {
-    pub gains: [f32; 10],
-}
-
-impl Default for EqCurve {
-    fn default() -> Self {
-        Self { gains: [0.0; 10] }
-    }
-}
-
-pub struct EqShared {
-    curve: RwLock<EqCurve>,
-    version: AtomicU64,
-}
-
-impl EqShared {
-    pub fn new() -> Self {
-        Self {
-            curve: RwLock::new(EqCurve::default()),
-            version: AtomicU64::new(0),
-        }
-    }
-
-    pub fn set(&self, gains: [f32; 10]) {
-        if let Ok(mut slot) = self.curve.write() {
-            slot.gains = gains;
-        }
-        self.version.fetch_add(1, Ordering::SeqCst);
-    }
-
-    fn snapshot(&self) -> (EqCurve, u64) {
-        let curve = self.curve.read().map(|value| *value).unwrap_or_default();
-        (curve, self.version.load(Ordering::SeqCst))
-    }
-}
-
-impl Default for EqShared {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-struct EqBank {
+pub(crate) struct EqBank {
     filters: [Biquad; 10],
 }
 
 impl EqBank {
-    fn build(rate: f32, gains: [f32; 10]) -> Self {
+    pub(crate) fn build(rate: f32, gains: [f32; 10]) -> Self {
         let mut filters = [Biquad::default(); 10];
         for (index, filter) in filters.iter_mut().enumerate() {
             *filter = match index {
@@ -219,7 +171,7 @@ impl EqBank {
         Self { filters }
     }
 
-    fn process(&mut self, sample: f32) -> f32 {
+    pub(crate) fn process(&mut self, sample: f32) -> f32 {
         let mut value = sample;
         for filter in &mut self.filters {
             value = filter.process(value);
@@ -227,7 +179,7 @@ impl EqBank {
         value
     }
 
-    fn reset(&mut self) {
+    pub(crate) fn reset(&mut self) {
         for filter in &mut self.filters {
             filter.reset();
         }
@@ -240,107 +192,6 @@ impl EqBank {
             .map(|filter| filter.magnitude_at(rate, freq))
             .product()
     }
-}
-
-pub struct EqSource<S> {
-    inner: S,
-    channels: usize,
-    sample_rate: u32,
-    banks: Vec<EqBank>,
-    shared: Arc<EqShared>,
-    version: u64,
-    channel: usize,
-}
-
-impl<S> EqSource<S> {
-    pub fn new(inner: S, shared: Arc<EqShared>) -> Self
-    where
-        S: Source,
-    {
-        let channels = inner.channels().get() as usize;
-        let sample_rate = inner.sample_rate().get();
-        let (curve, version) = shared.snapshot();
-        let banks = (0..channels.max(1))
-            .map(|_| EqBank::build(sample_rate as f32, curve.gains))
-            .collect();
-        Self {
-            inner,
-            channels: channels.max(1),
-            sample_rate,
-            banks,
-            shared,
-            version,
-            channel: 0,
-        }
-    }
-
-    fn refresh(&mut self) {
-        let (curve, version) = self.shared.snapshot();
-        if version == self.version {
-            return;
-        }
-        self.version = version;
-        for bank in &mut self.banks {
-            *bank = EqBank::build(self.sample_rate as f32, curve.gains);
-        }
-    }
-}
-
-impl<S> Iterator for EqSource<S>
-where
-    S: Source,
-{
-    type Item = Sample;
-
-    fn next(&mut self) -> Option<Self::Item> {
-        self.refresh();
-        let sample = self.inner.next()?;
-        let index = self.channel.min(self.banks.len() - 1);
-        self.channel = (self.channel + 1) % self.channels;
-        Some(self.banks[index].process(sample))
-    }
-
-    fn size_hint(&self) -> (usize, Option<usize>) {
-        self.inner.size_hint()
-    }
-}
-
-impl<S> Source for EqSource<S>
-where
-    S: Source,
-{
-    fn current_span_len(&self) -> Option<usize> {
-        self.inner.current_span_len()
-    }
-
-    fn channels(&self) -> ChannelCount {
-        self.inner.channels()
-    }
-
-    fn sample_rate(&self) -> SampleRate {
-        self.inner.sample_rate()
-    }
-
-    fn total_duration(&self) -> Option<Duration> {
-        self.inner.total_duration()
-    }
-
-    fn try_seek(&mut self, pos: Duration) -> Result<(), SeekError> {
-        let result = self.inner.try_seek(pos);
-        if result.is_ok() {
-            for bank in &mut self.banks {
-                bank.reset();
-            }
-        }
-        result
-    }
-}
-
-pub fn apply<S>(source: S, shared: Arc<EqShared>) -> EqSource<S>
-where
-    S: Source,
-{
-    EqSource::new(source, shared)
 }
 
 #[cfg(test)]
@@ -438,53 +289,5 @@ mod tests {
         ] {
             assert_eq!(gains_for(preset, &[]).len(), 10);
         }
-    }
-
-    struct TestSource {
-        samples: std::vec::IntoIter<f32>,
-    }
-
-    impl Iterator for TestSource {
-        type Item = f32;
-
-        fn next(&mut self) -> Option<Self::Item> {
-            self.samples.next()
-        }
-    }
-
-    impl Source for TestSource {
-        fn current_span_len(&self) -> Option<usize> {
-            None
-        }
-
-        fn channels(&self) -> ChannelCount {
-            ChannelCount::new(1).expect("one channel")
-        }
-
-        fn sample_rate(&self) -> SampleRate {
-            SampleRate::new(44_100).expect("sample rate")
-        }
-
-        fn total_duration(&self) -> Option<Duration> {
-            None
-        }
-    }
-
-    #[test]
-    fn changing_the_curve_keeps_the_filters_running() {
-        let shared = Arc::new(EqShared::new());
-        let samples = sine(44_100.0, 64.0, 64);
-        let mut source = EqSource::new(
-            TestSource {
-                samples: samples.into_iter(),
-            },
-            shared.clone(),
-        );
-        let first: Vec<f32> = (&mut source).take(32).collect();
-        assert!(first.iter().any(|value| value.abs() > 0.0));
-        shared.set([12.0; 10]);
-        let second: Vec<f32> = (&mut source).take(32).collect();
-        assert!(second.iter().any(|value| value.abs() > 0.0));
-        assert!(source.next().is_none());
     }
 }
