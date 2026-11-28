@@ -1,5 +1,6 @@
 pub mod history;
 pub mod import;
+pub mod m3u;
 pub mod store;
 pub mod web;
 

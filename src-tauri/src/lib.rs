@@ -106,6 +106,8 @@ pub fn run() {
             commands::playlists::playlist_save,
             commands::playlists::playlist_delete,
             commands::playlists::playlist_import,
+            commands::playlists::import_playlist,
+            commands::playlists::export_playlist,
             commands::playlists::playlists_web_sync,
             commands::queue::queue_reorder,
             commands::queue::queue_remove,

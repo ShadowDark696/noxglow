@@ -73,7 +73,7 @@ fn import_file(state: &AppState, path: &Path) -> Result<Vec<Playlist>> {
     crate::playlists::save(state, &playlist)
 }
 
-fn file_playlist(path: &Path) -> Result<Playlist> {
+pub fn file_playlist(path: &Path) -> Result<Playlist> {
     let raw = std::fs::read_to_string(path)?;
     if path.extension().and_then(|value| value.to_str()) == Some("json") {
         return Ok(serde_json::from_str(&raw)?);
