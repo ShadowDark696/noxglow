@@ -1,5 +1,6 @@
 pub mod apple_video;
 pub mod itunes_search;
+pub mod library;
 pub mod local;
 pub mod local_player;
 pub mod play;

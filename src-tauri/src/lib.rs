@@ -87,6 +87,8 @@ pub fn run() {
             commands::media::history_clear,
             commands::art::cover_palette,
             commands::audio::analyze_track,
+            sources::library::scan_library,
+            sources::library::search_library,
             commands::search::search,
             commands::search::play_track,
             commands::search::play_album,

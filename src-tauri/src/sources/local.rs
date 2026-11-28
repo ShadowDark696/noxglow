@@ -50,7 +50,7 @@ pub fn add_folder(state: &AppState, root: &str) -> Result<Vec<Track>> {
     Ok(tracks)
 }
 
-fn collect(directory: &Path, depth: usize, out: &mut Vec<PathBuf>) {
+pub fn collect(directory: &Path, depth: usize, out: &mut Vec<PathBuf>) {
     if depth > MAX_DEPTH || out.len() >= MAX_FILES {
         return;
     }
@@ -74,7 +74,7 @@ fn collect(directory: &Path, depth: usize, out: &mut Vec<PathBuf>) {
     }
 }
 
-fn read_track(state: &AppState, path: &Path) -> Option<Track> {
+pub fn read_track(state: &AppState, path: &Path) -> Option<Track> {
     let tagged = lofty::read_from_path(path).ok()?;
     let tag = tagged.primary_tag().or_else(|| tagged.first_tag());
     let duration_ms = tagged.properties().duration().as_millis() as u64;
