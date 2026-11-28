@@ -343,19 +343,69 @@ function startWhenLoaded(tabId) {
 }
 
 let connecting = false;
+let reconnectTimer = null;
+const RETRY_CAP_MS = 30000;
+
+function setBadge(text, color) {
+  try {
+    chrome.action.setBadgeText({ text });
+    if (color) chrome.action.setBadgeBackgroundColor({ color });
+  } catch {}
+}
+
+function scheduleReconnect(delay) {
+  if (reconnectTimer) return;
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = null;
+    connect();
+  }, delay);
+}
+
+function retryDelay() {
+  return Math.min(RETRY_CAP_MS, 1000 * 2 ** Math.min(attempts, 5));
+}
+
+function dropSocket() {
+  const current = socket;
+  socket = null;
+  if (current) {
+    try {
+      current.close();
+    } catch {}
+  }
+}
 
 async function connect() {
   if (connecting || (socket && (socket.readyState === 0 || socket.readyState === 1))) return;
   connecting = true;
-  const token = await readToken().finally(() => (connecting = false));
-  const opened = new WebSocket(BRIDGE_URL);
+  let token = "";
+  try {
+    token = await readToken();
+  } catch {
+    token = "";
+  } finally {
+    connecting = false;
+  }
+  if (!token) {
+    setBadge("SET", "#5b3fa8");
+    scheduleReconnect(RETRY_CAP_MS);
+    return;
+  }
+  let opened;
+  try {
+    opened = new WebSocket(BRIDGE_URL);
+  } catch {
+    attempts += 1;
+    scheduleReconnect(retryDelay());
+    return;
+  }
   socket = opened;
-  socket.addEventListener("open", () => {
+  opened.addEventListener("open", () => {
     attempts = 0;
     opened.send(JSON.stringify({ type: "hello", token }));
-    chrome.action.setBadgeText({ text: "" });
+    setBadge("");
   });
-  socket.addEventListener("message", (event) => {
+  opened.addEventListener("message", (event) => {
     let payload;
     try {
       payload = JSON.parse(event.data);
@@ -382,15 +432,15 @@ async function connect() {
     }
     sendToPlayerTab(payload);
   });
-  socket.addEventListener("close", () => {
-    chrome.action.setBadgeText({ text: "off" });
-    chrome.action.setBadgeBackgroundColor({ color: "#5b3fa8" });
+  opened.addEventListener("close", () => {
+    if (socket === opened) socket = null;
+    setBadge("off", "#5b3fa8");
     attempts += 1;
-    setTimeout(connect, Math.min(15000, 1000 * attempts));
+    scheduleReconnect(retryDelay());
   });
-  socket.addEventListener("error", () => {
+  opened.addEventListener("error", () => {
     try {
-      socket.close();
+      opened.close();
     } catch {}
   });
 }
@@ -468,6 +518,16 @@ chrome.runtime.onMessage.addListener((message, sender) => {
     reply(message.payload);
     return;
   }
+  if (message && message.kind === "reconnect") {
+    attempts = 0;
+    if (reconnectTimer) {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
+    dropSocket();
+    connect();
+    return;
+  }
   if (!message || message.kind !== "state") return;
   const tabId = sender && sender.tab && sender.tab.id;
   if (lastEffects && tabId && !seededTabs.has(tabId)) {
@@ -479,7 +539,9 @@ chrome.runtime.onMessage.addListener((message, sender) => {
     return;
   }
   if (!ownsSession(tabId, message.payload)) return;
-  socket.send(JSON.stringify({ type: "state", ...message.payload }));
+  try {
+    socket.send(JSON.stringify({ type: "state", ...message.payload }));
+  } catch {}
 });
 
 const tabStates = new Map();
@@ -532,10 +594,12 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 connect();
 setInterval(() => {
   if (socket && socket.readyState === 1) {
-    socket.send(JSON.stringify({ type: "ping" }));
+    try {
+      socket.send(JSON.stringify({ type: "ping" }));
+    } catch {}
     return;
   }
-  if (!socket || socket.readyState > 1) connect();
+  if (!socket) connect();
 }, 20000);
 
 async function sendWebPlaylists() {
