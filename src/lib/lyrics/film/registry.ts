@@ -11,6 +11,7 @@ import { markerDrift } from "./looks/markerDrift";
 import { mixDeck } from "./looks/mixDeck";
 import { movingLyrics } from "./looks/movingLyrics";
 import { musicPlayer } from "./looks/musicPlayer";
+import { crt } from "./looks/crt";
 import { negativeStack } from "./looks/negativeStack";
 import { neonScatter } from "./looks/neonScatter";
 import { swipeNeon } from "./looks/swipeNeon";
@@ -39,6 +40,7 @@ export const filmLooks: FilmLook[] = [
   neonScatter,
   movingLyrics,
   musicPlayer,
+  crt,
 ];
 
 export function findFilm(id: string | null | undefined): FilmLook | null {
