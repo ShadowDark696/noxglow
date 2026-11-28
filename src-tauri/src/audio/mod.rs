@@ -1,4 +1,6 @@
 pub mod analyzer;
+#[cfg(target_os = "windows")]
+pub mod app_tap;
 pub mod capture;
 mod fft;
 

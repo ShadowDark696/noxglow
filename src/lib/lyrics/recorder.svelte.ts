@@ -7,6 +7,31 @@ let recorder: MediaRecorder | null = null;
 const RATE = 48000;
 const BLOCK = 2048;
 const MAX_QUEUE = BLOCK * 2 * 3;
+const WARMUP_FRAMES = 90;
+const WARMUP_MAX_MS = 3000;
+
+async function warmUp(stream: MediaStream): Promise<void> {
+  const video = document.createElement("video");
+  video.muted = true;
+  video.srcObject = stream;
+  await video.play().catch(() => undefined);
+  await new Promise<void>((resolve) => {
+    let frames = 0;
+    const deadline = setTimeout(resolve, WARMUP_MAX_MS);
+    const step = () => {
+      frames += 1;
+      if (frames >= WARMUP_FRAMES) {
+        clearTimeout(deadline);
+        resolve();
+        return;
+      }
+      video.requestVideoFrameCallback(step);
+    };
+    video.requestVideoFrameCallback(step);
+  });
+  video.pause();
+  video.srcObject = null;
+}
 
 function loopbackTrack(): { tracks: MediaStreamTrack[]; stop: () => void } {
   const context = new AudioContext({ sampleRate: RATE });
@@ -75,6 +100,7 @@ export async function toggleRecording(): Promise<void> {
     } as DisplayMediaStreamOptions)
     .catch(() => null);
   if (!stream) return;
+  await warmUp(stream);
   const loopback = loopbackTrack();
   const mixed = new MediaStream([...stream.getVideoTracks(), ...loopback.tracks]);
   const chunks: Blob[] = [];

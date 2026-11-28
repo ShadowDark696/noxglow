@@ -10,12 +10,39 @@ pub fn tap_start() {
     if let Ok(mut tap) = RECORD_TAP.lock() {
         *tap = Some(Vec::with_capacity(TAP_LIMIT));
     }
+    #[cfg(target_os = "windows")]
+    super::app_tap::start();
 }
 
 pub fn tap_stop() {
+    #[cfg(target_os = "windows")]
+    super::app_tap::stop();
     if let Ok(mut tap) = RECORD_TAP.lock() {
         *tap = None;
     }
+}
+
+pub(crate) fn push_frames(samples: &mut Vec<f32>, bytes: &[u8], block_align: usize) {
+    if samples.len() >= TAP_LIMIT {
+        return;
+    }
+    for frame in bytes.chunks_exact(block_align) {
+        let left = f32::from_le_bytes([frame[0], frame[1], frame[2], frame[3]]);
+        let right = if block_align >= 8 {
+            f32::from_le_bytes([frame[4], frame[5], frame[6], frame[7]])
+        } else {
+            left
+        };
+        samples.push(left);
+        samples.push(right);
+    }
+}
+
+fn system_tap_open() -> bool {
+    #[cfg(target_os = "windows")]
+    return !super::app_tap::ACTIVE.load(std::sync::atomic::Ordering::Relaxed);
+    #[cfg(not(target_os = "windows"))]
+    true
 }
 
 pub fn tap_drain() -> Vec<f32> {
@@ -133,21 +160,10 @@ fn run_loopback(
                         .read_from_device(&mut buffer[..needed])
                         .map_err(|error| AppError::Audio(error.to_string()))?;
                     let usable = frames_read as usize * block_align;
-                    if let Ok(mut tap) = RECORD_TAP.lock() {
-                        if let Some(samples) = tap.as_mut() {
-                            if samples.len() < TAP_LIMIT {
-                                for frame in buffer[..usable].chunks_exact(block_align) {
-                                    let left = f32::from_le_bytes([
-                                        frame[0], frame[1], frame[2], frame[3],
-                                    ]);
-                                    let right = if block_align >= 8 {
-                                        f32::from_le_bytes([frame[4], frame[5], frame[6], frame[7]])
-                                    } else {
-                                        left
-                                    };
-                                    samples.push(left);
-                                    samples.push(right);
-                                }
+                    if system_tap_open() {
+                        if let Ok(mut tap) = RECORD_TAP.lock() {
+                            if let Some(samples) = tap.as_mut() {
+                                push_frames(samples, &buffer[..usable], block_align);
                             }
                         }
                     }
