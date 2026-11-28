@@ -1,4 +1,4 @@
-import type { FilmEffect, Layer } from "./fx";
+import type { FilmEffect } from "./fx";
 
 type Kind = "loops" | "zigzag" | "burst" | "ticks" | "hand";
 
@@ -214,17 +214,16 @@ export function scrawledWall(look: Scrawl): FilmEffect {
   const sheet = new OffscreenCanvas(SHEET, SHEET);
   const context = sheet.getContext("2d");
   let drawn = -1;
-  let layer: Layer | null = null;
   return (kit, input, frame) => {
     if (!context) return input;
     const step = Math.floor(frame.time * (0.25 + 1.25 * look.speed) * 30) % CYCLE;
     const dust = Math.floor(frame.time * (0.5 + 1.5 * look.speed) * 30) % 4;
-    if (drawn !== step || !layer) {
+    if (drawn !== step) {
       context.clearRect(0, 0, SHEET, SHEET);
       for (const mark of MARKS) if (step >= mark.from && step < mark.until) drawMark(context, mark, step);
-      layer = kit.upload("wall-scrawl", sheet);
       drawn = step;
     }
+    const layer = kit.upload("wall-scrawl", sheet);
     return kit.pass(
       WALL,
       { u_in: input, u_wall: layer },

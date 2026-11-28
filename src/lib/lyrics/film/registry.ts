@@ -27,6 +27,8 @@ import { tornPaper } from "./looks/tornPaper";
 import { starStack } from "./looks/starStack";
 import { clippedLabels } from "./looks/clippedLabels";
 import { wallScrawl } from "./looks/wallScrawl";
+import { lensBurst } from "./looks/lensBurst";
+import { stackedPoster } from "./looks/stackedPoster";
 import { negativeStack } from "./looks/negativeStack";
 import { neonScatter } from "./looks/neonScatter";
 import { swipeNeon } from "./looks/swipeNeon";
@@ -71,6 +73,8 @@ export const filmLooks: FilmLook[] = [
   starStack,
   clippedLabels,
   wallScrawl,
+  lensBurst,
+  stackedPoster,
 ];
 
 export function findFilm(id: string | null | undefined): FilmLook | null {

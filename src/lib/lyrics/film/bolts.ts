@@ -1,4 +1,4 @@
-import type { FilmEffect, Layer } from "./fx";
+import type { FilmEffect } from "./fx";
 
 const SIZES: [number, number][] = [
   [0, 0.028],
@@ -111,26 +111,24 @@ export function boltStorm(speed: number, main: string, pale: string): FilmEffect
   let canvas: OffscreenCanvas | null = null;
   let context: OffscreenCanvasRenderingContext2D | null = null;
   let key = "";
-  let layer: Layer | null = null;
   return (kit, input, frame) => {
     if (!canvas || canvas.width !== kit.width || canvas.height !== kit.height) {
       canvas = new OffscreenCanvas(kit.width, kit.height);
       context = canvas.getContext("2d");
-      layer = null;
+      key = "";
     }
     if (!context) return input;
     const rate = speed / 0.68;
     const bolts = Math.floor((frame.time * rate) / 0.278 + 1e-6);
     const lines = Math.floor((frame.time * rate) / 0.233 + 1e-6);
     const next = `${bolts}:${lines}`;
-    if (key !== next || !layer) {
+    if (key !== next) {
       context.clearRect(0, 0, kit.width, kit.height);
       scribble(context, kit.width, kit.height, lines);
       scatterBolts(context, kit.width, kit.height, bolts, main, pale);
       key = next;
-      layer = kit.upload("bolt-storm", canvas);
     }
-    return kit.pass(OVER, { u_in: input, u_top: layer });
+    return kit.pass(OVER, { u_in: input, u_top: kit.upload("bolt-storm", canvas) });
   };
 }
 
