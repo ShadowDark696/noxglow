@@ -1,4 +1,4 @@
-use crate::contract::ExtensionSetup;
+use crate::contract::{BridgeBrowser, BridgeSetup, ExtensionSetup};
 use crate::error::{AppError, Result};
 use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Manager};
@@ -89,6 +89,9 @@ fn copy_tree(source: &Path, target: &Path) -> Result<()> {
     std::fs::create_dir_all(target)?;
     for entry in std::fs::read_dir(source)? {
         let entry = entry?;
+        if entry.file_name() == "tests" {
+            continue;
+        }
         let path = entry.path();
         let destination = target.join(entry.file_name());
         if path.is_dir() {
@@ -147,6 +150,62 @@ pub fn extension_state(app: AppHandle) -> ExtensionSetup {
 #[tauri::command]
 pub fn extension_open_folder(app: AppHandle) -> Result<()> {
     open_folder(&app)
+}
+
+#[tauri::command]
+pub fn bridge_setup(app: AppHandle, browser: BridgeBrowser) -> Result<BridgeSetup> {
+    let Some(folder) = install_folder(&app)? else {
+        return Err(AppError::NotConfigured(
+            "browser extension not bundled".into(),
+        ));
+    };
+    Ok(BridgeSetup {
+        path: folder.to_string_lossy().into_owned(),
+        opened: open_extensions_page(browser),
+    })
+}
+
+fn extensions_url(browser: BridgeBrowser) -> &'static str {
+    match browser {
+        BridgeBrowser::Edge => "edge://extensions",
+        BridgeBrowser::Brave => "brave://extensions",
+        BridgeBrowser::Chrome => "chrome://extensions",
+    }
+}
+
+#[cfg(windows)]
+fn open_extensions_page(browser: BridgeBrowser) -> bool {
+    let relative = match browser {
+        BridgeBrowser::Chrome => r"Google\Chrome\Application\chrome.exe",
+        BridgeBrowser::Edge => r"Microsoft\Edge\Application\msedge.exe",
+        BridgeBrowser::Brave => r"BraveSoftware\Brave-Browser\Application\brave.exe",
+    };
+    let roots = ["ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"];
+    let Some(exe) = roots
+        .iter()
+        .filter_map(std::env::var_os)
+        .map(|root| PathBuf::from(root).join(relative))
+        .find(|path| path.is_file())
+    else {
+        return false;
+    };
+    std::process::Command::new(exe)
+        .arg(extensions_url(browser))
+        .spawn()
+        .is_ok()
+}
+
+#[cfg(not(windows))]
+fn open_extensions_page(browser: BridgeBrowser) -> bool {
+    let program = match browser {
+        BridgeBrowser::Chrome => "google-chrome",
+        BridgeBrowser::Edge => "microsoft-edge",
+        BridgeBrowser::Brave => "brave-browser",
+    };
+    std::process::Command::new(program)
+        .arg(extensions_url(browser))
+        .spawn()
+        .is_ok()
 }
 
 #[cfg(test)]

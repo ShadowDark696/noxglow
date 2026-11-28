@@ -285,6 +285,13 @@ export interface PowerState {
   fullscreenApp: boolean;
 }
 
+export type BridgeBrowser = "chrome" | "edge" | "brave";
+
+export interface BridgeSetup {
+  path: string;
+  opened: boolean;
+}
+
 export interface MonitorInfo {
   id: string;
   name: string;
@@ -435,6 +442,7 @@ export interface CommandMap {
   reveal_in_folder: { args: { path: string }; result: void };
   sleep_timer: { args: { minutes: number | null }; result: void };
   monitors: { args: void; result: MonitorInfo[] };
+  bridge_setup: { args: { browser: BridgeBrowser }; result: BridgeSetup };
   stickers_list: { args: void; result: Sticker[] };
   sticker_add: { args: { spot?: StickerSpot }; result: Sticker | null };
   sticker_update: { args: { sticker: Sticker }; result: Sticker[] };

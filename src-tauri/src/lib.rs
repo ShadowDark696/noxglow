@@ -154,6 +154,7 @@ pub fn run() {
             commands::recording::record_audio_stop,
             commands::recording::record_save,
             commands::recording::record_ffmpeg_ready,
+            commands::extension::bridge_setup,
             commands::remote::remote_info,
             commands::remote::integrations_ready,
             commands::remote::integration_save,

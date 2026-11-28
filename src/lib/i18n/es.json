@@ -206,5 +206,17 @@
   "lyricShareFailed": "No se pudo enviar: {message}",
   "otherClip": "Otro videoclip",
   "otherClipBusy": "Buscando un clip…",
-  "otherClipNone": "No hay otros clips"
+  "otherClipNone": "No hay otros clips",
+  "bridgeWhy": "En Windows Noxglow ya ve lo que suena en tu navegador. La extensión suma tus playlists, el me gusta y letras más precisas.",
+  "bridgeBrowser": "Navegador",
+  "bridgeConnect": "Conectar navegador",
+  "bridgeFailed": "No se encontraron los archivos de la extensión. Reinstalá Noxglow.",
+  "bridgeStepOpened": "Se abrió la página de extensiones de tu navegador.",
+  "bridgeStepOpen": "Abrí {page} en tu navegador.",
+  "bridgeStepDev": "Activá «Modo de desarrollador» (arriba a la derecha).",
+  "bridgeStepLoad": "Tocá «Cargar descomprimida».",
+  "bridgeStepPaste": "En la ventana que se abre, pegá la ruta con Ctrl+V en la barra de arriba, Enter y «Seleccionar carpeta». Ya está copiada.",
+  "bridgeStepDone": "Listo: este cartel cambia solo a Conectada.",
+  "bridgeCopy": "Copiar ruta",
+  "bridgeCopied": "Copiada"
 }

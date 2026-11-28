@@ -242,6 +242,7 @@ export async function mockInvoke<K extends keyof CommandMap>(
     import_playlist: () => playlists,
     export_playlist: () => playlists.find((entry) => entry.id === input.playlistId)?.tracks.length ?? 0,
     monitors: () => [{ id: "primary", name: "Primary", primary: true }],
+    bridge_setup: () => ({ path: "C:/Users/you/AppData/Local/app.noxglow.desktop/bridge", opened: true }),
     local_add_folder: () => mockTracks.slice(0, 3),
     local_pick_folder: () => mockTracks.slice(0, 3),
     stickers_list: () => mockStickers,

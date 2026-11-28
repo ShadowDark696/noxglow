@@ -1,4 +1,5 @@
 import type {
+  BridgeBrowser,
   CommandMap,
   ConflictChoice,
   EventMap,
@@ -61,6 +62,7 @@ export const getSettings = () => invoke("get_settings");
 export const setSettings = (patch: CommandMap["set_settings"]["args"]["patch"]) =>
   invoke("set_settings", { patch });
 export const getMonitors = () => invoke("monitors");
+export const bridgeSetup = (browser: BridgeBrowser) => invoke("bridge_setup", { browser });
 export const playTrack = (track: CommandMap["play_track"]["args"]["track"]) =>
   invoke("play_track", { track });
 export const playAlbum = (albumId: string, source: CommandMap["play_album"]["args"]["source"]) =>

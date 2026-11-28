@@ -37,7 +37,13 @@
     "category": "Music",
     "shortDescription": "Light, lyrics and player for your desktop",
     "longDescription": "Noxglow turns your desktop into a stage for the music you are playing.",
-    "createUpdaterArtifacts": true
+    "createUpdaterArtifacts": true,
+    "resources": {
+      "../browser-extension/manifest.json": "browser-extension/manifest.json",
+      "../browser-extension/*.js": "browser-extension/",
+      "../browser-extension/popup.html": "browser-extension/popup.html",
+      "../browser-extension/lib/*": "browser-extension/lib/"
+    }
   },
   "plugins": {
     "updater": {

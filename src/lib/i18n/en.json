@@ -206,5 +206,17 @@
   "lyricShareFailed": "Could not send them: {message}",
   "otherClip": "Another video clip",
   "otherClipBusy": "Looking for a clip…",
-  "otherClipNone": "No other clips found"
+  "otherClipNone": "No other clips found",
+  "bridgeWhy": "On Windows Noxglow already sees what your browser plays. The extension adds your playlists, likes and tighter lyrics.",
+  "bridgeBrowser": "Browser",
+  "bridgeConnect": "Connect browser",
+  "bridgeFailed": "Extension files not found. Reinstall Noxglow.",
+  "bridgeStepOpened": "Your browser's extensions page is open.",
+  "bridgeStepOpen": "Open {page} in your browser.",
+  "bridgeStepDev": "Turn on “Developer mode” (top right).",
+  "bridgeStepLoad": "Click “Load unpacked”.",
+  "bridgeStepPaste": "In the window that opens, paste the path with Ctrl+V in the top bar, press Enter and “Select folder”. It is already copied.",
+  "bridgeStepDone": "Done: this card switches to Connected by itself.",
+  "bridgeCopy": "Copy path",
+  "bridgeCopied": "Copied"
 }
