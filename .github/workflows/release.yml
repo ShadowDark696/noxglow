@@ -99,8 +99,17 @@ jobs:
         with:
           path: assets
           merge-multiple: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: Updater manifest
-        run: python3 .github/latest_json.py assets "${GITHUB_REF_NAME}" > assets/latest.json
+        run: |
+          node scripts/updater-manifest.mjs \
+            --bundle-dir assets \
+            --base-url "https://github.com/ShadowDark696/noxglow/releases/download/${GITHUB_REF_NAME}" \
+            --version "${GITHUB_REF_NAME}" \
+            --notes docs/release-notes.md \
+            --out assets/latest.json
       - name: Draft release
         env:
           GH_TOKEN: ${{ github.token }}
