@@ -37,3 +37,24 @@ pub async fn local_pick_folder(
     .await
     .map_err(|error| AppError::Message(error.to_string()))?
 }
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn missing_folder_is_rejected() {
+        let error = crate::sources::local::folder("C:/noxglow-folder-that-does-not-exist")
+            .expect_err("missing folder");
+        assert_eq!(error.code(), "invalid-input");
+    }
+
+    #[test]
+    fn empty_folder_is_rejected() {
+        assert!(crate::sources::local::folder("").is_err());
+    }
+
+    #[test]
+    fn existing_folder_is_accepted() {
+        let dir = std::env::temp_dir();
+        assert!(crate::sources::local::folder(&dir.to_string_lossy()).is_ok());
+    }
+}

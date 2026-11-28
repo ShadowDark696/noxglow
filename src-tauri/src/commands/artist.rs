@@ -23,10 +23,7 @@ struct AudioDbArtist {
 #[tauri::command]
 pub async fn artist_page(state: State<'_, Arc<AppState>>, name: String) -> Result<ArtistPage> {
     let state = state.inner().clone();
-    let trimmed = name.trim();
-    if trimmed.is_empty() {
-        return Err(AppError::InvalidInput("artist name is empty".into()));
-    }
+    let trimmed = artist_name(&name)?;
     let top_songs = crate::sources::itunes_search::artist_songs(&state.http, trimmed, SONGS)
         .await
         .unwrap_or_default();
@@ -53,6 +50,14 @@ pub async fn artist_page(state: State<'_, Arc<AppState>>, name: String) -> Resul
     })
 }
 
+fn artist_name(name: &str) -> Result<&str> {
+    let trimmed = name.trim();
+    if trimmed.is_empty() {
+        return Err(AppError::InvalidInput("artist name is empty".into()));
+    }
+    Ok(trimmed)
+}
+
 async fn biography(client: &reqwest::Client, name: &str) -> Option<String> {
     let response = client
         .get(AUDIODB)
@@ -69,4 +74,20 @@ async fn biography(client: &reqwest::Client, name: &str) -> Option<String> {
         .find_map(|artist| artist.biography)
         .map(|text| text.trim().to_string())
         .filter(|text| !text.is_empty())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn artist_name_is_trimmed() {
+        assert_eq!(artist_name("  Aurora  ").expect("valid name"), "Aurora");
+    }
+
+    #[test]
+    fn blank_artist_name_is_rejected() {
+        let error = artist_name("   ").expect_err("blank name");
+        assert_eq!(error.code(), "invalid-input");
+    }
 }

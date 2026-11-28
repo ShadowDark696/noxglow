@@ -47,6 +47,16 @@ pub async fn lyrics_sync_ready(app: AppHandle) -> bool {
         .unwrap_or(false)
 }
 
+fn prepared_target(target_lang: &str) -> Result<String> {
+    let target = target_lang.trim().to_string();
+    if !crate::lyrics::translate::valid_target(&target) {
+        return Err(AppError::InvalidInput(
+            "translation target language is invalid".into(),
+        ));
+    }
+    Ok(target)
+}
+
 #[tauri::command]
 pub fn lyrics_translate_ready() -> bool {
     crate::lyrics::translate::configured()
@@ -59,12 +69,7 @@ pub async fn translate_lyrics(
     lines: Vec<LyricLine>,
     target_lang: String,
 ) -> Result<Vec<LyricLine>> {
-    let target = target_lang.trim().to_string();
-    if !crate::lyrics::translate::valid_target(&target) {
-        return Err(AppError::InvalidInput(
-            "translation target language is invalid".into(),
-        ));
-    }
+    let target = prepared_target(&target_lang)?;
     if lines.is_empty() {
         return Ok(lines);
     }
@@ -78,4 +83,25 @@ pub async fn translate_lyrics(
             .await?;
     crate::lyrics::translate::store(&app, &key, &translated)?;
     Ok(translated)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn target_language_is_trimmed() {
+        assert_eq!(prepared_target(" en ").expect("valid target"), "en");
+    }
+
+    #[test]
+    fn blank_target_is_an_error() {
+        let error = prepared_target("  ").expect_err("blank target");
+        assert_eq!(error.code(), "invalid-input");
+    }
+
+    #[test]
+    fn target_with_spaces_is_an_error() {
+        assert!(prepared_target("en us").is_err());
+    }
 }

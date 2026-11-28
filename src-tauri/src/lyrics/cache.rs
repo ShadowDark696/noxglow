@@ -43,3 +43,43 @@ pub fn key_for(artist: &str, title: &str, duration_ms: u64) -> String {
         duration_ms / 1000
     )
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn key_is_case_and_space_insensitive() {
+        assert_eq!(
+            key_for(" Aurora ", "Runaway", 123_000),
+            key_for("aurora", "runaway", 123_900)
+        );
+    }
+
+    #[test]
+    fn key_differs_per_song() {
+        assert_ne!(key_for("a", "b", 0), key_for("a", "c", 0));
+    }
+
+    #[test]
+    fn empty_cache_has_no_rows() {
+        let dir =
+            std::env::temp_dir().join(format!("noxglow-lyrics-{}", uuid::Uuid::new_v4().simple()));
+        std::fs::create_dir_all(&dir).expect("temp dir");
+        let db = dir.join("cache.db");
+        init(&db).expect("schema");
+        let connection = rusqlite::Connection::open(&db).expect("db");
+        let rows: i64 = connection
+            .query_row("SELECT COUNT(*) FROM lyrics_cache", [], |row| row.get(0))
+            .expect("count");
+        assert_eq!(rows, 0);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn corrupt_payload_is_ignored() {
+        let payload = "{not json";
+        let parsed = serde_json::from_str::<Lyrics>(payload);
+        assert!(parsed.is_err());
+    }
+}

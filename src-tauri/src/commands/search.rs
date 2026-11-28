@@ -28,6 +28,28 @@ pub async fn play_track(
     sources::play::play(&app, &state, &track)
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn eleven_character_ids_are_video_ids() {
+        assert!(is_video_id("dQw4w9WgXcQ"));
+        assert!(is_video_id("a_b-c_D1234"));
+    }
+
+    #[test]
+    fn short_ids_are_not_video_ids() {
+        assert!(!is_video_id("dQw4w9WgXc"));
+        assert!(!is_video_id(""));
+    }
+
+    #[test]
+    fn ids_with_spaces_are_not_video_ids() {
+        assert!(!is_video_id("dQw4w9WgX Q"));
+    }
+}
+
 fn is_video_id(id: &str) -> bool {
     id.len() == 11
         && id

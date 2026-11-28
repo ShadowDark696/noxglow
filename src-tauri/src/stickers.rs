@@ -245,3 +245,56 @@ fn trim(image: RgbaImage) -> RgbaImage {
     }
     image::imageops::crop_imm(&image, min_x, min_y, max_x - min_x + 1, max_y - min_y + 1).to_image()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Cursor;
+
+    fn cover() -> Vec<u8> {
+        let mut image = RgbaImage::from_pixel(40, 40, Rgba([250, 250, 250, 255]));
+        for y in 10..30 {
+            for x in 10..30 {
+                image.put_pixel(x, y, Rgba([200, 30, 40, 255]));
+            }
+        }
+        let mut bytes = Cursor::new(Vec::new());
+        image
+            .write_to(&mut bytes, image::ImageFormat::Png)
+            .expect("png encode");
+        bytes.into_inner()
+    }
+
+    #[test]
+    fn background_becomes_transparent() {
+        let mut image = RgbaImage::from_pixel(40, 40, Rgba([250, 250, 250, 255]));
+        for y in 10..30 {
+            for x in 10..30 {
+                image.put_pixel(x, y, Rgba([200, 30, 40, 255]));
+            }
+        }
+        clear_background(&mut image);
+        assert_eq!(image.get_pixel(0, 0)[3], 0);
+        assert_eq!(image.get_pixel(20, 20)[3], 255);
+    }
+
+    #[test]
+    fn subject_keeps_its_alpha() {
+        let cut = cutout(&cover()).expect("cutout");
+        let center = cut.get_pixel(cut.width() / 2, cut.height() / 2);
+        assert_eq!(center[3], 255);
+    }
+
+    #[test]
+    fn result_is_trimmed_to_the_subject() {
+        let cut = cutout(&cover()).expect("cutout");
+        assert!(cut.width() <= 24);
+        assert!(cut.height() <= 24);
+    }
+
+    #[test]
+    fn corrupt_image_is_a_typed_error() {
+        let error = cutout(b"definitely not a png").expect_err("corrupt image");
+        assert_eq!(error.code(), "image");
+    }
+}

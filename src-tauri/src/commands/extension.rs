@@ -148,3 +148,46 @@ pub fn extension_state(app: AppHandle) -> ExtensionSetup {
 pub fn extension_open_folder(app: AppHandle) -> Result<()> {
     open_folder(&app)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp_dir() -> PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("noxglow-ext-{}", uuid::Uuid::new_v4().simple()));
+        std::fs::create_dir_all(&dir).expect("temp dir");
+        dir
+    }
+
+    #[test]
+    fn manifest_version_is_read() {
+        let dir = temp_dir();
+        std::fs::write(dir.join(MANIFEST), "{\"version\":\"0.5.3\"}").expect("manifest");
+        assert_eq!(manifest_version(&dir), Some("0.5.3".into()));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn corrupt_manifest_has_no_version() {
+        let dir = temp_dir();
+        std::fs::write(dir.join(MANIFEST), "not json").expect("manifest");
+        assert_eq!(manifest_version(&dir), None);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn missing_manifest_has_no_version() {
+        let dir = temp_dir();
+        assert_eq!(manifest_version(&dir), None);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn manifest_without_version_has_no_version() {
+        let dir = temp_dir();
+        std::fs::write(dir.join(MANIFEST), "{\"name\":\"bridge\"}").expect("manifest");
+        assert_eq!(manifest_version(&dir), None);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}

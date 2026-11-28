@@ -15,7 +15,7 @@ pub enum Event {
     ArtistAlbums(Vec<Album>),
     UpNext(Vec<Track>),
     WallpaperMedia(Option<WallpaperMedia>),
-    Settings(Settings),
+    Settings(Box<Settings>),
     Power(PowerState),
     Conflict(Conflict),
     LyricSync(LyricSyncStatus),

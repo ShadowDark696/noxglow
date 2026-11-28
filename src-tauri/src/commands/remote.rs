@@ -117,3 +117,31 @@ pub fn open_web(url: String) -> Result<()> {
     std::process::Command::new("xdg-open").arg(&url).spawn()?;
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn field_values_are_trimmed() {
+        let mut values = HashMap::new();
+        values.insert("token".to_string(), "  abc  ".to_string());
+        assert_eq!(field(&values, "token"), "abc");
+    }
+
+    #[test]
+    fn missing_field_is_empty() {
+        assert_eq!(field(&HashMap::new(), "token"), "");
+    }
+
+    #[test]
+    fn plain_http_links_are_rejected() {
+        let error = open_web("http://example.com".into()).expect_err("http link");
+        assert_eq!(error.code(), "invalid-input");
+    }
+
+    #[test]
+    fn local_links_are_rejected() {
+        assert!(open_web("file:///C:/Windows".into()).is_err());
+    }
+}

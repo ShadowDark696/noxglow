@@ -118,9 +118,16 @@ pub fn set_volume_from(app: &AppHandle, volume: f64, _current: &NowPlaying) -> R
     set_volume_impl(app, &state, volume)
 }
 
+fn clamped_volume(volume: f64) -> f64 {
+    if volume.is_nan() {
+        return 0.0;
+    }
+    volume.clamp(0.0, 1.0)
+}
+
 fn set_volume_impl(app: &AppHandle, state: &AppState, volume: f64) -> Result<()> {
     let mut current = state.now_playing();
-    current.volume = volume.clamp(0.0, 1.0);
+    current.volume = clamped_volume(volume);
     current.updated_at = now_ms();
     if state.browser_is_active() {
         crate::media::browser_bridge::send_action(
@@ -265,4 +272,29 @@ pub async fn history_list(
 #[tauri::command]
 pub async fn history_clear(state: State<'_, Arc<AppState>>) -> Result<()> {
     crate::playlists::history::clear(state.inner())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn volume_above_one_is_clamped() {
+        assert_eq!(clamped_volume(4.2), 1.0);
+    }
+
+    #[test]
+    fn negative_volume_is_clamped() {
+        assert_eq!(clamped_volume(-1.5), 0.0);
+    }
+
+    #[test]
+    fn nan_volume_becomes_silence() {
+        assert_eq!(clamped_volume(f64::NAN), 0.0);
+    }
+
+    #[test]
+    fn volume_inside_range_is_kept() {
+        assert_eq!(clamped_volume(0.42), 0.42);
+    }
 }

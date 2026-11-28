@@ -25,7 +25,7 @@ pub async fn sleep_timer(
     if let Some(previous) = token {
         previous.cancel();
     }
-    let Some(minutes) = minutes else {
+    let Some(delay) = sleep_target(minutes) else {
         return Ok(());
     };
     let token = tokio_util::sync::CancellationToken::new();
@@ -35,12 +35,18 @@ pub async fn sleep_timer(
     tokio::spawn(async move {
         tokio::select! {
             _ = token.cancelled() => {}
-            _ = tokio::time::sleep(Duration::from_secs(minutes as u64 * 60)) => {
+            _ = tokio::time::sleep(delay) => {
                 let _ = crate::commands::media::pause_from(&app);
             }
         }
     });
     Ok(())
+}
+
+fn sleep_target(minutes: Option<u32>) -> Option<Duration> {
+    minutes
+        .filter(|value| *value > 0)
+        .map(|value| Duration::from_secs(value as u64 * 60))
 }
 
 #[tauri::command]
@@ -82,4 +88,24 @@ pub async fn wallpaper_add_video(
 #[tauri::command]
 pub async fn wallpaper_remove_video(app: tauri::AppHandle, path: String) -> Result<()> {
     crate::wallpaper::videos::remove(&app, &path)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn no_minutes_means_no_timer() {
+        assert_eq!(sleep_target(None), None);
+    }
+
+    #[test]
+    fn zero_minutes_cancels_the_timer() {
+        assert_eq!(sleep_target(Some(0)), None);
+    }
+
+    #[test]
+    fn minutes_become_a_delay() {
+        assert_eq!(sleep_target(Some(5)), Some(Duration::from_secs(300)));
+    }
 }

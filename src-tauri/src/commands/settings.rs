@@ -25,7 +25,7 @@ pub fn set_settings(
     if let Ok(mut slot) = state.settings.write() {
         *slot = current.clone();
     }
-    events::emit(&app, Event::Settings(current.clone()));
+    events::emit(&app, Event::Settings(Box::new(current.clone())));
     if let Err(error) = crate::hotkeys::reload(&app) {
         tracing::warn!(%error, "global shortcuts could not be reloaded");
     }
@@ -69,6 +69,42 @@ pub fn set_settings(
     Ok(current)
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn shortcut_patch_is_applied() {
+        let mut settings = Settings::default();
+        crate::settings::apply_patch(
+            &mut settings,
+            serde_json::json!({ "shortcuts": { "toggleLyrics": "Control+Alt+K" } }),
+        )
+        .expect("valid patch");
+        assert_eq!(settings.shortcuts.toggle_lyrics, "Control+Alt+K");
+        assert_eq!(settings.shortcuts.play_pause, "MediaPlayPause");
+    }
+
+    #[test]
+    fn patch_with_a_wrong_type_is_an_error() {
+        let mut settings = Settings::default();
+        let result = crate::settings::apply_patch(
+            &mut settings,
+            serde_json::json!({ "edge": "not an object" }),
+        );
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn source_patch_changes_only_the_source() {
+        let mut settings = Settings::default();
+        crate::settings::apply_patch(&mut settings, serde_json::json!({ "source": "local" }))
+            .expect("valid patch");
+        assert_eq!(settings.source, SourceId::Local);
+        assert!(settings.edge.enabled);
+    }
+}
+
 #[tauri::command]
 pub fn set_source(app: AppHandle, state: State<'_, Arc<AppState>>, source: SourceId) -> Result<()> {
     let state = state.inner().clone();
@@ -81,6 +117,6 @@ pub fn set_source(app: AppHandle, state: State<'_, Arc<AppState>>, source: Sourc
     if let Ok(mut slot) = state.settings.write() {
         *slot = current.clone();
     }
-    events::emit(&app, Event::Settings(current));
+    events::emit(&app, Event::Settings(Box::new(current)));
     Ok(())
 }

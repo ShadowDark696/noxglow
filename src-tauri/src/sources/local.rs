@@ -16,11 +16,16 @@ pub struct Indexed {
     pub tracks: Vec<Track>,
 }
 
-pub fn add_folder(state: &AppState, root: &str) -> Result<Vec<Track>> {
+pub fn folder(root: &str) -> Result<PathBuf> {
     let path = PathBuf::from(root);
     if !path.is_dir() {
         return Err(AppError::InvalidInput(format!("not a folder: {root}")));
     }
+    Ok(path)
+}
+
+pub fn add_folder(state: &AppState, root: &str) -> Result<Vec<Track>> {
+    let path = folder(root)?;
     let mut files = Vec::new();
     collect(&path, 0, &mut files);
     let mut tracks = Vec::new();
