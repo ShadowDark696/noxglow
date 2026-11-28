@@ -10,7 +10,7 @@
   "translate": "Traducir letra",
   "translateOff": "Apagado",
   "translateHint": "Cada línea se traduce cuando empieza la canción.",
-  "translateNeedsService": "La traducción necesita un servicio: poné NOXGLOW_TRANSLATE_ENDPOINT con un endpoint compatible con LibreTranslate y NOXGLOW_TRANSLATE_KEY si pide clave.",
+  "translateNeedsService": "La traducción necesita un servicio: pega arriba la URL de un servidor compatible con LibreTranslate, y su clave si la pide.",
   "localMusic": "Música local",
   "localMusicHint": "Indexá una carpeta con tus propios archivos. Aparecen como fuente Local y en la búsqueda.",
   "addFolder": "Agregar carpeta de música",

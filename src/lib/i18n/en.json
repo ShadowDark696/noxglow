@@ -10,7 +10,7 @@
   "translate": "Translate lyrics",
   "translateOff": "Off",
   "translateHint": "Each line is translated when the song starts.",
-  "translateNeedsService": "Translation needs a service: set NOXGLOW_TRANSLATE_ENDPOINT to a LibreTranslate-compatible endpoint and NOXGLOW_TRANSLATE_KEY if it asks for a key.",
+  "translateNeedsService": "Translation needs a service: paste the URL of a LibreTranslate-compatible server above, and its key if it asks for one.",
   "localMusic": "Local music",
   "localMusicHint": "Index a folder of your own files. They show up as the Local source and in search.",
   "addFolder": "Add music folder",
