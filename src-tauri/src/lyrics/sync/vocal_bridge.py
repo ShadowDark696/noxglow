@@ -11,6 +11,8 @@ ALIGN_MODEL = os.environ.get("NOXGLOW_ALIGN_MODEL", "small")
 RATE = 16000
 HOP = RATE // 50
 FRAME_S = HOP / RATE
+SILENCE_FRAMES = 4
+MIN_WORD_S = 0.15
 WORD = re.compile(r"[^\w']+", re.UNICODE)
 GOOD_MATCH = 0.45
 WINDOW_MS = 4000.0
@@ -226,27 +228,6 @@ def whisper_lines(vocals, lines, synced):
     return [as_tuples(segment.words, 0.0) for segment in result.segments]
 
 
-def hold_notes(aligned, starts=None):
-    for index, words in enumerate(aligned):
-        if not words:
-            continue
-        for position in range(len(words) - 1):
-            word, begin, finish, score = words[position]
-            words[position] = (word, begin, max(finish, words[position + 1][1]), score)
-        following = next((later[0][1] for later in aligned[index + 1 :] if later), None)
-        if starts is not None and index + 1 < len(starts):
-            following = (
-                starts[index + 1]
-                if following is None
-                else min(following, starts[index + 1])
-            )
-        word, begin, finish, score = words[-1]
-        limit = (
-            finish + 4.0 if following is None else min(following - 0.05, finish + 4.0)
-        )
-        words[-1] = (word, begin, max(finish, limit), score)
-
-
 def envelope(vocals):
     import numpy
 
@@ -277,40 +258,94 @@ def voiced_share(level, floor, low, high):
     return float((part > floor).mean()) if len(part) else 0.0
 
 
-def trusted_line(words, start, level, floor):
+def voiced_until(level, floor, moment, limit):
+    index = int(moment / FRAME_S)
+    stop = min(len(level), int(limit / FRAME_S))
+    quiet = 0
+    last = index
+    while index < stop and quiet <= SILENCE_FRAMES:
+        if level[index] > floor:
+            last = index
+            quiet = 0
+        else:
+            quiet += 1
+        index += 1
+    return min(limit, max(moment, (last + 1) * FRAME_S))
+
+
+def hold_notes(aligned, starts, level, floor):
+    for index, words in enumerate(aligned):
+        if not words:
+            continue
+        for position in range(len(words) - 1):
+            word, begin, finish, score = words[position]
+            following = words[position + 1][1]
+            words[position] = (
+                word,
+                begin,
+                voiced_until(level, floor, finish, following),
+                score,
+            )
+        following = next((later[0][1] for later in aligned[index + 1 :] if later), None)
+        if index + 1 < len(starts):
+            following = (
+                starts[index + 1]
+                if following is None
+                else min(following, starts[index + 1])
+            )
+        word, begin, finish, score = words[-1]
+        limit = (
+            finish + 4.0 if following is None else min(following - 0.05, finish + 4.0)
+        )
+        words[-1] = (
+            word,
+            begin,
+            voiced_until(level, floor, finish, max(finish, limit)),
+            score,
+        )
+
+
+def located(words, start, level, floor):
     heard = [word for word in words if word[3] > 0]
     if len(heard) < max(1, len(words) // 2):
-        return False
+        return None
     first = heard[0][1]
-    span = max(word[2] for word in heard) - first
-    if span / len(words) < 0.12:
-        return False
-    return (
-        first - start <= 2.0
-        or voiced_share(level, floor, start + 0.3, first - 0.3) < 0.5
-    )
+    if (
+        first - start > 2.0
+        and voiced_share(level, floor, start + 0.3, first - 0.3) >= 0.75
+    ):
+        return None
+    return first, max(word[2] for word in heard) - first
 
 
-def place_words(vocals, lines, aligned):
-    level, floor = envelope(vocals)
+def place_words(lines, aligned, level, floor):
     marks = onsets(level, floor)
-    for index, (line, words) in enumerate(zip(lines, aligned)):
-        if not words or not trusted_line(words, line["start"] / 1000.0, level, floor):
+    starts = [line["start"] / 1000.0 for line in lines]
+    for index, words in enumerate(aligned):
+        found = located(words, starts[index], level, floor) if words else None
+        if found is None:
             aligned[index] = []
             continue
+        first, span = found
+        earlier = [mark for mark in marks if first - 0.6 <= mark <= first]
+        onset = max(earlier) if earlier else first
+        if span / len(words) < MIN_WORD_S:
+            aligned[index] = []
+            if onset - starts[index] > 1.0:
+                starts[index] = onset
+            continue
         word, begin, finish, score = words[0]
-        earlier = [mark for mark in marks if begin - 0.6 <= mark <= begin]
-        if earlier:
-            words[0] = (word, max(earlier), finish, score)
+        words[0] = (word, min(begin, onset), finish, score)
+    return starts
 
 
-def line_end(lines, index):
-    if index + 1 < len(lines):
-        return lines[index + 1]["start"] - 50.0
+def line_end(starts, lines, index):
+    if index + 1 < len(starts):
+        return starts[index + 1] * 1000.0 - 50.0
     return line_span(lines[index], len(lines[index]["text"].split()))[1]
 
 
-def aligned_result(lines, aligned, minimum, keep_starts=False):
+def aligned_result(lines, aligned, minimum, starts=None):
     output = []
     scores = []
     instant = 0
@@ -322,12 +357,12 @@ def aligned_result(lines, aligned, minimum, keep_starts=False):
             timed.append(
                 {"startMs": begin * 1000.0, "endMs": finish * 1000.0, "text": word}
             )
-        if not timed and not keep_starts:
+        if not timed and starts is None:
             continue
-        start = timed[0]["startMs"] if timed else line["start"]
-        if keep_starts:
-            start = min(start, line["start"])
-        end = timed[-1]["endMs"] if timed else line_end(lines, index)
+        start = timed[0]["startMs"] if timed else starts[index] * 1000.0
+        if starts is not None:
+            start = min(start, starts[index] * 1000.0)
+        end = timed[-1]["endMs"] if timed else line_end(starts, lines, index)
         output.append(
             {"startMs": start, "endMs": end, "text": line["text"], "words": timed}
         )
@@ -338,17 +373,18 @@ def aligned_result(lines, aligned, minimum, keep_starts=False):
 
 
 def aligned_lines(vocals, lines, synced):
+    level, floor = envelope(vocals)
     if synced and installed("torchaudio"):
         aligned = ctc_lines(vocals, lines)
         raw = aligned_result(lines, aligned, 0.5)
-        place_words(vocals, lines, aligned)
-        hold_notes(aligned, [line["start"] / 1000.0 for line in lines])
-        return aligned_result(lines, aligned, 0.0, keep_starts=True)[0], raw[1], raw[2]
+        starts = place_words(lines, aligned, level, floor)
+        hold_notes(aligned, starts, level, floor)
+        return aligned_result(lines, aligned, 0.0, starts)[0], raw[1], raw[2]
     if installed("stable_whisper"):
         aligned = whisper_lines(vocals, lines, synced)
         if aligned is not None:
             raw = aligned_result(lines, aligned, 0.35)
-            hold_notes(aligned)
+            hold_notes(aligned, [], level, floor)
             return aligned_result(lines, aligned, 0.0)[0], raw[1], raw[2]
     return None
 
