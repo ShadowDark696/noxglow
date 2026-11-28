@@ -24,6 +24,18 @@
   let timer: ReturnType<typeof setTimeout> | undefined;
   let loading = $state(false);
   let ticket = 0;
+  let filter = $state<"all" | "songs" | "artists" | "albums">("all");
+  const filters = ["all", "songs", "artists", "albums"] as const;
+  const filterNames = { all: "All", songs: "Songs", artists: "Artists", albums: "Albums" };
+  const topMix = $derived(
+    result
+      ? [
+          ...result.artists.slice(0, 1).map((artist) => ({ kind: "artist" as const, artist })),
+          ...result.albums.slice(0, 2).map((album) => ({ kind: "album" as const, album })),
+          ...result.top.slice(0, 7).map((track) => ({ kind: "song" as const, track })),
+        ]
+      : [],
+  );
 
   const source = $derived(settingsState.current?.source ?? "auto");
   const shownSource = $derived(source === "auto" ? (nowPlaying.track?.source ?? "ytmusic") : source);
@@ -93,25 +105,59 @@
       in:popIn={{ origin: "bottom center" }}
       out:popOut
     >
-      {#if result.top.length > 0}
+      <div class="chips">
+        {#each filters as option (option)}
+          <button type="button" class="chip" class:on={filter === option} onclick={() => (filter = option)}>
+            {filterNames[option]}
+          </button>
+        {/each}
+      </div>
+      {#if filter === "all" && topMix.length > 0}
         <h4>{t("topResults")}</h4>
         <div class="row">
-          {#each result.top.slice(0, 10) as track, index (track.id)}
-            <button class="card nx-item" style:--k={index} onclick={() => pick(() => playTrack(track))}>
-              <span class="art">
-                <Cover url={track.artworkUrl} title={track.title} radius={scaled(12)} />
-                <span class="play"><Icon name="play" size={scaled(16)} filled /></span>
-              </span>
-              <b>{track.title}</b>
-              <i>Song · {track.artist}</i>
-            </button>
+          {#each topMix as entry, index (index)}
+            {#if entry.kind === "artist"}
+              <button
+                class="card artist nx-item"
+                style:--k={index}
+                title={entry.artist.name}
+                onclick={() => openArtist(entry.artist.name)}
+              >
+                <Cover url={entry.artist.imageUrl || null} title={entry.artist.name} radius={999} />
+                <b>{entry.artist.name}</b>
+                <i>Artist</i>
+              </button>
+            {:else if entry.kind === "album"}
+              <button
+                class="card nx-item"
+                style:--k={index}
+                onclick={() => pick(() => playAlbum(entry.album.id, source))}
+              >
+                <Cover url={entry.album.artworkUrl || null} title={entry.album.title} radius={scaled(12)} />
+                <b>{entry.album.title}</b>
+                <i>{albumSubtitle(entry.album.year, entry.album.kind)}</i>
+              </button>
+            {:else}
+              <button
+                class="card nx-item"
+                style:--k={index}
+                onclick={() => pick(() => playTrack(entry.track))}
+              >
+                <span class="art">
+                  <Cover url={entry.track.artworkUrl} title={entry.track.title} radius={scaled(12)} />
+                  <span class="play"><Icon name="play" size={scaled(16)} filled /></span>
+                </span>
+                <b>{entry.track.title}</b>
+                <i>Song · {entry.track.artist}</i>
+              </button>
+            {/if}
           {/each}
         </div>
       {/if}
-      {#if result.artists.length > 0}
+      {#if (filter === "all" || filter === "artists") && result.artists.length > 0}
         <h4>{t("artists")}</h4>
         <div class="row">
-          {#each result.artists.slice(0, 10) as artist, index (artist.id)}
+          {#each result.artists.slice(0, filter === "artists" ? 12 : 8) as artist, index (artist.id)}
             <button
               class="card artist nx-item"
               style:--k={index + 2}
@@ -124,10 +170,26 @@
           {/each}
         </div>
       {/if}
-      {#if result.albums.length > 0}
+      {#if (filter === "all" || filter === "songs") && result.top.length > 0}
+        <h4>Songs</h4>
+        <div class="songs">
+          {#each result.top.slice(0, filter === "songs" ? 25 : 6) as track (track.id)}
+            <button class="song nx-item" onclick={() => pick(() => playTrack(track))}>
+              <Cover url={track.artworkUrl} title={track.title} radius={scaled(8)} />
+              <span><b>{track.title}</b><small>{track.artist}</small></span>
+              <small>
+                {track.durationMs > 0
+                  ? `${Math.floor(track.durationMs / 60000)}:${String(Math.floor(track.durationMs / 1000) % 60).padStart(2, "0")}`
+                  : ""}
+              </small>
+            </button>
+          {/each}
+        </div>
+      {/if}
+      {#if (filter === "all" || filter === "albums") && result.albums.length > 0}
         <h4>{t("albums")}</h4>
         <div class="row">
-          {#each result.albums.slice(0, 10) as album, index (album.id)}
+          {#each result.albums.slice(0, 12) as album, index (album.id)}
             <button
               class="card nx-item"
               style:--k={index + 4}
@@ -145,6 +207,62 @@
 </div>
 
 <style>
+  .chips {
+    display: flex;
+    gap: calc(6 * var(--u, 1px));
+  }
+
+  .chip {
+    padding: calc(5 * var(--u, 1px)) calc(12 * var(--u, 1px));
+    border: 0;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.1);
+    color: rgba(255, 255, 255, 0.8);
+    font: inherit;
+    font-size: calc(12 * var(--u, 1px));
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .chip.on {
+    background: #fff;
+    color: #111;
+  }
+
+  .songs {
+    display: grid;
+    gap: calc(2 * var(--u, 1px));
+  }
+
+  .song {
+    display: grid;
+    grid-template-columns: calc(40 * var(--u, 1px)) 1fr auto;
+    align-items: center;
+    gap: calc(10 * var(--u, 1px));
+    padding: calc(5 * var(--u, 1px));
+    border: 0;
+    border-radius: calc(10 * var(--u, 1px));
+    background: transparent;
+    color: #fff;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .song:hover {
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  .song span {
+    display: grid;
+    min-width: 0;
+  }
+
+  .song small {
+    color: rgba(255, 255, 255, 0.5);
+    font-size: calc(11.5 * var(--u, 1px));
+  }
+
   .search {
     position: relative;
   }
