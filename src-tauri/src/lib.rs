@@ -120,6 +120,7 @@ pub fn run() {
             commands::queue::queue_remove,
             commands::local::local_add_folder,
             commands::local::local_pick_folder,
+            commands::reveal::reveal_in_folder,
             commands::system::sleep_timer,
             commands::system::monitors,
             commands::system::open_settings,

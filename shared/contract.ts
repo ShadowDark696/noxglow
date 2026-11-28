@@ -423,6 +423,7 @@ export interface CommandMap {
   playlists_web_sync: { args: void; result: Playlist[] };
   local_add_folder: { args: { path: string }; result: Track[] };
   local_pick_folder: { args: void; result: Track[] };
+  reveal_in_folder: { args: { path: string }; result: void };
   sleep_timer: { args: { minutes: number | null }; result: void };
   monitors: { args: void; result: MonitorInfo[] };
   stickers_list: { args: void; result: Sticker[] };

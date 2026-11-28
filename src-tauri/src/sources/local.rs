@@ -179,6 +179,23 @@ pub fn up_next(state: &AppState, track: &Track) -> Vec<Track> {
         .collect()
 }
 
+pub fn is_indexed(state: &AppState, path: &Path) -> bool {
+    let Ok(connection) = state.db() else {
+        return false;
+    };
+    let Ok(mut statement) = connection.prepare("SELECT path FROM local_tracks") else {
+        return false;
+    };
+    let Ok(rows) = statement.query_map([], |row| row.get::<_, String>(0)) else {
+        return false;
+    };
+    let stored: Vec<String> = rows.flatten().collect();
+    let wanted = path.to_string_lossy().to_lowercase();
+    stored
+        .iter()
+        .any(|entry| Path::new(entry) == path || entry.to_lowercase() == wanted)
+}
+
 pub fn path_for(state: &AppState, track_id: &str) -> Option<PathBuf> {
     let connection = state.db().ok()?;
     let mut statement = connection

@@ -10,6 +10,7 @@ pub mod playlists;
 pub mod queue;
 pub mod recording;
 pub mod remote;
+pub mod reveal;
 pub mod search;
 pub mod settings;
 pub mod stickers;
