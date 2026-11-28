@@ -3,6 +3,7 @@ pub mod analyzer;
 pub mod app_tap;
 pub mod capture;
 mod fft;
+pub mod offline;
 
 use crate::contract::BeatFrame;
 use crate::events::{self, Event};

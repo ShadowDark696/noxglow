@@ -145,6 +145,13 @@ pub struct BeatFrame {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct TrackAnalysis {
+    pub bpm: Option<f32>,
+    pub energy: Vec<f32>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct CoverPalette {
     pub colors: Vec<String>,
     pub accent: String,

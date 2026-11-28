@@ -1,5 +1,6 @@
 pub mod art;
 pub mod artist;
+pub mod audio;
 pub mod curtain;
 pub mod extension;
 pub mod local;

@@ -33,6 +33,11 @@ export interface Palette {
   light: string;
 }
 
+export interface TrackAnalysis {
+  bpm: number | null;
+  energy: number[];
+}
+
 export interface CoverPalette {
   colors: string[];
   accent: string;
@@ -386,6 +391,7 @@ export interface CommandMap {
   history_clear: { args: void; result: void };
   search: { args: { query: string; source: SourceId }; result: SearchResult };
   cover_palette: { args: { imagePath: string }; result: CoverPalette };
+  analyze_track: { args: { path: string }; result: TrackAnalysis };
   play_track: { args: { track: Track }; result: void };
   play_album: { args: { albumId: string; source: SourceId }; result: void };
   queue_reorder: { args: { from: number; to: number }; result: Track[] };
