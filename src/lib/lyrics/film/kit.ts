@@ -1,3 +1,4 @@
+import type { FilmEffect } from "./fx";
 import type { LyricLine } from "@shared/contract";
 
 export interface FilmWord {
@@ -36,6 +37,7 @@ export interface FilmLook {
   name: string;
   fonts: string[];
   draw: (frame: FilmFrame) => void;
+  effects?: FilmEffect[];
 }
 
 export interface Ink {

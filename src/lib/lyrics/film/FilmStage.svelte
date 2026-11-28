@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { FilmFx } from "./fx";
   import type { LyricLine } from "@shared/contract";
   import { onMount } from "svelte";
   import { seeded, toFilmLines, type FilmLook } from "./kit";
@@ -18,6 +19,8 @@
   onMount(() => {
     const context = canvas.getContext("2d");
     if (!context) return;
+    let fx: FilmFx | null = null;
+    let paper: HTMLCanvasElement | null = null;
     let frame = requestAnimationFrame(function draw() {
       const ratio = window.devicePixelRatio || 1;
       const width = canvas.clientWidth;
@@ -26,18 +29,36 @@
         canvas.width = Math.round(width * ratio);
         canvas.height = Math.round(height * ratio);
       }
-      context.setTransform(ratio, 0, 0, ratio, 0, 0);
-      context.clearRect(0, 0, width, height);
-      look.draw({
+      const effects = look.effects;
+      if (effects?.length && !fx) {
+        fx = new FilmFx();
+        paper = document.createElement("canvas");
+      }
+      const useFx = Boolean(effects?.length && fx && paper);
+      if (useFx && (paper!.width !== canvas.width || paper!.height !== canvas.height)) {
+        paper!.width = canvas.width;
+        paper!.height = canvas.height;
+      }
+      const target = useFx ? paper!.getContext("2d")! : context;
+      target.setTransform(ratio, 0, 0, ratio, 0, 0);
+      target.clearRect(0, 0, width, height);
+      const filmFrame = {
         time: positionMs / 1000,
         width,
         height,
         unit: Math.min(width, height),
         size,
         lines: filmLines,
-        context,
+        context: target,
         rand,
-      });
+      };
+      look.draw(filmFrame);
+      if (useFx) {
+        fx!.run(paper!, effects!, filmFrame);
+        context.setTransform(1, 0, 0, 1, 0, 0);
+        context.clearRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(fx!.canvas, 0, 0);
+      }
       frame = requestAnimationFrame(draw);
     });
     return () => cancelAnimationFrame(frame);
