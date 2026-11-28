@@ -34,7 +34,7 @@
     ticker: "ticker",
   };
 
-  const rainbow = new Set(["rainbow", "confetti", "fireworks", "led", "leaks"]);
+  const rainbow = new Set(["rainbow", "confetti", "fireworks", "leaks"]);
   const slow = new Set(["breath", "aura", "lava", "smoke", "leaks"]);
   const glyphs: Record<string, string> = {
     hearts: "♥",
@@ -93,6 +93,10 @@
         {:else if kind === "bars"}
           {#each [0, 1, 2, 3, 4, 5, 6] as bar (bar)}
             <i class="bar" style:--p={bar}></i>
+          {/each}
+        {:else if kind === "led"}
+          {#each [0, 1, 2, 3, 4, 5, 6, 7, 8] as column (column)}
+            <i class="seg" style:--p={column}></i>
           {/each}
         {:else if kind === "ticker"}
           <i class="words">you spin me right round</i>
@@ -365,17 +369,36 @@
     }
   }
 
-  .screen.led::before {
-    content: "";
+  .seg {
     position: absolute;
-    inset: 3px;
-    border: 4px dotted var(--glow);
-    border-radius: 8px;
-    filter: drop-shadow(0 0 3px var(--glow)) drop-shadow(0 0 7px var(--glow));
+    bottom: 5px;
+    left: calc(7% + var(--p) * 9.8%);
+    width: 7.4%;
+    height: 72%;
+    background: repeating-linear-gradient(
+      to top,
+      color-mix(in srgb, var(--glow) 16%, transparent) 0 3px,
+      transparent 3px 5px
+    );
   }
 
-  .screen.led {
-    box-shadow: inset 0 0 16px 2px var(--glow);
+  .seg::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to top, var(--glow) 55%, color-mix(in srgb, var(--glow) 40%, #fff) 100%);
+    mask: repeating-linear-gradient(to top, #000 0 3px, transparent 3px 5px);
+    filter: drop-shadow(0 0 2px var(--glow));
+    clip-path: inset(80% 0 0 0);
+    animation: meter 1.1s steps(6, jump-none) infinite alternate;
+    animation-delay: calc(var(--p) * -0.37s);
+    animation-duration: calc(0.7s + mod(var(--p) * 0.23s, 0.6s));
+  }
+
+  @keyframes meter {
+    to {
+      clip-path: inset(12% 0 0 0);
+    }
   }
 
   .words {
@@ -401,7 +424,8 @@
   }
 
   .tile:not(:hover):not(.active) .screen,
-  .tile:not(:hover):not(.active) .screen * {
+  .tile:not(:hover):not(.active) .screen *,
+  .tile:not(:hover):not(.active) .screen *::after {
     animation-play-state: paused;
   }
 
