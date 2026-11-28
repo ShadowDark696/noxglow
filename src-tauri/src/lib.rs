@@ -38,7 +38,7 @@ pub fn run() {
     let _ = rustls::crypto::ring::default_provider().install_default();
     let _log_guard = logs::init();
 
-    tauri::Builder::default()
+    let started = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             crate::windows::show_desktop(app);
         }))
@@ -135,6 +135,9 @@ pub fn run() {
             commands::remote::lastfm_login_finish,
             commands::remote::open_web,
         ])
-        .run(tauri::generate_context!())
-        .expect("noxglow failed to start");
+        .run(tauri::generate_context!());
+    if let Err(error) = started {
+        tracing::error!(%error, "noxglow failed to start");
+        std::process::exit(1);
+    }
 }

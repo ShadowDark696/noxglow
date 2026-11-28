@@ -70,3 +70,37 @@ impl From<&str> for AppError {
         Self::Message(value.to_string())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn errors_reach_the_frontend_with_code_and_message() {
+        let error = AppError::NotConfigured("lastfm".into());
+        let payload = serde_json::to_value(&error).expect("serialize");
+        assert_eq!(payload["code"], "not-configured");
+        assert_eq!(payload["message"], "source not configured: lastfm");
+    }
+
+    #[test]
+    fn io_errors_keep_their_kind() {
+        let error: AppError = std::io::Error::new(std::io::ErrorKind::NotFound, "gone").into();
+        assert_eq!(error.code(), "io");
+        assert!(error.to_string().contains("gone"));
+    }
+
+    #[test]
+    fn network_errors_are_marked() {
+        let _ = rustls::crypto::ring::default_provider().install_default();
+        let error = AppError::Network(
+            reqwest::Client::builder()
+                .build()
+                .expect("client")
+                .get("not a url")
+                .build()
+                .expect_err("invalid url"),
+        );
+        assert_eq!(error.code(), "network");
+    }
+}
