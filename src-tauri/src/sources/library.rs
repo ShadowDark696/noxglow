@@ -17,28 +17,57 @@ fn under_root(path: &str, root: &Path) -> bool {
     Path::new(path).starts_with(root)
 }
 
-fn prune(connection: &rusqlite::Connection, root: &Path) -> Result<usize> {
+#[derive(Debug, Default)]
+pub struct ScanSummary {
+    pub indexed: usize,
+    pub added: Vec<Track>,
+    pub removed: Vec<String>,
+}
+
+impl ScanSummary {
+    fn payload(&self) -> serde_json::Value {
+        serde_json::json!({
+            "tracks": self.indexed,
+            "added": self.added,
+            "removed": self.removed,
+        })
+    }
+}
+
+fn prune(connection: &rusqlite::Connection, root: &Path) -> Result<Vec<String>> {
     let mut statement = connection.prepare("SELECT id, path FROM local_tracks")?;
     let rows = statement.query_map([], |row| {
         Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
     })?;
-    let mut removed = 0;
+    let mut removed = Vec::new();
     for row in rows.flatten() {
         if under_root(&row.1, root) && !Path::new(&row.1).is_file() {
-            connection.execute("DELETE FROM local_tracks WHERE id = ?1", [row.0])?;
-            removed += 1;
+            connection.execute("DELETE FROM local_tracks WHERE id = ?1", [&row.0])?;
+            removed.push(row.0);
         }
     }
     Ok(removed)
 }
 
-pub fn scan_root(state: &AppState, root: &Path) -> Result<usize> {
+fn known(connection: &rusqlite::Connection, id: &str) -> bool {
+    connection
+        .query_row("SELECT 1 FROM local_tracks WHERE id = ?1", [id], |_| Ok(()))
+        .is_ok()
+}
+
+pub fn scan_root(state: &AppState, root: &Path) -> Result<ScanSummary> {
+    if !root.is_dir() {
+        return Err(AppError::InvalidInput(
+            "the library folder is not available right now".into(),
+        ));
+    }
     let mut files = Vec::new();
     local::collect(root, 0, &mut files);
-    let mut indexed = 0;
+    let mut summary = ScanSummary::default();
     let connection = state.db()?;
     for file in files {
         if let Some(track) = local::read_track(state, &file) {
+            let is_new = !known(&connection, &track.id);
             let payload = serde_json::to_string(&track)?;
             connection.execute(
                 "INSERT INTO local_tracks (id, path, payload, added_at) VALUES (?1, ?2, ?3, ?4)
@@ -50,12 +79,21 @@ pub fn scan_root(state: &AppState, root: &Path) -> Result<usize> {
                     crate::state::now_ms()
                 ],
             )?;
-            indexed += 1;
+            summary.indexed += 1;
+            if is_new {
+                summary.added.push(track);
+            }
         }
     }
-    let removed = prune(&connection, root)?;
-    tracing::info!(indexed, removed, root = %root.display(), "library scanned");
-    Ok(indexed)
+    summary.removed = prune(&connection, root)?;
+    tracing::info!(
+        indexed = summary.indexed,
+        added = summary.added.len(),
+        removed = summary.removed.len(),
+        root = %root.display(),
+        "library scanned"
+    );
+    Ok(summary)
 }
 
 pub fn search(state: &AppState, query: &str) -> Vec<Track> {
@@ -105,9 +143,13 @@ pub fn watch(app: &AppHandle, state: Arc<AppState>, root: PathBuf) -> Result<()>
                 std::thread::sleep(DEBOUNCE);
                 while receiver.try_recv().is_ok() {}
                 let state = app.state::<Arc<AppState>>().inner().clone();
-                let result = scan_root(&state, &root);
-                if let Ok(count) = result {
-                    let _ = app.emit(EVENT, serde_json::json!({ "tracks": count }));
+                match scan_root(&state, &root) {
+                    Ok(summary) => {
+                        let _ = app.emit(EVENT, summary.payload());
+                    }
+                    Err(error) => {
+                        tracing::warn!(%error, root = %root.display(), "library folder unreachable");
+                    }
                 }
             }
             Err(RecvTimeoutError::Timeout) => continue,
@@ -126,13 +168,13 @@ pub async fn scan_library(
     let state = state.inner().clone();
     let root = local::folder(&path)?;
     let folder = root.clone();
-    let count = tokio::task::spawn_blocking(move || scan_root(&state, &folder))
+    let summary = tokio::task::spawn_blocking(move || scan_root(&state, &folder))
         .await
         .map_err(|error| AppError::Message(error.to_string()))??;
     watch(&app, state_from_app(&app)?, root.clone())?;
-    app.emit(EVENT, serde_json::json!({ "tracks": count }))
+    app.emit(EVENT, summary.payload())
         .map_err(|error| AppError::Message(error.to_string()))?;
-    Ok(count)
+    Ok(summary.indexed)
 }
 
 fn state_from_app(app: &AppHandle) -> Result<Arc<AppState>> {
@@ -163,6 +205,65 @@ mod tests {
         let root = Path::new("C:/music");
         assert!(under_root("C:/music/album/song.mp3", root));
         assert!(!under_root("C:/other/song.mp3", root));
+    }
+
+    fn memory() -> rusqlite::Connection {
+        let connection = rusqlite::Connection::open_in_memory().expect("db");
+        connection
+            .execute_batch(
+                "CREATE TABLE local_tracks (
+                    id TEXT PRIMARY KEY,
+                    path TEXT NOT NULL,
+                    payload TEXT NOT NULL,
+                    added_at INTEGER NOT NULL
+                );",
+            )
+            .expect("schema");
+        connection
+    }
+
+    #[test]
+    fn prune_reports_every_removed_id() {
+        let connection = memory();
+        let root = temp_root("prune");
+        let gone = root.join("gone.mp3");
+        let outside = std::env::temp_dir().join("noxglow-outside.mp3");
+        fs::write(&outside, b"x").expect("outside file");
+        for (id, path) in [
+            ("local:gone", gone.to_string_lossy().to_string()),
+            ("local:outside", outside.to_string_lossy().to_string()),
+        ] {
+            connection
+                .execute(
+                    "INSERT INTO local_tracks (id, path, payload, added_at) VALUES (?1, ?2, ?3, 0)",
+                    rusqlite::params![id, path, "{}"],
+                )
+                .expect("insert");
+        }
+        let removed = prune(&connection, &root).expect("prune");
+        assert_eq!(removed, vec!["local:gone".to_string()]);
+        assert!(!known(&connection, "local:gone"));
+        assert!(known(&connection, "local:outside"));
+        fs::remove_file(&outside).ok();
+        fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn summary_payload_carries_what_changed() {
+        let summary = ScanSummary {
+            indexed: 3,
+            added: Vec::new(),
+            removed: vec!["local:gone".into()],
+        };
+        let payload = summary.payload();
+        assert_eq!(payload["tracks"], 3);
+        assert_eq!(payload["removed"][0], "local:gone");
+        assert!(payload["added"].as_array().is_some());
+    }
+
+    #[test]
+    fn a_disconnected_folder_is_an_error() {
+        assert!(local::folder("C:/noxglow-folder-that-is-not-there").is_err());
     }
 
     #[test]
