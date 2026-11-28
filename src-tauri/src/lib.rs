@@ -23,6 +23,7 @@ use std::sync::Arc;
 use tauri::Manager;
 
 mod logs;
+mod single;
 
 pub use contract::*;
 
@@ -40,8 +41,8 @@ pub fn run() {
     logs::init();
 
     let started = tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            crate::windows::show_desktop(app);
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            crate::single::handle(app, &args);
         }))
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
@@ -66,6 +67,7 @@ pub fn run() {
             crate::wallpaper::spawn_replay(app.handle().clone());
             crate::media::browser_bridge::spawn(app.handle().clone());
             crate::hotkeys::install(app.handle())?;
+            crate::single::handle_startup(app.handle());
             tracing::info!("noxglow backend ready");
             tracing::info!(
                 elapsed_ms = started_at.elapsed().as_millis(),
