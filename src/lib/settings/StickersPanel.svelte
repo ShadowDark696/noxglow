@@ -2,6 +2,8 @@
   import type { Sticker, StickerSpot } from "@shared/contract";
   import { onMount } from "svelte";
   import { t } from "@/lib/i18n/index.svelte";
+  import { open } from "@tauri-apps/plugin-dialog";
+  import { cutSticker } from "@/lib/ipc/client";
   import Dropdown from "@/lib/ui/Dropdown.svelte";
   import {
     addNewSticker,
@@ -28,6 +30,26 @@
     isAdding = true;
     await addNewSticker(spot);
     isAdding = false;
+  }
+
+  let cutState = $state<"idle" | "busy" | "failed">("idle");
+  let cutPath = $state("");
+
+  async function cut(): Promise<void> {
+    const picked = await open({
+      multiple: false,
+      directory: false,
+      filters: [{ name: "Image", extensions: ["png", "jpg", "jpeg", "webp", "bmp"] }],
+    }).catch(() => null);
+    if (typeof picked !== "string") return;
+    cutState = "busy";
+    cutPath = "";
+    await cutSticker(picked)
+      .then((path) => {
+        cutPath = path;
+        cutState = "idle";
+      })
+      .catch(() => (cutState = "failed"));
   }
 
   function label(sticker: Sticker): string {
@@ -66,10 +88,18 @@
     <button type="button" class="action" disabled={isAdding} onclick={add}>
       {isAdding ? t("working") : t("addSticker")}
     </button>
+    <button type="button" class="action" disabled={cutState === "busy"} onclick={cut}>
+      {cutState === "busy" ? t("working") : t("cutSticker")}
+    </button>
     {#if stickers.items.length > 0}
       <button type="button" class="action" onclick={() => clearAllStickers()}>{t("clearStickers")}</button>
     {/if}
   </div>
+  {#if cutPath}
+    <p class="hint">{t("cutStickerSaved", { path: cutPath })}</p>
+  {:else if cutState === "failed"}
+    <p class="hint">{t("cutStickerFailed")}</p>
+  {/if}
   <p class="hint">{t("stickersHint")}</p>
 </div>
 

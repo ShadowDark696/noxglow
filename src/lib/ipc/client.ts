@@ -72,6 +72,10 @@ export const savePlaylist = (playlist: CommandMap["playlist_save"]["args"]["play
 export const deletePlaylist = (id: string) => invoke("playlist_delete", { id });
 export const importPlaylist = (url: string) => invoke("playlist_import", { url });
 export const syncWebPlaylists = () => invoke("playlists_web_sync");
+export const importM3u = (path: string) => invoke("import_playlist", { path });
+export const exportM3u = (playlistId: string, path: string) =>
+  invoke("export_playlist", { playlistId, path, relative: true });
+export const cutSticker = (imagePath: string) => invoke("cut_sticker", { imagePath });
 export const searchLyrics = (query: string) => invoke("lyrics_search", { query });
 export const applyLyrics = (lyrics: Lyrics) => invoke("lyrics_apply", { lyrics });
 export const syncLyrics = (lyrics: Lyrics) => invoke("lyrics_sync", { lyrics });

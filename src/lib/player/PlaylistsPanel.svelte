@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Track } from "@shared/contract";
+  import type { Playlist, Track } from "@shared/contract";
   import { onMount } from "svelte";
   import { flip } from "svelte/animate";
   import { likedTracks, playTrack } from "@/lib/ipc/client";
@@ -8,6 +8,8 @@
   import { nowPlaying } from "@/lib/stores/nowPlaying.svelte";
   import {
     createPlaylist,
+    exportPlaylistFile,
+    importPlaylistFile,
     importPlaylistFromUrl,
     pullWebPlaylists,
     loadPlaylists,
@@ -48,6 +50,22 @@
     webState = await pullWebPlaylists()
       .then(() => "idle" as const)
       .catch(() => "failed" as const);
+  }
+
+  let fileNote = $state("");
+
+  async function importFile(): Promise<void> {
+    fileNote = "";
+    await importPlaylistFile().catch(() => (fileNote = t("m3uFailed")));
+  }
+
+  async function exportFile(playlist: Playlist): Promise<void> {
+    fileNote = "";
+    const count = await exportPlaylistFile(playlist).catch(() => {
+      fileNote = t("m3uFailed");
+      return null;
+    });
+    if (count !== null) fileNote = t("m3uExported", { count: String(count), name: playlist.name });
   }
 
   async function addCurrent(id: string): Promise<void> {
@@ -91,6 +109,10 @@
         ? t("webPlaylistsFailed")
         : t("webPlaylists")}
   </button>
+  <button class="pill account" style:--k={1} onclick={importFile}>{t("importM3u")}</button>
+  {#if fileNote}
+    <p class="note" style:--k={1}>{fileNote}</p>
+  {/if}
   {#if favorites.length > 0}
     <h3 style:--k={2}>
       <span class="heart"><Icon name="heart" size={13} filled /></span>
@@ -127,6 +149,9 @@
           <span class="list-name">{playlist.name} <i>{playlist.tracks.length}</i></span>
           <button class="ghost" onclick={() => addCurrent(playlist.id)} aria-label={t("addToPlaylist")}>
             <Icon name="plus" size={15} />
+          </button>
+          <button class="ghost m3u" onclick={() => exportFile(playlist)} aria-label={t("exportM3u")}>
+            M3U
           </button>
           <button class="ghost danger" onclick={() => removePlaylist(playlist.id)} aria-label={t("delete")}>
             <Icon name="close" size={14} />
@@ -404,8 +429,21 @@
     transform: scale(1.1);
   }
 
+  .ghost.m3u {
+    width: auto;
+    padding: 0 8px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+  }
+
   .ghost.danger:hover {
     background: rgba(255, 80, 90, 0.25);
+  }
+
+  .note {
+    font-size: 12px;
   }
 
   p {

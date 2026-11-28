@@ -175,5 +175,12 @@
   "shortcutPress": "Apretá las teclas...",
   "shortcutNeedsModifier": "Sumá Ctrl, Alt o Shift, o usá una tecla multimedia o F.",
   "shortcutTaken": "Ya lo usa {action}.",
-  "shortcutsReset": "Volver a los de fábrica"
+  "shortcutsReset": "Volver a los de fábrica",
+  "importM3u": "Importar archivo M3U",
+  "exportM3u": "Exportar como M3U",
+  "m3uExported": "Se guardaron {count} canciones de {name}",
+  "m3uFailed": "No se pudo leer o escribir ese archivo",
+  "cutSticker": "Recortar una imagen",
+  "cutStickerSaved": "Recorte guardado en {path}",
+  "cutStickerFailed": "No se pudo recortar esa imagen"
 }

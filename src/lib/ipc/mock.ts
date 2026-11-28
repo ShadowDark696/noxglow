@@ -239,6 +239,8 @@ export async function mockInvoke<K extends keyof CommandMap>(
     },
     playlist_import: () => playlists,
     playlists_web_sync: () => playlists,
+    import_playlist: () => playlists,
+    export_playlist: () => playlists.find((entry) => entry.id === input.playlistId)?.tracks.length ?? 0,
     monitors: () => [{ id: "primary", name: "Primary", primary: true }],
     local_add_folder: () => mockTracks.slice(0, 3),
     local_pick_folder: () => mockTracks.slice(0, 3),
@@ -258,6 +260,7 @@ export async function mockInvoke<K extends keyof CommandMap>(
       return mockStickers;
     },
     sticker_url: () => stickerArt,
+    cut_sticker: () => String(input.imagePath ?? "").replace(/\.\w+$/, "-cut.png"),
     artist_page: () => ({
       name: String(input.name ?? ""),
       bio: "Mock artist biography used while the backend is not running.",

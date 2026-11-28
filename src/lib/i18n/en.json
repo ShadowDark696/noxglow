@@ -175,5 +175,12 @@
   "shortcutPress": "Press the keys...",
   "shortcutNeedsModifier": "Add Ctrl, Alt or Shift, or use a media or F key.",
   "shortcutTaken": "Already used by {action}.",
-  "shortcutsReset": "Back to defaults"
+  "shortcutsReset": "Back to defaults",
+  "importM3u": "Import M3U file",
+  "exportM3u": "Export as M3U",
+  "m3uExported": "Saved {count} songs from {name}",
+  "m3uFailed": "Could not read or write that file",
+  "cutSticker": "Cut out an image",
+  "cutStickerSaved": "Cutout saved at {path}",
+  "cutStickerFailed": "Could not cut that image"
 }

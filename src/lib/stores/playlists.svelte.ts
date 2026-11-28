@@ -1,6 +1,9 @@
 import type { Playlist } from "@shared/contract";
+import { open, save } from "@tauri-apps/plugin-dialog";
 import {
   deletePlaylist,
+  exportM3u,
+  importM3u,
   importPlaylist,
   listPlaylists,
   savePlaylist,
@@ -32,4 +35,19 @@ export async function importPlaylistFromUrl(url: string): Promise<void> {
 
 export async function pullWebPlaylists(): Promise<void> {
   playlistsState.items = await syncWebPlaylists();
+}
+
+const M3U = [{ name: "M3U", extensions: ["m3u", "m3u8"] }];
+
+export async function importPlaylistFile(): Promise<boolean> {
+  const path = await open({ multiple: false, directory: false, filters: M3U });
+  if (typeof path !== "string") return false;
+  playlistsState.items = await importM3u(path);
+  return true;
+}
+
+export async function exportPlaylistFile(playlist: Playlist): Promise<number | null> {
+  const path = await save({ defaultPath: `${playlist.name}.m3u8`, filters: M3U });
+  if (!path) return null;
+  return exportM3u(playlist.id, path);
 }
