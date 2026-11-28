@@ -1,9 +1,10 @@
-importScripts("audio.js");
+importScripts("audio.js", "lib/core.js");
 
 const BRIDGE_URL = "ws://127.0.0.1:47831";
 
 let socket = null;
 let attempts = 0;
+let lastSeen = 0;
 
 async function readToken() {
   const stored = await chrome.storage.local.get("noxglowToken");
@@ -28,13 +29,7 @@ function isYouTube(tabHost) {
 
 async function findPlayerTab(matches) {
   const tabs = await chrome.tabs.query({});
-  const players = tabs.filter((tab) => matches(hostOf(tab.url || "")));
-  players.sort(
-    (left, right) =>
-      Number(Boolean(right.audible)) - Number(Boolean(left.audible)) ||
-      (right.lastAccessed || 0) - (left.lastAccessed || 0),
-  );
-  return players[0];
+  return NoxglowCore.pickBestTab(tabs, (tab) => matches(hostOf(tab.url || "")));
 }
 
 function drivePlayer(action, value) {
@@ -402,10 +397,12 @@ async function connect() {
   socket = opened;
   opened.addEventListener("open", () => {
     attempts = 0;
+    lastSeen = Date.now();
     opened.send(JSON.stringify({ type: "hello", token }));
     setBadge("");
   });
   opened.addEventListener("message", (event) => {
+    lastSeen = Date.now();
     let payload;
     try {
       payload = JSON.parse(event.data);
@@ -539,6 +536,7 @@ chrome.runtime.onMessage.addListener((message, sender) => {
     return;
   }
   if (!ownsSession(tabId, message.payload)) return;
+  if (tabId) lastSessions.set(tabId, message.payload);
   try {
     socket.send(JSON.stringify({ type: "state", ...message.payload }));
   } catch {}
@@ -569,9 +567,18 @@ function ownsSession(tabId, payload) {
   return false;
 }
 
+const lastSessions = new Map();
+
 chrome.tabs.onRemoved.addListener((tabId) => {
+  const last = lastSessions.get(tabId);
+  if (NoxglowCore.shouldPauseOnClose(ownerTab, tabId) && last && socket && socket.readyState === 1) {
+    try {
+      socket.send(JSON.stringify({ type: "state", ...last, playing: false }));
+    } catch {}
+  }
+  lastSessions.delete(tabId);
   tabStates.delete(tabId);
-  if (ownerTab === tabId) ownerTab = null;
+  if (ownerTab === tabId) ownerTab = NoxglowCore.nextOwnerTab(tabStates, tabId);
 });
 
 async function reinjectPlayers() {
@@ -594,13 +601,18 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 connect();
 setInterval(() => {
   if (socket && socket.readyState === 1) {
+    if (NoxglowCore.isStale(lastSeen, Date.now(), NoxglowCore.HEARTBEAT_TIMEOUT_MS)) {
+      dropSocket();
+      connect();
+      return;
+    }
     try {
       socket.send(JSON.stringify({ type: "ping" }));
     } catch {}
     return;
   }
   if (!socket) connect();
-}, 20000);
+}, NoxglowCore.HEARTBEAT_MS);
 
 async function sendWebPlaylists() {
   const send = (message) => {
