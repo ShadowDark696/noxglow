@@ -2,7 +2,9 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Noxglow main capability",
-  "windows": ["*"],
+  "windows": [
+    "*"
+  ],
   "permissions": [
     "core:default",
     "core:window:allow-show",
@@ -13,6 +15,7 @@
     "core:window:allow-set-size",
     "global-shortcut:default",
     "autostart:default",
+    "notification:default",
     "dialog:allow-open",
     "dialog:allow-save"
   ]

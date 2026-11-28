@@ -28,6 +28,7 @@ mod logs;
 mod perf_test;
 mod report;
 mod single;
+mod startup;
 
 pub use contract::*;
 
@@ -53,9 +54,10 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(crate::logs::plugin())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
-            None,
+            Some(vec![crate::startup::AUTOSTART_FLAG]),
         ))
         .setup(move |app| {
             let state = Arc::new(AppState::create(app.handle())?);
@@ -68,6 +70,7 @@ pub fn run() {
             crate::sources::play::spawn_monitor(app.handle().clone());
             crate::integrations::spawn(app.handle().clone());
             crate::remote::spawn(app.handle().clone());
+            crate::startup::announce(app.handle());
             crate::wallpaper::proxy::spawn(app.handle().clone());
             crate::wallpaper::spawn_replay(app.handle().clone());
             crate::media::browser_bridge::spawn(app.handle().clone());

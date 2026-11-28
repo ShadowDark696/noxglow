@@ -3,7 +3,7 @@ use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 
-pub const BASE: &str = "https://noxglow-lyrics.crestmeet.workers.dev";
+pub const BASE: &str = "https://glowverse.crestmeet.workers.dev";
 const ARTIST_CUTS: [&str; 9] = [",", "&", ";", "/", " feat", " ft.", " ft ", " x ", " with "];
 const TITLE_CUTS: [&str; 3] = ["(", "[", " - "];
 
@@ -97,7 +97,7 @@ fn convert(item: Item) -> Option<Lyrics> {
     (!lines.is_empty()).then(|| Lyrics {
         synced: true,
         lines,
-        source: "noxglow".into(),
+        source: "glowverse".into(),
     })
 }
 

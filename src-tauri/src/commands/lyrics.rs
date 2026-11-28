@@ -115,5 +115,5 @@ pub async fn lyrics_share(
     track: Track,
     lyrics: Lyrics,
 ) -> Result<u64> {
-    crate::lyrics::providers::noxglow::share(&state.http, &track, &lyrics).await
+    crate::lyrics::providers::glowverse::share(&state.http, &track, &lyrics).await
 }

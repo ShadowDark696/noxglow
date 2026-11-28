@@ -28,7 +28,7 @@
   let shareNote = $state("");
 
   const shareable = $derived(
-    Boolean(nowPlaying.track && lyricsState.current?.synced && lyricsState.current.source !== "noxglow"),
+    Boolean(nowPlaying.track && lyricsState.current?.synced && lyricsState.current.source !== "glowverse"),
   );
 
   async function share() {
