@@ -33,7 +33,11 @@ function toHsl(hex: string): [number, number, number] {
   if (delta === 0) return [0, 0, lightness];
   const saturation = delta / (1 - Math.abs(2 * lightness - 1));
   const sector =
-    high === red ? ((green - blue) / delta) % 6 : high === green ? (blue - red) / delta + 2 : (red - green) / delta + 4;
+    high === red
+      ? ((green - blue) / delta) % 6
+      : high === green
+        ? (blue - red) / delta + 2
+        : (red - green) / delta + 4;
   return [(sector * 60 + 360) % 360, saturation, lightness];
 }
 
@@ -45,7 +49,12 @@ function lyricDensity(lines: LyricLine[]): number {
   return words / Math.max(1, seconds);
 }
 
-export function readMood(track: Track | null, palette: Palette, lines: LyricLine[], bpm: number | null): SongMood {
+export function readMood(
+  track: Track | null,
+  palette: Palette,
+  lines: LyricLine[],
+  bpm: number | null,
+): SongMood {
   const [hue, saturation, lightness] = toHsl(palette.accent || palette.primary);
   return {
     hue,

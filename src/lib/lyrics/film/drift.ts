@@ -256,3 +256,44 @@ export function markerWord(
     left += widths[at]!;
   });
 }
+
+export function zoomed(
+  context: CanvasRenderingContext2D,
+  grow: number,
+  slide: number,
+  draw: () => void,
+): void {
+  if (grow <= 0.002 && slide <= 0.5) return draw();
+  const copies = 9;
+  context.save();
+  context.globalCompositeOperation = "lighter";
+  const alpha = context.globalAlpha;
+  for (let at = 0; at < copies; at++) {
+    const share = at / (copies - 1);
+    context.save();
+    context.globalAlpha = alpha / copies;
+    context.translate((share - 0.5) * slide, 0);
+    context.scale(1 + grow * share, 1 + grow * share);
+    draw();
+    context.restore();
+  }
+  context.restore();
+}
+
+export interface TextRow {
+  text: string;
+  start: number;
+  words: FilmWord[];
+}
+
+export function textRows(words: FilmWord[], longest: number): TextRow[] {
+  const rows: TextRow[] = [];
+  for (const word of words) {
+    const last = rows[rows.length - 1];
+    if (last && last.text.length + 1 + word.text.length < longest) {
+      last.text += ` ${word.text}`;
+      last.words.push(word);
+    } else rows.push({ text: word.text, start: word.start, words: [word] });
+  }
+  return rows;
+}

@@ -7,8 +7,10 @@ import { stackAttack } from "./looks/stackAttack";
 import { flickerSerif } from "./looks/flickerSerif";
 import { lightHand } from "./looks/lightHand";
 import { markerDrift } from "./looks/markerDrift";
+import { mixDeck } from "./looks/mixDeck";
 import { negativeStack } from "./looks/negativeStack";
 import { vhs } from "./looks/vhs";
+import { wideStack } from "./looks/wideStack";
 import { wordFloat } from "./looks/wordFloat";
 import { wordPile } from "./looks/wordPile";
 
@@ -25,6 +27,8 @@ export const filmLooks: FilmLook[] = [
   vhs,
   markerDrift,
   flickerSerif,
+  wideStack,
+  mixDeck,
 ];
 
 export function findFilm(id: string | null | undefined): FilmLook | null {

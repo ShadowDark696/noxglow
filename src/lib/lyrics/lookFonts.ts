@@ -15,6 +15,7 @@ import "@fontsource/orbitron/900.css";
 import "@fontsource/oswald/300.css";
 import "@fontsource/oswald/500.css";
 import "@fontsource/oswald/600.css";
+import "@fontsource/dela-gothic-one/400.css";
 import "@fontsource/vt323/400.css";
 import "@fontsource/dm-serif-display/400.css";
 import "@fontsource/dela-gothic-one/400.css";
