@@ -10,6 +10,7 @@ import { lightHand } from "./looks/lightHand";
 import { markerDrift } from "./looks/markerDrift";
 import { mixDeck } from "./looks/mixDeck";
 import { negativeStack } from "./looks/negativeStack";
+import { neonScatter } from "./looks/neonScatter";
 import { swipeNeon } from "./looks/swipeNeon";
 import { vhs } from "./looks/vhs";
 import { wideStack } from "./looks/wideStack";
@@ -33,6 +34,7 @@ export const filmLooks: FilmLook[] = [
   mixDeck,
   swipeNeon,
   colorBurst,
+  neonScatter,
 ];
 
 export function findFilm(id: string | null | undefined): FilmLook | null {
