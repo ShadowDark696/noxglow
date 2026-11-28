@@ -17,7 +17,14 @@ fn existing_file(path: &str) -> Result<PathBuf> {
 }
 
 fn library_file(state: &AppState, path: &str) -> Result<PathBuf> {
-    let candidate = existing_file(path)?;
+    let resolved = if path.starts_with("local:") {
+        crate::sources::local::path_for(state, path)
+            .map(|file| file.to_string_lossy().to_string())
+            .ok_or_else(|| AppError::InvalidInput("unknown local track".into()))?
+    } else {
+        path.to_string()
+    };
+    let candidate = existing_file(&resolved)?;
     if !crate::sources::local::is_indexed(state, &candidate) {
         return Err(AppError::InvalidInput(
             "the file is not part of the local library".into(),

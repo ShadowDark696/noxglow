@@ -196,5 +196,6 @@
   "translateKeySaved": "Key saved in the system keychain.",
   "translateReady": "Translation service ready.",
   "fromAccount": "From your account",
-  "libraryUpdated": "Local library updated"
+  "libraryUpdated": "Local library updated",
+  "showInFolder": "Show in folder"
 }

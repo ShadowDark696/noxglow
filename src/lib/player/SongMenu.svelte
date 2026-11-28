@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { openWeb, playTrack } from "@/lib/ipc/client";
+  import { openWeb, playTrack, revealInFolder } from "@/lib/ipc/client";
   import { glass } from "@/lib/glass/glassAction";
   import { t } from "@/lib/i18n/index.svelte";
   import { closeSongMenu, songMenu, trackLink, type SongMenuAction } from "@/lib/stores/songMenu.svelte";
@@ -27,6 +27,9 @@
           return "keep";
         },
       });
+    }
+    if (track.source === "local") {
+      list.push({ label: t("showInFolder"), run: () => revealInFolder(track.id) });
     }
     return [...list, ...songMenu.extra];
   });

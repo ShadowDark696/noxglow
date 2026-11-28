@@ -196,5 +196,6 @@
   "translateKeySaved": "Clave guardada en el llavero del sistema.",
   "translateReady": "Servicio de traducción listo.",
   "fromAccount": "De tu cuenta",
-  "libraryUpdated": "Biblioteca local actualizada"
+  "libraryUpdated": "Biblioteca local actualizada",
+  "showInFolder": "Mostrar en carpeta"
 }
