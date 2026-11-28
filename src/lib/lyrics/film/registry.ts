@@ -5,7 +5,9 @@ import { playbackScreen } from "./looks/playbackScreen";
 import { rainbowStairs } from "./looks/rainbowStairs";
 import { stackAttack } from "./looks/stackAttack";
 import { lightHand } from "./looks/lightHand";
+import { markerDrift } from "./looks/markerDrift";
 import { negativeStack } from "./looks/negativeStack";
+import { vhs } from "./looks/vhs";
 import { wordFloat } from "./looks/wordFloat";
 import { wordPile } from "./looks/wordPile";
 
@@ -19,6 +21,8 @@ export const filmLooks: FilmLook[] = [
   wordPile,
   negativeStack,
   lightHand,
+  vhs,
+  markerDrift,
 ];
 
 export function findFilm(id: string | null | undefined): FilmLook | null {
