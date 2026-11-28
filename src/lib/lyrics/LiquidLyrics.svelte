@@ -24,6 +24,7 @@
   const GLOW_AT = 0.04;
 
   let list = $state<HTMLDivElement>();
+  const FADE_PX = 36;
   let offset = $state(0);
 
   const vocals = $derived(lines.map(splitVocals));
@@ -91,7 +92,9 @@
     void isIntro;
     if (!synced) return;
     const active = list?.querySelector<HTMLElement>(".interlude.active, .line.active");
-    if (active && list) offset = active.offsetTop + active.offsetHeight / 2 - list.clientHeight * 0.42;
+    if (!active || !list) return;
+    const centered = active.offsetTop + active.offsetHeight / 2 - list.clientHeight * 0.42;
+    offset = Math.min(centered, active.offsetTop - FADE_PX);
   });
 </script>
 
@@ -176,7 +179,7 @@
     min-height: 0;
     overflow: hidden;
     padding-inline: 7%;
-    mask-image: linear-gradient(to bottom, transparent, #000 14%, #000 82%, transparent);
+    mask-image: linear-gradient(to bottom, transparent, #000 32px, #000 82%, transparent);
   }
 
   .liquid.static {
