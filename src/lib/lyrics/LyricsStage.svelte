@@ -46,8 +46,14 @@
   const isSingleWord = $derived(look.id === "word-pop");
   const isLiquid = $derived(look.id === "liquid");
   const fxMode = $derived(look.renderer === "webgl" ? (look.id as LyricFxMode) : undefined);
-  const currentWord = $derived([...words].reverse().find((word) => word.startMs <= positionMs) ?? words[0]);
+  const previousWords = $derived.by(() => {
+    const previous = activeIndex > 0 ? lines[activeIndex - 1] : undefined;
+    return isSingleWord && previous ? estimateWords(splitVocals(previous).lead) : [];
+  });
+  const currentWord = $derived(lastStarted(words) ?? previousWords[previousWords.length - 1] ?? words[0]);
   const shownWords = $derived(isSingleWord ? (currentWord ? [currentWord] : []) : words);
+  const backingWord = $derived(lastStarted(backing));
+  const shownBacking = $derived(isSingleWord ? (backingWord ? [backingWord] : []) : backing);
   const byLetter = $derived(letterLooks.has(look.id));
   const synced = $derived(lyricsState.current?.synced ?? true);
   const leadAgent = $derived(lines.find((line) => line.agent)?.agent ?? null);
@@ -64,6 +70,10 @@
   const isIntro = $derived(pause.kind === "intro");
   const hasInterlude = $derived(pause.kind === "gap");
   const interlude = $derived(pause.progress);
+
+  function lastStarted(items: LyricWord[]): LyricWord | undefined {
+    return [...items].reverse().find((word) => word.startMs <= positionMs);
+  }
 
   function letterProgress(progress: number, index: number, count: number): number {
     return clamp01(progress * count - index);
@@ -175,7 +185,7 @@
         <InterludeDots active progress={interlude} {positionMs} hold={isPaused} />
       </div>
     {:else}
-      {#key isSingleWord ? `${activeIndex}:${currentWord?.startMs}` : activeIndex}
+      {#key isSingleWord ? `${currentWord?.startMs}:${currentWord?.text}` : activeIndex}
         <div
           class="lyric-line look-{look.id} side-{side}"
           class:letters={byLetter}
@@ -185,8 +195,8 @@
           out:playOut
         >
           {@render sung(shownWords)}
-          {#if backing.length > 0 && !isSingleWord}
-            <span class="backing">{@render sung(backing)}</span>
+          {#if shownBacking.length > 0}
+            <span class="backing">{@render sung(shownBacking)}</span>
           {/if}
         </div>
       {/key}
