@@ -11,6 +11,7 @@ type Uniform = number | number[];
 export interface FxKit {
   width: number;
   height: number;
+  ratio: number;
   blur: (input: Layer, sigma: number) => Layer;
   pass: (shader: string, inputs: Record<string, Layer>, values?: Record<string, Uniform>) => Layer;
 }
@@ -21,6 +22,7 @@ const HEADER = `#version 300 es
 precision highp float;
 in vec2 v_uv;
 out vec4 color;
+uniform vec2 u_size;
 `;
 
 const VERTEX = `#version 300 es
@@ -138,6 +140,8 @@ export class FilmFx {
     gl.bindFramebuffer(gl.FRAMEBUFFER, into);
     gl.viewport(0, 0, width, height);
     gl.disable(gl.BLEND);
+    const size = gl.getUniformLocation(program, "u_size");
+    if (size) gl.uniform2f(size, width, height);
     let unit = 0;
     for (const [name, layer] of Object.entries(inputs)) {
       gl.activeTexture(gl.TEXTURE0 + unit);
@@ -180,6 +184,7 @@ export class FilmFx {
     const kit: FxKit = {
       width,
       height,
+      ratio,
       blur: (input, sigma) => {
         const px = sigma * ratio;
         if (px < 0.5) return input;
