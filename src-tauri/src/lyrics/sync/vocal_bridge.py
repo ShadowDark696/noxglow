@@ -3,6 +3,7 @@ import json
 import os
 import re
 import sys
+import unicodedata
 from pathlib import Path
 
 MODEL = os.environ.get("NOXGLOW_WHISPER_MODEL", "large-v3")
@@ -11,7 +12,6 @@ RATE = 16000
 WORD = re.compile(r"[^\w']+", re.UNICODE)
 GOOD_MATCH = 0.45
 WINDOW_MS = 4000.0
-DRIFT_S = 1.0
 
 
 def gentle():
@@ -112,14 +112,78 @@ def transcribe(vocals, prompt):
     return heard
 
 
-def can_force():
+def installed(module):
     import importlib.util
 
-    return importlib.util.find_spec("stable_whisper") is not None
+    return importlib.util.find_spec(module) is not None
 
 
 def precision():
     return "float16" if device() == "cuda" else "int8"
+
+
+def clean(word):
+    plain = (
+        unicodedata.normalize("NFKD", word.lower()).encode("ascii", "ignore").decode()
+    )
+    return re.sub(r"[^a-z']", "", plain.replace("’", "'")).strip("'")
+
+
+def line_window(lines, index):
+    line = lines[index]
+    start = line["start"] / 1000.0
+    _, end = line_span(line, len(line["text"].split()))
+    end = end / 1000.0
+    if index + 1 < len(lines):
+        end = max(end, lines[index + 1]["start"] / 1000.0)
+    return max(0.0, start - 0.4), min(end + 0.3, start + 12.0)
+
+
+def ctc_spans(model, tokenizer, aligner, clip, keys):
+    import torch
+
+    with torch.inference_mode():
+        emission, _ = model(clip)
+    emission = emission[0].cpu()
+    ratio = clip.shape[1] / emission.shape[0] / RATE
+    try:
+        spans = aligner(emission, tokenizer(["*", *keys, "*"]))[1:-1]
+    except RuntimeError:
+        return []
+    return [(span[0].start * ratio, span[-1].end * ratio) for span in spans]
+
+
+def ctc_lines(vocals, lines):
+    import torch
+    from torchaudio.pipelines import MMS_FA
+
+    stage("alinear")
+    where = device()
+    model = MMS_FA.get_model().to(where).eval()
+    tokenizer = MMS_FA.get_tokenizer()
+    aligner = MMS_FA.get_aligner()
+    result = []
+    for index, line in enumerate(lines):
+        low, high = line_window(lines, index)
+        clip = torch.from_numpy(vocals[int(low * RATE) : int(high * RATE)])[None].to(
+            where
+        )
+        raw = line["text"].split()
+        keys = [clean(word) for word in raw]
+        usable = [key for key in keys if key]
+        found = []
+        if usable and clip.shape[1] > RATE // 4:
+            found = ctc_spans(model, tokenizer, aligner, clip, usable)
+        spans = iter(found)
+        cursor = line["start"] / 1000.0
+        timed = []
+        for word, key in zip(raw, keys):
+            span = next(spans, None) if key else None
+            begin, finish = (low + span[0], low + span[1]) if span else (cursor, cursor)
+            cursor = finish
+            timed.append((word, begin, finish, 1.0 if span else 0.0))
+        result.append(timed)
+    return result
 
 
 def language_of(model, vocals, lines, synced):
@@ -131,19 +195,15 @@ def language_of(model, vocals, lines, synced):
     return language
 
 
-def realign(model, vocals, line, language):
-    start = line["start"] / 1000.0
-    _, end = line_span(line, len(line["text"].split()))
-    end = min(end / 1000.0, start + 10.0)
-    low = max(0.0, start - 1.0)
-    clip = vocals[int(low * RATE) : int((end + 1.0) * RATE)]
-    local = model.align(
-        clip, line["text"], language=language, original_split=True, verbose=None
-    )
-    return [(word, low) for segment in local.segments for word in segment.words]
+def as_tuples(words, offset):
+    return [
+        (word.word.strip(), word.start + offset, word.end + offset, word.probability)
+        for word in words
+        if word.word.strip()
+    ]
 
 
-def forced_lines(vocals, lines, synced):
+def whisper_lines(vocals, lines, synced):
     import stable_whisper
 
     stage("alinear")
@@ -151,39 +211,46 @@ def forced_lines(vocals, lines, synced):
         ALIGN_MODEL, device=device(), compute_type=precision()
     )
     language = language_of(model, vocals, lines, synced)
+    options = {
+        "original_split": True,
+        "verbose": None,
+        "word_dur_factor": None,
+        "max_word_dur": None,
+    }
     text = "\n".join(line["text"] for line in lines)
-    result = model.align(
-        vocals, text, language=language, original_split=True, verbose=None
-    )
+    result = model.align(vocals, text, language=language, **options)
     if len(result.segments) != len(lines):
         return None
-    aligned = [[(word, 0.0) for word in segment.words] for segment in result.segments]
-    if synced:
-        for index, line in enumerate(lines):
-            words = aligned[index]
-            if not words or abs(words[0][0].start - line["start"] / 1000.0) <= DRIFT_S:
-                continue
-            local = realign(model, vocals, line, language)
-            if len(local) == len(words):
-                aligned[index] = local
-    return aligned
+    return [as_tuples(segment.words, 0.0) for segment in result.segments]
 
 
-def forced_result(lines, aligned):
+def hold_notes(aligned):
+    for index, words in enumerate(aligned):
+        if not words:
+            continue
+        for position in range(len(words) - 1):
+            word, begin, finish, score = words[position]
+            words[position] = (word, begin, max(finish, words[position + 1][1]), score)
+        following = next((later[0][1] for later in aligned[index + 1 :] if later), None)
+        word, begin, finish, score = words[-1]
+        limit = (
+            finish + 4.0 if following is None else min(following - 0.05, finish + 4.0)
+        )
+        words[-1] = (word, begin, max(finish, limit), score)
+
+
+def aligned_result(lines, aligned, minimum):
     output = []
-    probabilities = []
+    scores = []
     instant = 0
     for line, words in zip(lines, aligned):
         timed = []
-        for word, offset in words:
-            label = word.word.strip()
-            if not label:
-                continue
-            start = (word.start + offset) * 1000.0
-            end = max(start, (word.end + offset) * 1000.0)
-            instant += end - start < 1.0
-            probabilities.append(word.probability)
-            timed.append({"startMs": start, "endMs": end, "text": label})
+        for word, begin, finish, score in words:
+            instant += finish - begin < 0.05
+            scores.append(score)
+            timed.append(
+                {"startMs": begin * 1000.0, "endMs": finish * 1000.0, "text": word}
+            )
         if timed:
             output.append(
                 {
@@ -193,10 +260,25 @@ def forced_result(lines, aligned):
                     "words": timed,
                 }
             )
-    total = max(1, len(probabilities))
-    score = sum(probabilities) / total
-    good = score >= 0.35 and instant / total <= 0.15 and len(output) == len(lines)
-    return output, ("ok" if good else "dudosa"), score
+    total = max(1, len(scores))
+    score = sum(scores) / total
+    good = score >= minimum and instant / total <= 0.2 and len(output) == len(lines)
+    return output, score, good
+
+
+def aligned_lines(vocals, lines, synced):
+    if synced and installed("torchaudio"):
+        aligned = ctc_lines(vocals, lines)
+        raw = aligned_result(lines, aligned, 0.5)
+        hold_notes(aligned)
+        return aligned_result(lines, aligned, 0.0)[0], raw[1], raw[2]
+    if installed("stable_whisper"):
+        aligned = whisper_lines(vocals, lines, synced)
+        if aligned is not None:
+            raw = aligned_result(lines, aligned, 0.35)
+            hold_notes(aligned)
+            return aligned_result(lines, aligned, 0.0)[0], raw[1], raw[2]
+    return None
 
 
 def read_lines(path):
@@ -364,11 +446,11 @@ def main():
     audio, lyric_file = Path(sys.argv[1]), Path(sys.argv[2])
     lines, synced = read_lines(lyric_file)
     vocals = separate(audio)
-    if can_force():
-        aligned = forced_lines(vocals, lines, synced)
-        if aligned is not None:
-            emit(*forced_result(lines, aligned))
-            return
+    found = aligned_lines(vocals, lines, synced)
+    if found is not None:
+        output, score, good = found
+        emit(output, "ok" if good else "dudosa", score)
+        return
     prompt = " ".join(line["text"] for line in lines)
     heard = transcribe(vocals, prompt)
     flat = tokens(lines)
