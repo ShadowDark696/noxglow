@@ -189,5 +189,12 @@
   "linkCopied": "Link copied",
   "browser": "browser",
   "removeFromQueue": "Remove from queue",
-  "removeFromFavorites": "Remove from favorites"
+  "removeFromFavorites": "Remove from favorites",
+  "translateEndpoint": "Translation service (LibreTranslate URL)",
+  "translateKey": "API key",
+  "translateKeyHint": "Optional, stored in the system keychain",
+  "translateKeySaved": "Key saved in the system keychain.",
+  "translateReady": "Translation service ready.",
+  "fromAccount": "From your account",
+  "libraryUpdated": "Local library updated"
 }

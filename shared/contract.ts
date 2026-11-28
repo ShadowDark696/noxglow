@@ -364,8 +364,15 @@ export interface UpdateInfo {
   url: string | null;
 }
 
+export interface LibraryChange {
+  tracks: Track[];
+  added?: Track[];
+  removed?: string[];
+}
+
 export interface EventMap {
   "now-playing": NowPlaying;
+  "library-changed": LibraryChange;
   palette: Palette;
   beat: BeatFrame;
   lyrics: Lyrics | null;

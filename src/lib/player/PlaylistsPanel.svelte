@@ -72,7 +72,7 @@
   async function addCurrent(id: string): Promise<void> {
     const track = nowPlaying.track;
     const playlist = playlistsState.items.find((entry) => entry.id === id);
-    if (!track || !playlist) return;
+    if (!track || !playlist || playlist.readOnly) return;
     await updatePlaylist({ ...playlist, tracks: [...playlist.tracks, track] });
   }
 
@@ -148,16 +148,23 @@
     <ul class="lists">
       {#each playlistsState.items as playlist, index (playlist.id)}
         <li animate:flip={{ duration: 360 }} out:popOut style:--k={index + 3}>
-          <span class="list-name">{playlist.name} <i>{playlist.tracks.length}</i></span>
-          <button class="ghost" onclick={() => addCurrent(playlist.id)} aria-label={t("addToPlaylist")}>
-            <Icon name="plus" size={15} />
-          </button>
+          <span class="list-name">
+            {playlist.name} <i>{playlist.tracks.length}</i>
+            {#if playlist.readOnly}<em class="badge">{t("fromAccount")}</em>{/if}
+          </span>
+          {#if !playlist.readOnly}
+            <button class="ghost" onclick={() => addCurrent(playlist.id)} aria-label={t("addToPlaylist")}>
+              <Icon name="plus" size={15} />
+            </button>
+          {/if}
           <button class="ghost m3u" onclick={() => exportFile(playlist)} aria-label={t("exportM3u")}>
             M3U
           </button>
-          <button class="ghost danger" onclick={() => removePlaylist(playlist.id)} aria-label={t("delete")}>
-            <Icon name="close" size={14} />
-          </button>
+          {#if !playlist.readOnly}
+            <button class="ghost danger" onclick={() => removePlaylist(playlist.id)} aria-label={t("delete")}>
+              <Icon name="close" size={14} />
+            </button>
+          {/if}
         </li>
       {/each}
     </ul>
@@ -178,6 +185,16 @@
     gap: 10px;
     width: 360px;
     padding: 14px;
+  }
+
+  .badge {
+    margin-left: 6px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.1);
+    font-size: 10px;
+    font-style: normal;
+    opacity: 0.75;
   }
 
   .panel.embedded {

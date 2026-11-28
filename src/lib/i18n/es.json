@@ -189,5 +189,12 @@
   "linkCopied": "Link copiado",
   "browser": "el navegador",
   "removeFromQueue": "Quitar de la cola",
-  "removeFromFavorites": "Quitar de favoritos"
+  "removeFromFavorites": "Quitar de favoritos",
+  "translateEndpoint": "Servicio de traducción (URL de LibreTranslate)",
+  "translateKey": "Clave de la API",
+  "translateKeyHint": "Opcional, se guarda en el llavero del sistema",
+  "translateKeySaved": "Clave guardada en el llavero del sistema.",
+  "translateReady": "Servicio de traducción listo.",
+  "fromAccount": "De tu cuenta",
+  "libraryUpdated": "Biblioteca local actualizada"
 }
