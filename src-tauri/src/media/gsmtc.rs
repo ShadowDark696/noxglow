@@ -2,6 +2,7 @@ use crate::contract::{NowPlaying, RepeatMode, SourceId, Track};
 use crate::error::{AppError, Result};
 use crate::media::MediaSource;
 use crate::state::now_ms;
+use std::sync::Mutex;
 use windows::core::Interface;
 use windows::Media::Control::{
     GlobalSystemMediaTransportControlsSession as Session,
@@ -11,7 +12,13 @@ use windows::Media::Control::{
 use windows::Storage::Streams::{DataReader, IInputStream};
 use windows::Win32::System::Com::{CoInitializeEx, COINIT_MULTITHREADED};
 
-pub struct WindowsMedia;
+pub struct WindowsMedia {
+    sticky: Mutex<Option<String>>,
+}
+
+pub static WINDOWS_MEDIA: WindowsMedia = WindowsMedia {
+    sticky: Mutex::new(None),
+};
 
 const TICKS_PER_MS: i64 = 10_000;
 const UNIX_EPOCH_TICKS: i64 = 116_444_736_000_000_000;
@@ -48,31 +55,80 @@ fn is_browser(session: &Session) -> bool {
 }
 
 fn usable(session: &Session) -> bool {
-    !(crate::media::browser_bridge::is_connected() && is_browser(session))
+    !is_own(session) && !(crate::media::browser_bridge::is_connected() && is_browser(session))
 }
 
-fn active_session() -> Result<Session> {
+fn app_id(session: &Session) -> String {
+    session
+        .SourceAppUserModelId()
+        .map(|value| value.to_string_lossy().to_ascii_lowercase())
+        .unwrap_or_default()
+}
+
+fn is_own(session: &Session) -> bool {
+    app_id(session).contains("noxglow")
+}
+
+fn sessions_of(manager: &Manager) -> Vec<Session> {
+    let mut list = Vec::new();
+    let Ok(sessions) = manager.GetSessions() else {
+        return list;
+    };
+    let Ok(size) = sessions.Size() else {
+        return list;
+    };
+    for index in 0..size {
+        if let Ok(session) = sessions.GetAt(index) {
+            list.push(session);
+        }
+    }
+    list
+}
+
+fn pick(sessions: &[Session], sticky: Option<&str>) -> Option<Session> {
+    let mut candidates: Vec<&Session> = sessions.iter().filter(|session| usable(session)).collect();
+    candidates.sort_by_key(|session| {
+        (
+            sticky == Some(app_id(session).as_str()),
+            is_playing(session),
+        )
+    });
+    candidates.last().map(|session| (*session).clone())
+}
+
+fn request_session(sticky: &Mutex<Option<String>>) -> Result<Session> {
     initialize_com();
     let manager: Manager = Manager::RequestAsync()
         .map_err(map_error)?
         .join()
         .map_err(map_error)?;
-    if let Ok(sessions) = manager.GetSessions() {
-        if let Ok(size) = sessions.Size() {
-            for index in 0..size {
-                if let Ok(candidate) = sessions.GetAt(index) {
-                    if is_playing(&candidate) && usable(&candidate) {
-                        return Ok(candidate);
-                    }
+    let previous = sticky.lock().ok().and_then(|slot| slot.clone());
+    let chosen = pick(&sessions_of(&manager), previous.as_deref())
+        .or_else(|| manager.GetCurrentSession().ok().filter(usable));
+    let session = chosen.ok_or(AppError::NoSession)?;
+    if let Ok(mut slot) = sticky.lock() {
+        *slot = Some(app_id(&session));
+    }
+    Ok(session)
+}
+
+fn active_session(sticky: &Mutex<Option<String>>) -> Result<Session> {
+    let mut last = AppError::NoSession;
+    for attempt in 0..2 {
+        match request_session(sticky) {
+            Ok(session) => return Ok(session),
+            Err(error) => {
+                last = error;
+                if attempt == 0 {
+                    std::thread::sleep(std::time::Duration::from_millis(250));
                 }
             }
         }
     }
-    manager
-        .GetCurrentSession()
-        .ok()
-        .filter(usable)
-        .ok_or(AppError::NoSession)
+    if let Ok(mut slot) = sticky.lock() {
+        *slot = None;
+    }
+    Err(last)
 }
 
 fn read_track(session: &Session) -> Option<Track> {
@@ -188,11 +244,11 @@ fn elsewhere() -> Option<Session> {
         .find(|session| is_playing(session) && usable(session))
 }
 
-fn apply<F>(action: F) -> Result<()>
+fn apply<F>(sticky: &Mutex<Option<String>>, action: F) -> Result<()>
 where
     F: FnOnce(&Session) -> windows::core::Result<bool>,
 {
-    let session = active_session()?;
+    let session = active_session(sticky)?;
     let accepted = action(&session).map_err(map_error)?;
     if accepted {
         Ok(())
@@ -203,7 +259,7 @@ where
 
 impl MediaSource for WindowsMedia {
     fn now_playing(&self) -> Result<NowPlaying> {
-        let session = active_session()?;
+        let session = active_session(&self.sticky)?;
         let Some(track) = read_track(&session) else {
             return Err(AppError::NoSession);
         };
@@ -243,24 +299,28 @@ impl MediaSource for WindowsMedia {
     }
 
     fn artwork(&self) -> Option<Vec<u8>> {
-        let session = active_session().ok()?;
+        let session = active_session(&self.sticky).ok()?;
         thumbnail(&session)
     }
 
     fn play_pause(&self) -> Result<()> {
-        apply(|session| session.TryTogglePlayPauseAsync()?.join())
+        apply(&self.sticky, |session| {
+            session.TryTogglePlayPauseAsync()?.join()
+        })
     }
 
     fn next(&self) -> Result<()> {
-        apply(|session| session.TrySkipNextAsync()?.join())
+        apply(&self.sticky, |session| session.TrySkipNextAsync()?.join())
     }
 
     fn previous(&self) -> Result<()> {
-        apply(|session| session.TrySkipPreviousAsync()?.join())
+        apply(&self.sticky, |session| {
+            session.TrySkipPreviousAsync()?.join()
+        })
     }
 
     fn seek(&self, position_ms: u64) -> Result<()> {
-        let session = active_session()?;
+        let session = active_session(&self.sticky)?;
         let start = session
             .GetTimelineProperties()
             .ok()
@@ -281,7 +341,7 @@ impl MediaSource for WindowsMedia {
     }
 
     fn set_shuffle(&self, value: bool) -> Result<()> {
-        apply(|session| {
+        apply(&self.sticky, |session| {
             let info = session.GetPlaybackInfo()?;
             if info.IsShuffleActive()?.Value().unwrap_or(false) == value {
                 return Ok(true);
@@ -291,7 +351,7 @@ impl MediaSource for WindowsMedia {
     }
 
     fn set_repeat(&self, value: RepeatMode) -> Result<()> {
-        let session = active_session()?;
+        let session = active_session(&self.sticky)?;
         let mode = match value {
             RepeatMode::Off => windows::Media::MediaPlaybackAutoRepeatMode::None,
             RepeatMode::One => windows::Media::MediaPlaybackAutoRepeatMode::Track,

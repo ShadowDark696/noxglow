@@ -37,7 +37,7 @@ pub trait MediaSource: Send + Sync {
 pub fn current() -> &'static dyn MediaSource {
     #[cfg(target_os = "windows")]
     {
-        &gsmtc::WindowsMedia
+        &gsmtc::WINDOWS_MEDIA
     }
     #[cfg(target_os = "macos")]
     {
