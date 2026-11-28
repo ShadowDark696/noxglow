@@ -55,7 +55,7 @@ fn is_browser(session: &Session) -> bool {
 }
 
 fn usable(session: &Session) -> bool {
-    !is_own(session) && !(crate::media::browser_bridge::is_connected() && is_browser(session))
+    !(is_own(session) || crate::media::browser_bridge::is_connected() && is_browser(session))
 }
 
 fn app_id(session: &Session) -> String {

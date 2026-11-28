@@ -42,9 +42,8 @@ fn stored_version(value: &Value) -> u32 {
 
 pub fn migrate(value: &mut Value, from: u32) {
     for version in from..SETTINGS_VERSION {
-        match version {
-            1 => migration_one(value),
-            _ => {}
+        if version == 1 {
+            migration_one(value);
         }
     }
     if let Value::Object(map) = value {

@@ -88,7 +88,7 @@ fn average(bucket: &[Pixel]) -> Pixel {
     }
 }
 
-pub fn dominant_colors(image: &RgbaImage, count: usize) -> Vec<Pixel> {
+fn dominant_colors(image: &RgbaImage, count: usize) -> Vec<Pixel> {
     let count = count.max(1);
     let pixels = sample(image);
     if pixels.is_empty() {

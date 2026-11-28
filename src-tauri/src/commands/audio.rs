@@ -17,7 +17,7 @@ pub async fn analyze_track(
 ) -> Result<TrackAnalysis> {
     let state = state.inner().clone();
     let token = start_job(&state)?;
-    tokio::task::spawn_blocking(move || analyze(&app, &state, Path::new(&path), &token))
+    tokio::task::spawn_blocking(move || analyze(&app, Path::new(&path), &token))
         .await
         .map_err(|error| AppError::Message(error.to_string()))?
 }
@@ -45,12 +45,7 @@ pub fn cache_path(app: &AppHandle, digest: &str) -> Result<PathBuf> {
     Ok(dir.join(cache_name(digest)))
 }
 
-fn analyze(
-    app: &AppHandle,
-    state: &AppState,
-    path: &Path,
-    token: &CancellationToken,
-) -> Result<TrackAnalysis> {
+fn analyze(app: &AppHandle, path: &Path, token: &CancellationToken) -> Result<TrackAnalysis> {
     if !path.is_file() {
         return Err(AppError::InvalidInput("audio file not found".into()));
     }
@@ -67,7 +62,6 @@ fn analyze(
     if token.is_cancelled() {
         return Err(AppError::Message("audio analysis cancelled".into()));
     }
-    let _ = state;
     std::fs::write(&cached, serde_json::to_string(&analysis)?)?;
     Ok(analysis)
 }

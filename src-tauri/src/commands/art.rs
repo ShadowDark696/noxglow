@@ -1,19 +1,13 @@
 use crate::contract::CoverPalette;
 use crate::error::{AppError, Result};
-use crate::state::AppState;
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Manager};
 
 const CACHE_FOLDER: &str = "palettes";
 
 #[tauri::command]
-pub async fn cover_palette(
-    app: AppHandle,
-    state: State<'_, Arc<AppState>>,
-    image_path: String,
-) -> Result<CoverPalette> {
+pub async fn cover_palette(app: AppHandle, image_path: String) -> Result<CoverPalette> {
     tokio::task::spawn_blocking(move || palette_for(&app, Path::new(&image_path)))
         .await
         .map_err(|error| AppError::Message(error.to_string()))?
