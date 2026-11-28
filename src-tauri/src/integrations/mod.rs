@@ -1,4 +1,5 @@
 pub mod discord;
+pub mod keys;
 pub mod lastfm;
 pub mod listenbrainz;
 
@@ -18,6 +19,9 @@ pub fn ready() -> crate::contract::IntegrationsReady {
         lastfm: lastfm::configured(),
         listenbrainz: listenbrainz::configured(),
         discord: discord::app_id().is_some(),
+        lastfm_user: keys::get().lastfm_user,
+        listenbrainz_user: keys::get().listenbrainz_user,
+        discord_app_id: discord::app_id().unwrap_or_default(),
     }
 }
 
@@ -29,16 +33,22 @@ pub fn spawn(app: AppHandle) {
             started_at: 0,
             discord_key: String::new(),
         };
-        let discord = if discord::app_id().is_some() {
-            discord::Discord::start()
-        } else {
-            None
-        };
+        if let Ok(dir) = app.path().app_config_dir() {
+            keys::load(dir.join("integrations.json"));
+        }
+        let mut discord_id = discord::app_id();
+        let mut discord = discord_id.as_ref().and_then(|_| discord::Discord::start());
         let mut interval = tokio::time::interval(Duration::from_millis(2000));
         loop {
             interval.tick().await;
             let current = state.now_playing();
             let settings = state.settings();
+            let wanted = discord::app_id();
+            if wanted != discord_id {
+                discord_id = wanted;
+                discord = discord_id.as_ref().and_then(|_| discord::Discord::start());
+                watch.discord_key.clear();
+            }
             let Some(track) = current.track.clone() else {
                 continue;
             };

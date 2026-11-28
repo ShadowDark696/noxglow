@@ -125,6 +125,11 @@ pub fn run() {
             commands::recording::record_save,
             commands::remote::remote_info,
             commands::remote::integrations_ready,
+            commands::remote::integration_save,
+            commands::remote::integration_forget,
+            commands::remote::lastfm_login_start,
+            commands::remote::lastfm_login_finish,
+            commands::remote::open_web,
         ])
         .run(tauri::generate_context!())
         .expect("noxglow failed to start");

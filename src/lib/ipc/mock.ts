@@ -2,6 +2,7 @@ import type {
   BeatFrame,
   CommandMap,
   EventMap,
+  IntegrationsReady,
   Lyrics,
   NowPlaying,
   Playlist,
@@ -41,6 +42,14 @@ let nowPlaying: NowPlaying = initialNowPlaying();
 let settings: Settings = structuredClone(mockSettings);
 let playlists: Playlist[] = [];
 let likedMock: Track[] = [];
+let mockIntegrations: IntegrationsReady = {
+  lastfm: false,
+  listenbrainz: false,
+  discord: false,
+  lastfmUser: "",
+  listenbrainzUser: "",
+  discordAppId: "",
+};
 let upNextMock: Track[] = mockTracks.slice(1);
 
 const stickerArt = `data:image/svg+xml,${encodeURIComponent(
@@ -265,7 +274,25 @@ export async function mockInvoke<K extends keyof CommandMap>(
       folder: null,
     }),
     extension_open_folder: () => undefined,
-    integrations_ready: () => ({ lastfm: false, listenbrainz: false, discord: false }),
+    integrations_ready: () => mockIntegrations,
+    integration_save: () => {
+      const service = String(input.service ?? "");
+      const values = (input.values ?? {}) as Record<string, string>;
+      if (service === "discord") {
+        mockIntegrations = { ...mockIntegrations, discord: !!values.appId, discordAppId: values.appId ?? "" };
+      }
+      if (service === "listenbrainz") {
+        mockIntegrations = { ...mockIntegrations, listenbrainz: true, listenbrainzUser: "demo" };
+      }
+      return mockIntegrations;
+    },
+    integration_forget: () => mockIntegrations,
+    lastfm_login_start: () => undefined,
+    lastfm_login_finish: () => {
+      mockIntegrations = { ...mockIntegrations, lastfm: true, lastfmUser: "demo" };
+      return mockIntegrations;
+    },
+    open_web: () => undefined,
     remote_info: () => ({
       url: "http://192.168.0.10:47832/?token=mock-token",
       qr: `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240"><rect width="240" height="240" fill="#fff"/><rect x="20" y="20" width="60" height="60" fill="#000"/><rect x="160" y="20" width="60" height="60" fill="#000"/><rect x="20" y="160" width="60" height="60" fill="#000"/></svg>')}`,

@@ -8,21 +8,18 @@ pub fn configured() -> bool {
 }
 
 fn api_key() -> Option<String> {
-    std::env::var("NOXGLOW_LASTFM_API_KEY")
-        .ok()
-        .filter(|value| !value.trim().is_empty())
+    super::keys::pick(&super::keys::get().lastfm_key, "NOXGLOW_LASTFM_API_KEY")
 }
 
 fn api_secret() -> Option<String> {
-    std::env::var("NOXGLOW_LASTFM_API_SECRET")
-        .ok()
-        .filter(|value| !value.trim().is_empty())
+    super::keys::pick(
+        &super::keys::get().lastfm_secret,
+        "NOXGLOW_LASTFM_API_SECRET",
+    )
 }
 
 fn session_key() -> Option<String> {
-    std::env::var("NOXGLOW_LASTFM_SESSION")
-        .ok()
-        .filter(|value| !value.trim().is_empty())
+    super::keys::pick(&super::keys::get().lastfm_session, "NOXGLOW_LASTFM_SESSION")
 }
 
 pub async fn now_playing(client: &reqwest::Client, track: &Track) -> Result<()> {
@@ -58,7 +55,11 @@ fn base_params(method: &str, track: &Track) -> Vec<(String, String)> {
 
 fn sign(params: &mut Vec<(String, String)>) -> Result<()> {
     let secret = api_secret().unwrap_or_default();
-    let mut sorted = params.clone();
+    let mut sorted: Vec<_> = params
+        .iter()
+        .filter(|(key, _)| key != "format")
+        .cloned()
+        .collect();
     sorted.sort_by(|a, b| a.0.cmp(&b.0));
     let payload: String = sorted
         .iter()
@@ -82,4 +83,92 @@ async fn send(client: &reqwest::Client, params: Vec<(String, String)>) -> Result
         tracing::warn!(%status, "lastfm rejected the update");
     }
     Ok(())
+}
+
+static PENDING: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+
+fn signed(method: &str, key: &str, secret: &str, extra: &[(&str, &str)]) -> Vec<(String, String)> {
+    let mut params = vec![
+        ("method".to_string(), method.to_string()),
+        ("api_key".to_string(), key.to_string()),
+    ];
+    params.extend(
+        extra
+            .iter()
+            .map(|(name, value)| (name.to_string(), value.to_string())),
+    );
+    let mut sorted = params.clone();
+    sorted.sort_by(|a, b| a.0.cmp(&b.0));
+    let payload: String = sorted
+        .iter()
+        .map(|(name, value)| format!("{name}{value}"))
+        .collect::<String>()
+        + secret;
+    params.push((
+        "api_sig".into(),
+        format!("{:x}", md5::compute(payload.as_bytes())),
+    ));
+    params.push(("format".into(), "json".into()));
+    params
+}
+
+async fn call(
+    client: &reqwest::Client,
+    params: Vec<(String, String)>,
+) -> Result<serde_json::Value> {
+    let body: serde_json::Value = client.get(API).query(&params).send().await?.json().await?;
+    if let Some(message) = body.get("message").and_then(|value| value.as_str()) {
+        return Err(crate::error::AppError::Message(format!(
+            "Last.fm: {message}"
+        )));
+    }
+    Ok(body)
+}
+
+pub async fn begin_login(client: &reqwest::Client, key: &str, secret: &str) -> Result<String> {
+    let body = call(client, signed("auth.getToken", key, secret, &[])).await?;
+    let token = body
+        .get("token")
+        .and_then(|value| value.as_str())
+        .ok_or_else(|| crate::error::AppError::Message("Last.fm did not return a token".into()))?
+        .to_string();
+    if let Ok(mut pending) = PENDING.lock() {
+        pending.clone_from(&token);
+    }
+    Ok(format!(
+        "https://www.last.fm/api/auth/?api_key={key}&token={token}"
+    ))
+}
+
+pub async fn finish_login(
+    client: &reqwest::Client,
+    key: &str,
+    secret: &str,
+) -> Result<(String, String)> {
+    let token = PENDING
+        .lock()
+        .map(|pending| pending.clone())
+        .unwrap_or_default();
+    if token.is_empty() {
+        return Err(crate::error::AppError::Message(
+            "Press Connect first".into(),
+        ));
+    }
+    let body = call(
+        client,
+        signed("auth.getSession", key, secret, &[("token", &token)]),
+    )
+    .await?;
+    let session = &body["session"];
+    let user = session["name"].as_str().unwrap_or_default().to_string();
+    let session_key = session["key"].as_str().unwrap_or_default().to_string();
+    if session_key.is_empty() {
+        return Err(crate::error::AppError::Message(
+            "You have not allowed access on last.fm yet".into(),
+        ));
+    }
+    if let Ok(mut pending) = PENDING.lock() {
+        pending.clear();
+    }
+    Ok((user, session_key))
 }

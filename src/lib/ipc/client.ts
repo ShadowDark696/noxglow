@@ -91,4 +91,10 @@ export const toggleCurtain = () => invoke("curtain_toggle");
 export const localPickFolder = () => invoke("local_pick_folder");
 export const remoteInfo = () => invoke("remote_info");
 export const integrationsReady = () => invoke("integrations_ready");
+export const integrationSave = (service: string, values: Record<string, string>) =>
+  invoke("integration_save", { service, values });
+export const integrationForget = (service: string) => invoke("integration_forget", { service });
+export const lastfmLoginStart = () => invoke("lastfm_login_start");
+export const lastfmLoginFinish = () => invoke("lastfm_login_finish");
+export const openWeb = (url: string) => invoke("open_web", { url });
 export const lyricsTranslateReady = () => invoke("lyrics_translate_ready");

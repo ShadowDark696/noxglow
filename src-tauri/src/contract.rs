@@ -666,6 +666,9 @@ pub struct IntegrationsReady {
     pub lastfm: bool,
     pub listenbrainz: bool,
     pub discord: bool,
+    pub lastfm_user: String,
+    pub listenbrainz_user: String,
+    pub discord_app_id: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

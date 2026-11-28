@@ -318,6 +318,9 @@ export interface IntegrationsReady {
   lastfm: boolean;
   listenbrainz: boolean;
   discord: boolean;
+  lastfmUser: string;
+  listenbrainzUser: string;
+  discordAppId: string;
 }
 
 export interface RemoteInfo {
@@ -401,6 +404,11 @@ export interface CommandMap {
   curtain_toggle: { args: void; result: boolean };
   remote_info: { args: void; result: RemoteInfo };
   integrations_ready: { args: void; result: IntegrationsReady };
+  integration_save: { args: { service: string; values: Record<string, string> }; result: IntegrationsReady };
+  integration_forget: { args: { service: string }; result: IntegrationsReady };
+  lastfm_login_start: { args: void; result: void };
+  lastfm_login_finish: { args: void; result: IntegrationsReady };
+  open_web: { args: { url: string }; result: void };
   lyrics_translate_ready: { args: void; result: boolean };
 }
 

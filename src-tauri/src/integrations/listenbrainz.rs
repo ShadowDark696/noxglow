@@ -9,9 +9,10 @@ pub fn configured() -> bool {
 }
 
 fn token() -> Option<String> {
-    std::env::var("NOXGLOW_LISTENBRAINZ_TOKEN")
-        .ok()
-        .filter(|value| !value.trim().is_empty())
+    super::keys::pick(
+        &super::keys::get().listenbrainz_token,
+        "NOXGLOW_LISTENBRAINZ_TOKEN",
+    )
 }
 
 pub async fn now_playing(client: &reqwest::Client, track: &Track) -> Result<()> {
@@ -81,4 +82,20 @@ fn metadata(track: &Track) -> serde_json::Value {
         info["additional_info"] = json!({ "duration_ms": track.duration_ms });
     }
     info
+}
+
+pub async fn validate(client: &reqwest::Client, token: &str) -> Result<String> {
+    let body: serde_json::Value = client
+        .get("https://api.listenbrainz.org/1/validate-token")
+        .header("Authorization", format!("Token {token}"))
+        .send()
+        .await?
+        .json()
+        .await?;
+    if body["valid"].as_bool() != Some(true) {
+        return Err(crate::error::AppError::Message(
+            "ListenBrainz says that token is not valid".into(),
+        ));
+    }
+    Ok(body["user_name"].as_str().unwrap_or_default().to_string())
 }

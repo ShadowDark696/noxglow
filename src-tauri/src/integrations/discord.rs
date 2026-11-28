@@ -8,9 +8,8 @@ pub struct Discord {
 }
 
 pub fn app_id() -> Option<String> {
-    std::env::var("NOXGLOW_DISCORD_APP_ID")
-        .ok()
-        .filter(|value| !value.trim().is_empty())
+    super::keys::pick(&super::keys::get().discord_app_id, "NOXGLOW_DISCORD_APP_ID")
+        .filter(|value| value.chars().all(|letter| letter.is_ascii_digit()))
 }
 
 impl Discord {
