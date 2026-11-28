@@ -12,6 +12,10 @@ on:
       - "package.json"
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"
+      - "vite.config.ts"
+      - "tsconfig*.json"
+      - "eslint.config.*"
+      - "svelte.config.*"
       - ".github/workflows/**"
   pull_request:
   workflow_dispatch:
