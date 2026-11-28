@@ -239,6 +239,39 @@ def hold_notes(aligned):
         words[-1] = (word, begin, max(finish, limit), score)
 
 
+def placed(moment, window):
+    start, limit, first, factor = window
+    return min(limit, max(start, start + (moment - first) * factor))
+
+
+def anchor_lines(lines, aligned):
+    for index, (line, words) in enumerate(zip(lines, aligned)):
+        if not words:
+            continue
+        start = line["start"] / 1000.0
+        _, end = line_span(line, len(words))
+        limit = end / 1000.0 + 4.0
+        if index + 1 < len(lines):
+            limit = lines[index + 1]["start"] / 1000.0 - 0.05
+        limit = max(limit, start + 0.1 * len(words))
+        heard = [word for word in words if word[3] > 0]
+        if not heard:
+            step = min(limit - start, 0.35 * len(words)) / len(words)
+            aligned[index] = [
+                (word, start + step * position, start + step * (position + 1), score)
+                for position, (word, _, _, score) in enumerate(words)
+            ]
+            continue
+        first = heard[0][1]
+        span = max(word[2] for word in heard) - first
+        factor = min(1.0, (limit - start) / span) if span > 0 else 1.0
+        window = (start, limit, first, factor)
+        aligned[index] = [
+            (word, placed(begin, window), placed(finish, window), score)
+            for word, begin, finish, score in words
+        ]
+
+
 def aligned_result(lines, aligned, minimum):
     output = []
     scores = []
@@ -270,6 +303,7 @@ def aligned_lines(vocals, lines, synced):
     if synced and installed("torchaudio"):
         aligned = ctc_lines(vocals, lines)
         raw = aligned_result(lines, aligned, 0.5)
+        anchor_lines(lines, aligned)
         hold_notes(aligned)
         return aligned_result(lines, aligned, 0.0)[0], raw[1], raw[2]
     if installed("stable_whisper"):

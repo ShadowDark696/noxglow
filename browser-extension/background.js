@@ -271,10 +271,30 @@ function ack(action, detail) {
   if (socket && socket.readyState === 1) socket.send(JSON.stringify({ type: "ack", action, detail }));
 }
 
+async function searchTab() {
+  const stored = await chrome.storage.session.get("noxglowSearchTab");
+  const id = Number(stored.noxglowSearchTab);
+  if (!id) return null;
+  return chrome.tabs.get(id).catch(() => null);
+}
+
 async function openInNewTab(url) {
   await sendToPlayerTab({ type: "command", action: "pause" });
+  const reused = await searchTab();
+  if (reused && reused.id) {
+    if (hostOf(reused.url || "") === hostOf(url) && (await softNavigate(reused.id, url))) {
+      setTimeout(() => startPlayback(reused.id), 800);
+      return "search-tab-soft";
+    }
+    await chrome.tabs.update(reused.id, { url, active: false });
+    startWhenLoaded(reused.id);
+    return "search-tab";
+  }
   const tab = await chrome.tabs.create({ url, active: false });
-  if (tab && tab.id) startWhenLoaded(tab.id);
+  if (tab && tab.id) {
+    await chrome.storage.session.set({ noxglowSearchTab: tab.id });
+    startWhenLoaded(tab.id);
+  }
   return "new-tab";
 }
 

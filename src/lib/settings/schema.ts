@@ -187,7 +187,7 @@ export const sections: { id: SectionId; label: Key; icon: string; blurb: string;
         group: "player",
         key: "newTab",
         label: "newTab",
-        hint: "On: a song you pick in Noxglow opens in a new browser tab and the tab that was playing gets paused, so your playlist stays. Off: it replaces the song in the tab that is already playing.",
+        hint: "On: the first song you pick in Noxglow opens one extra browser tab and pauses the tab that was playing, so your playlist stays; every later pick reuses that same tab. Off: it replaces the song in the tab that is already playing.",
       },
     ],
   },
