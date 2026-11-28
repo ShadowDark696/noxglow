@@ -8,6 +8,7 @@ import "@fontsource/oswald/400.css";
 import "@fontsource/bebas-neue/400.css";
 import "@/styles/tokens.css";
 import "@/styles/motion.css";
+import "@/lib/lyrics/lookFonts";
 
 type RouteLoader = () => Promise<{ default: Component }>;
 
