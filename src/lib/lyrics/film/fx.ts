@@ -16,6 +16,7 @@ export interface FxKit {
   pass: (shader: string, inputs: Record<string, Layer>, values?: Record<string, Uniform>) => Layer;
   keep: (name: string, slots: number, number: number, layer: Layer) => void;
   recall: (name: string, number: number) => Layer | undefined;
+  upload: (name: string, source: TexImageSource & { width: number; height: number }) => Layer;
 }
 
 interface Kept {
@@ -74,6 +75,7 @@ export class FilmFx {
   private source: Layer | null = null;
   private kept = new Map<string, { slots: Kept[]; next: number }>();
   private clock = 0;
+  private uploads = new Map<string, Layer>();
 
   constructor() {
     this.canvas = document.createElement("canvas");
@@ -256,6 +258,22 @@ export class FilmFx {
         store.next = (store.next + 1) % slots;
         slot.number = number;
         this.draw(COPY, { u_in: layer }, {}, slot.frame, width, height);
+      },
+      upload: (name, image) => {
+        let layer = this.uploads.get(name);
+        if (!layer || layer.width !== image.width || layer.height !== image.height) {
+          layer = {
+            texture: this.texture(image.width, image.height),
+            width: image.width,
+            height: image.height,
+          };
+          this.uploads.set(name, layer);
+        }
+        gl.bindTexture(gl.TEXTURE_2D, layer.texture);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, image);
+        return layer;
       },
       recall: (name, number) =>
         this.kept.get(name)?.slots.find((slot) => slot.number === number && slot.layer.width === width)

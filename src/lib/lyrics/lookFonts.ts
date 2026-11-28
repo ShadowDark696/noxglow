@@ -1,3 +1,5 @@
+import "@fontsource/lexend/800.css";
+import "@fontsource/staatliches/400.css";
 import "@fontsource/orbitron/900.css";
 import "@fontsource/libre-franklin/800.css";
 import "@fontsource/anton/400.css";
