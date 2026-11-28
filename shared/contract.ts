@@ -236,6 +236,13 @@ export interface EffectsSettings {
   gains: number[];
 }
 
+export interface ShortcutSettings {
+  playPause: string;
+  next: string;
+  previous: string;
+  toggleLyrics: string;
+}
+
 export interface Settings {
   edge: EdgeSettings;
   clock: ClockSettings;
@@ -247,6 +254,7 @@ export interface Settings {
   source: SourceId;
   integrations: IntegrationSettings;
   effects: EffectsSettings;
+  shortcuts?: ShortcutSettings;
 }
 
 export interface WallpaperMedia {
@@ -349,8 +357,9 @@ export interface EventMap {
   settings: Settings;
   power: PowerState;
   conflict: Conflict;
-  "lyric-sync": LyricSyncStatus;
-}
+      "lyric-sync": LyricSyncStatus;
+    "toggle-lyrics": void;
+  }
 
 export interface CommandMap {
   play_pause: { args: void; result: void };
@@ -397,11 +406,14 @@ export interface CommandMap {
   sticker_remove: { args: { id: string }; result: Sticker[] };
   stickers_clear: { args: void; result: Sticker[] };
   sticker_url: { args: { id: string }; result: string | null };
+  cut_sticker: { args: { imagePath: string }; result: string };
   artist_page: { args: { name: string }; result: ArtistPage };
   extension_state: { args: void; result: ExtensionSetup };
   extension_open_folder: { args: void; result: void };
   update_check: { args: void; result: UpdateInfo };
   update_install: { args: void; result: boolean };
+  check_update: { args: void; result: UpdateInfo };
+  install_update: { args: void; result: boolean };
   curtain_toggle: { args: void; result: boolean };
   remote_info: { args: void; result: RemoteInfo };
   integrations_ready: { args: void; result: IntegrationsReady };
@@ -411,6 +423,7 @@ export interface CommandMap {
   lastfm_login_finish: { args: void; result: IntegrationsReady };
   open_web: { args: { url: string }; result: void };
   lyrics_translate_ready: { args: void; result: boolean };
+  translate_lyrics: { args: { lines: LyricLine[]; targetLang: string }; result: LyricLine[] };
 }
 
 export interface AppErrorPayload {

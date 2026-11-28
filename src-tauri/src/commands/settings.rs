@@ -26,6 +26,9 @@ pub fn set_settings(
         *slot = current.clone();
     }
     events::emit(&app, Event::Settings(current.clone()));
+    if let Err(error) = crate::hotkeys::reload(&app) {
+        tracing::warn!(%error, "global shortcuts could not be reloaded");
+    }
     if current.lyrics.translate != previous_translate {
         if let Some(track) = state.now_playing().track {
             let generation = state.generation_now();

@@ -19,6 +19,7 @@ pub enum Event {
     Power(PowerState),
     Conflict(Conflict),
     LyricSync(LyricSyncStatus),
+    ToggleLyrics,
 }
 
 pub fn install(app: &AppHandle) {
@@ -53,6 +54,7 @@ fn deliver(app: &AppHandle, event: Event) {
         Event::Power(payload) => app.emit("power", payload),
         Event::Conflict(payload) => app.emit("conflict", payload),
         Event::LyricSync(payload) => app.emit("lyric-sync", payload),
+        Event::ToggleLyrics => app.emit("toggle-lyrics", ()),
     };
     if let Err(error) = result {
         tracing::warn!(%error, "event delivery failed");

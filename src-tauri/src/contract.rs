@@ -485,6 +485,26 @@ pub struct IntegrationSettings {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct ShortcutSettings {
+    pub play_pause: String,
+    pub next: String,
+    pub previous: String,
+    pub toggle_lyrics: String,
+}
+
+impl Default for ShortcutSettings {
+    fn default() -> Self {
+        Self {
+            play_pause: "MediaPlayPause".into(),
+            next: "MediaTrackNext".into(),
+            previous: "MediaTrackPrevious".into(),
+            toggle_lyrics: "Control+Alt+L".into(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Settings {
     pub edge: EdgeSettings,
     pub clock: ClockSettings,
@@ -497,6 +517,8 @@ pub struct Settings {
     pub integrations: IntegrationSettings,
     #[serde(default)]
     pub effects: EffectsSettings,
+    #[serde(default)]
+    pub shortcuts: ShortcutSettings,
 }
 
 impl Default for Settings {
@@ -557,6 +579,7 @@ impl Default for Settings {
                 discord: false,
             },
             effects: EffectsSettings::default(),
+            shortcuts: ShortcutSettings::default(),
         }
     }
 }
