@@ -357,9 +357,9 @@ export interface EventMap {
   settings: Settings;
   power: PowerState;
   conflict: Conflict;
-      "lyric-sync": LyricSyncStatus;
-    "toggle-lyrics": void;
-  }
+  "lyric-sync": LyricSyncStatus;
+  "toggle-lyrics": void;
+}
 
 export interface CommandMap {
   play_pause: { args: void; result: void };

@@ -49,7 +49,8 @@ fn env_filter() -> EnvFilter {
         .filter(|value| !value.is_empty());
     match configured {
         Some(level) => EnvFilter::new(format!("noxglow={level},warn")),
-        None => EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("noxglow=info,warn")),
+        None => EnvFilter::try_from_default_env()
+            .unwrap_or_else(|_| EnvFilter::new("noxglow=info,warn")),
     }
 }
 
