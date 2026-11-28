@@ -2,6 +2,7 @@ use crate::contract::{Sticker, StickerSpot};
 use crate::error::{AppError, Result};
 use image::imageops::FilterType;
 use image::{Rgba, RgbaImage};
+use sha2::{Digest, Sha256};
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Manager};
@@ -97,6 +98,36 @@ pub fn asset_url(app: &AppHandle, id: &str) -> Option<String> {
         .find(|sticker| sticker.id == id)?;
     let path = folder(app).ok()?.join(sticker.file);
     crate::art::cache::asset_url(&path)
+}
+
+pub fn cut_file(app: &AppHandle, source: &Path) -> Result<PathBuf> {
+    if !source.is_file() {
+        return Err(AppError::InvalidInput("sticker image not found".into()));
+    }
+    let metadata = std::fs::metadata(source)?;
+    let stamp = metadata
+        .modified()
+        .ok()
+        .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|value| value.as_millis())
+        .unwrap_or_default();
+    let mut hasher = Sha256::new();
+    hasher.update(source.to_string_lossy().as_bytes());
+    hasher.update(b"|");
+    hasher.update(metadata.len().to_le_bytes());
+    hasher.update(stamp.to_le_bytes());
+    let digest = hex::encode(hasher.finalize());
+    let dir = app.path().app_cache_dir()?.join("sticker-cuts");
+    std::fs::create_dir_all(&dir)?;
+    let target = dir.join(format!("{}.png", &digest[..32]));
+    if target.is_file() {
+        return Ok(target);
+    }
+    let bytes = std::fs::read(source)?;
+    let cut = cutout(&bytes)
+        .map_err(|error| AppError::Message(format!("could not cut the sticker: {error}")))?;
+    cut.save_with_format(&target, image::ImageFormat::Png)?;
+    Ok(target)
 }
 
 fn cutout(bytes: &[u8]) -> Result<RgbaImage> {

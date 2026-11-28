@@ -114,6 +114,7 @@ pub fn run() {
             commands::stickers::sticker_remove,
             commands::stickers::stickers_clear,
             commands::stickers::sticker_url,
+            commands::stickers::cut_sticker,
             commands::artist::artist_page,
             commands::extension::extension_state,
             commands::extension::extension_open_folder,

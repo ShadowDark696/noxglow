@@ -61,3 +61,12 @@ pub async fn stickers_clear(app: AppHandle) -> Result<Vec<Sticker>> {
 pub fn sticker_url(app: AppHandle, id: String) -> Option<String> {
     crate::stickers::asset_url(&app, &id)
 }
+
+#[tauri::command]
+pub async fn cut_sticker(app: AppHandle, image_path: String) -> Result<String> {
+    blocking(move || {
+        let path = crate::stickers::cut_file(&app, std::path::Path::new(&image_path))?;
+        Ok(path.to_string_lossy().into_owned())
+    })
+    .await
+}
