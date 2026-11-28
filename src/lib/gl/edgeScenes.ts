@@ -5,7 +5,6 @@ export type SceneLook =
   | "fireflies"
   | "ripple"
   | "breath"
-  | "led"
   | "leaks"
   | "smoke"
   | "fire"
@@ -28,7 +27,6 @@ export const SCENE_LOOKS: readonly SceneLook[] = [
   "fireflies",
   "ripple",
   "breath",
-  "led",
   "leaks",
   "smoke",
   "fire",
@@ -419,35 +417,6 @@ vec4 scene() {
   float light = (body * (0.55 + 0.6 * b) + glow);
   vec3 color = tint(S + uTime * 40.0);
   return vec4(color * light, clamp(light, 0.0, 1.0));
-}
-`,
-  led: /* glsl */ `
-vec4 scene() {
-  float pitch = 15.0 * Z;
-  float rowPitch = 10.0 * Z;
-  float rows = 7.0;
-  float row = floor(D / rowPitch);
-  if (row >= rows) return vec4(0.0);
-  float index = floor(S / pitch);
-  vec2 q = vec2(S - (index + 0.5) * pitch, D - (row + 0.5) * rowPitch);
-  vec2 box = abs(q) - vec2(pitch * 0.34, rowPitch * 0.3);
-  float sd = length(max(box, 0.0)) + min(max(box.x, box.y), 0.0) - 1.4 * Z;
-  float lamp = fill(sd);
-  float seed = hash(vec2(index, 3.7));
-  vec3 mixer = seed < 0.34 ? vec3(0.8, 0.15, 0.05) : seed < 0.67 ? vec3(0.2, 0.65, 0.15) : vec3(0.05, 0.3, 0.65);
-  float level = dot(mixer, vec3(uBass, uMid, uHigh));
-  float jitter = 0.55 + 0.45 * sin(uTime * (4.0 + seed * 5.0) + index * 1.3);
-  float lit = max(1.0, floor(clamp(level * jitter * 1.2 + uSpark * 0.12, 0.0, 1.0) * rows + 0.5));
-  float on = step(row + 0.5, lit);
-  float top = on * step(lit - 1.5, row);
-  float t = row / (rows - 1.0);
-  vec3 c = t < 0.5 ? vivid(uColorA) : t < 0.8 ? vivid(uColorB) : vivid(uColorC);
-  float bloom = exp(-max(sd, 0.0) / (2.2 * Z)) * 0.45 * uGlow * on;
-  float core = exp(-length(q) / (3.0 * Z)) * on;
-  float dim = lamp * 0.035;
-  float light = lamp * on * (0.95 + top * 0.25) + bloom + dim;
-  vec3 color = mix(c, vec3(1.0), clamp(core * 0.35 + top * 0.3, 0.0, 0.6)) * (lamp * on + bloom) + c * dim;
-  return vec4(color, clamp(light, 0.0, 1.0));
 }
 `,
   leaks: /* glsl */ `

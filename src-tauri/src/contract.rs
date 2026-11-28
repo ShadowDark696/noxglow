@@ -261,6 +261,7 @@ pub enum EdgeStyle {
     Line,
     Pulse,
     Comet,
+    #[serde(alias = "led")]
     Equalizer,
     Rainbow,
     Corners,
@@ -271,7 +272,6 @@ pub enum EdgeStyle {
     Fireflies,
     Ripple,
     Breath,
-    Led,
     Leaks,
     Smoke,
     Fire,
