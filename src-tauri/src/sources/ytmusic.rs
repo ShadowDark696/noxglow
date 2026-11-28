@@ -1,4 +1,4 @@
-use crate::contract::{SearchResult, SourceId, Track};
+use crate::contract::{Album, AlbumKind, Artist, SearchResult, SourceId, Track};
 use crate::error::Result;
 use serde_json::{json, Value};
 use std::collections::HashSet;
@@ -6,8 +6,53 @@ use std::collections::HashSet;
 const SEARCH_URL: &str = "https://music.youtube.com/youtubei/v1/search";
 const BROWSE_URL: &str = "https://music.youtube.com/youtubei/v1/browse";
 const SONG_FILTER: &str = "EgWKAQIIAWoKEAkQBRAKEAMQBA%3D%3D";
+const ARTIST_FILTER: &str = "EgWKAQIgAWoKEAkQBRAKEAMQBA%3D%3D";
+const ALBUM_FILTER: &str = "EgWKAQIYAWoKEAkQBRAKEAMQBA%3D%3D";
 
 pub async fn search(client: &reqwest::Client, query: &str) -> Result<SearchResult> {
+    let (songs, artists, albums) = tokio::join!(
+        request(client, query, SONG_FILTER),
+        request(client, query, ARTIST_FILTER),
+        request(client, query, ALBUM_FILTER)
+    );
+    let mut candidates = Vec::new();
+    collect_tracks(&songs?, &mut candidates);
+    let mut seen = HashSet::new();
+    let tracks: Vec<Track> = candidates
+        .into_iter()
+        .filter(|track| seen.insert(track.id.clone()))
+        .take(25)
+        .collect();
+    let mut rows = Vec::new();
+    if let Ok(payload) = &artists {
+        collect_rows(payload, &mut rows);
+    }
+    let mut artist_seen = HashSet::new();
+    let artists: Vec<Artist> = rows
+        .iter()
+        .filter_map(|item| read_artist(item))
+        .filter(|artist| artist_seen.insert(artist.id.clone()))
+        .take(12)
+        .collect();
+    let mut rows = Vec::new();
+    if let Ok(payload) = &albums {
+        collect_rows(payload, &mut rows);
+    }
+    let mut album_seen = HashSet::new();
+    let albums: Vec<Album> = rows
+        .iter()
+        .filter_map(|item| read_album(item))
+        .filter(|album| album_seen.insert(album.id.clone()))
+        .take(12)
+        .collect();
+    Ok(SearchResult {
+        top: tracks,
+        artists,
+        albums,
+    })
+}
+
+async fn request(client: &reqwest::Client, query: &str, params: &str) -> Result<Value> {
     let body = json!({
         "context": {
             "client": {
@@ -18,29 +63,94 @@ pub async fn search(client: &reqwest::Client, query: &str) -> Result<SearchResul
             }
         },
         "query": query,
-        "params": SONG_FILTER
+        "params": params
     });
-    let response = client
+    let payload = client
         .post(SEARCH_URL)
         .header("Origin", "https://music.youtube.com")
         .header("Referer", "https://music.youtube.com/")
         .json(&body)
         .send()
         .await?
-        .error_for_status()?;
-    let payload: Value = response.json().await?;
-    let mut candidates = Vec::new();
-    collect_tracks(&payload, &mut candidates);
-    let mut seen = HashSet::new();
-    let tracks: Vec<Track> = candidates
-        .into_iter()
-        .filter(|track| seen.insert(track.id.clone()))
-        .take(25)
-        .collect();
-    Ok(SearchResult {
-        top: tracks,
-        artists: Vec::new(),
-        albums: Vec::new(),
+        .error_for_status()?
+        .json()
+        .await?;
+    Ok(payload)
+}
+
+fn collect_rows<'a>(value: &'a Value, out: &mut Vec<&'a Value>) {
+    match value {
+        Value::Object(map) => {
+            if let Some(item) = map.get("musicResponsiveListItemRenderer") {
+                out.push(item);
+                return;
+            }
+            for child in map.values() {
+                collect_rows(child, out);
+            }
+        }
+        Value::Array(items) => {
+            for item in items {
+                collect_rows(item, out);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn thumbnail(item: &Value, size: u32) -> String {
+    item.pointer("/thumbnail/musicThumbnailRenderer/thumbnail/thumbnails")
+        .and_then(Value::as_array)
+        .and_then(|list| list.last())
+        .and_then(|thumbnail| thumbnail.get("url"))
+        .and_then(Value::as_str)
+        .map(|url| match url.split_once("=w") {
+            Some((base, _)) => format!("{base}=w{size}-h{size}"),
+            None => url.to_string(),
+        })
+        .unwrap_or_default()
+}
+
+fn find_text<'a>(value: &'a Value, key: &str) -> Option<&'a str> {
+    match value {
+        Value::Object(map) => map
+            .get(key)
+            .and_then(Value::as_str)
+            .or_else(|| map.values().find_map(|child| find_text(child, key))),
+        Value::Array(items) => items.iter().find_map(|child| find_text(child, key)),
+        _ => None,
+    }
+}
+
+fn read_artist(item: &Value) -> Option<Artist> {
+    let browse = item
+        .pointer("/navigationEndpoint/browseEndpoint/browseId")
+        .and_then(Value::as_str)?;
+    if !browse.starts_with("UC") {
+        return None;
+    }
+    Some(Artist {
+        id: format!("ytmusic:{browse}"),
+        name: column_text(item, 0)?,
+        image_url: thumbnail(item, 400),
+    })
+}
+
+fn read_album(item: &Value) -> Option<Album> {
+    let list = find_text(item, "playlistId").filter(|id| id.starts_with("OLAK"))?;
+    let line = column_text(item, 1).unwrap_or_default();
+    let parts: Vec<&str> = line.split(" \u{2022} ").map(str::trim).collect();
+    let kind = match parts.first().copied() {
+        Some("Single") => AlbumKind::Single,
+        Some("EP") => AlbumKind::Ep,
+        _ => AlbumKind::Album,
+    };
+    Some(Album {
+        id: format!("ytmusic:{list}"),
+        title: column_text(item, 0)?,
+        year: parts.last().and_then(|year| year.parse().ok()),
+        kind,
+        artwork_url: thumbnail(item, 544),
     })
 }
 

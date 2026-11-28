@@ -68,14 +68,14 @@ void main() {
   float perimeter = (px.x / uResolution.x + px.y / uResolution.y) * 0.5;
   float wave = 0.5 + 0.5 * sin(perimeter * 6.2831 * 1.5 + uTime * 0.6);
   vec3 tint = vivid(mix(mix(uColorA, uColorB, wave), uColorC, 0.5 + 0.5 * sin(perimeter * 9.0 - uTime * 0.4)));
-  float soft = exp(-dist / t) * 1.6 + exp(-dist / (t * 3.5)) * 1.1 * uGlow + exp(-dist / (t * 5.0)) * 0.22 * uGlow;
+  float soft = exp(-dist / (t * 0.45)) * 1.0 + exp(-dist / (t * 1.3)) * 0.5 * uGlow;
   float light = 0.0;
   float white = 0.0;
   float sparkleReach = t * 1.6;
   if (uStyle < 0.5) {
-    float core = tube(dist, 0.0, t * 0.4);
-    light = (core * 1.4 + soft) * (0.8 + 0.2 * flame);
-    white = core * 0.55;
+    float core = tube(dist, 0.0, t * 0.22);
+    light = (core * 1.2 + soft) * (0.82 + 0.18 * flame);
+    white = core * 0.75 + exp(-dist / (t * 0.5)) * 0.35;
   } else if (uStyle < 1.5) {
     float body = exp(-dist / (t * 0.9)) * flame;
     light = body * 1.2 + exp(-dist / (t * 2.4)) * 0.45 * uGlow;
@@ -131,6 +131,7 @@ void main() {
     light = (outer + inner) * 1.4 * (0.85 + 0.15 * flame) + exp(-dist / (t * 1.8)) * 0.45 * uGlow;
     white = (outer + inner) * 0.5;
   }
+  tint = mix(tint, vec3(1.0), 0.28);
   vec3 hot = mix(tint, vec3(1.0), clamp(white, 0.0, 1.0));
   vec2 inward = lane > 0.5 ? vec2(px.x < half_.x ? 1.0 : -1.0, 0.0) : vec2(0.0, px.y < half_.y ? 1.0 : -1.0);
   vec2 drift = uStyle > 0.5 && uStyle < 1.5 ? vec2(0.0, uTime * 6.0) : -inward * uTime * (10.0 + uBass * 18.0);
@@ -146,8 +147,8 @@ void main() {
     float twinkle = 0.5 + 0.5 * sin(uTime * 3.0 + seed * 50.0);
     sparkle += point * step(layer == 0 ? 0.5 : 0.62, seed) * twinkle;
   }
-  sparkle *= exp(-dist / (sparkleReach * 2.2)) * (1.5 + uSpark * 1.8);
-  light *= uIntensity * 1.15;
+  sparkle *= exp(-dist / (sparkleReach * 0.9)) * (0.9 + uSpark * 1.2);
+  light *= uIntensity;
   float alpha = clamp(light + sparkle * uIntensity, 0.0, 1.0);
   outColor = vec4(hot * light + mix(tint, vec3(1.0), 0.5) * sparkle * uIntensity, alpha);
 }
@@ -337,7 +338,7 @@ export class EdgeLight {
     const bass = this.level(beat.bass, "bass", delta, 0.08);
     const mid = this.level(beat.mid, "mid", delta, 0.03);
     const high = this.level(beat.high, "high", delta, 0.015);
-    this.target = isEnabled && this.isPlaying ? 0.95 + bass * 0.55 + beat.energy * 0.2 : 0;
+    this.target = isEnabled && this.isPlaying ? 0.8 + bass * 0.35 + beat.energy * 0.12 : 0;
     if (this.settings?.style === "ticker") this.target *= 0.3;
     const rate = this.target > this.intensity ? 14 : 2.2;
     this.intensity += (this.target - this.intensity) * Math.min(1, rate * delta);
