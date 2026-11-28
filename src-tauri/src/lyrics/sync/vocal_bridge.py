@@ -6,8 +6,12 @@ import sys
 from pathlib import Path
 
 MODEL = os.environ.get("NOXGLOW_WHISPER_MODEL", "large-v3")
+ALIGN_MODEL = os.environ.get("NOXGLOW_ALIGN_MODEL", "small")
+RATE = 16000
 WORD = re.compile(r"[^\w']+", re.UNICODE)
 GOOD_MATCH = 0.45
+WINDOW_MS = 4000.0
+DRIFT_S = 1.0
 
 
 def gentle():
@@ -108,10 +112,112 @@ def transcribe(vocals, prompt):
     return heard
 
 
+def can_force():
+    import importlib.util
+
+    return importlib.util.find_spec("stable_whisper") is not None
+
+
+def precision():
+    return "float16" if device() == "cuda" else "int8"
+
+
+def language_of(model, vocals, lines, synced):
+    start = int(max(0.0, lines[0]["start"] / 1000.0) * RATE) if synced else 0
+    sample = vocals[start : start + 30 * RATE]
+    if len(sample) < RATE:
+        sample = vocals[: 30 * RATE]
+    language, _, _ = model.detect_language(sample)
+    return language
+
+
+def realign(model, vocals, line, language):
+    start = line["start"] / 1000.0
+    _, end = line_span(line, len(line["text"].split()))
+    end = min(end / 1000.0, start + 10.0)
+    low = max(0.0, start - 1.0)
+    clip = vocals[int(low * RATE) : int((end + 1.0) * RATE)]
+    local = model.align(
+        clip, line["text"], language=language, original_split=True, verbose=None
+    )
+    return [(word, low) for segment in local.segments for word in segment.words]
+
+
+def forced_lines(vocals, lines, synced):
+    import stable_whisper
+
+    stage("alinear")
+    model = stable_whisper.load_faster_whisper(
+        ALIGN_MODEL, device=device(), compute_type=precision()
+    )
+    language = language_of(model, vocals, lines, synced)
+    text = "\n".join(line["text"] for line in lines)
+    result = model.align(
+        vocals, text, language=language, original_split=True, verbose=None
+    )
+    if len(result.segments) != len(lines):
+        return None
+    aligned = [[(word, 0.0) for word in segment.words] for segment in result.segments]
+    if synced:
+        for index, line in enumerate(lines):
+            words = aligned[index]
+            if not words or abs(words[0][0].start - line["start"] / 1000.0) <= DRIFT_S:
+                continue
+            local = realign(model, vocals, line, language)
+            if len(local) == len(words):
+                aligned[index] = local
+    return aligned
+
+
+def forced_result(lines, aligned):
+    output = []
+    probabilities = []
+    instant = 0
+    for line, words in zip(lines, aligned):
+        timed = []
+        for word, offset in words:
+            label = word.word.strip()
+            if not label:
+                continue
+            start = (word.start + offset) * 1000.0
+            end = max(start, (word.end + offset) * 1000.0)
+            instant += end - start < 1.0
+            probabilities.append(word.probability)
+            timed.append({"startMs": start, "endMs": end, "text": label})
+        if timed:
+            output.append(
+                {
+                    "startMs": timed[0]["startMs"],
+                    "endMs": timed[-1]["endMs"],
+                    "text": line["text"],
+                    "words": timed,
+                }
+            )
+    total = max(1, len(probabilities))
+    score = sum(probabilities) / total
+    good = score >= 0.35 and instant / total <= 0.15 and len(output) == len(lines)
+    return output, ("ok" if good else "dudosa"), score
+
+
+def read_lines(path):
+    data = json.loads(path.read_text(encoding="utf-8"))
+    lines = []
+    for line in data.get("lines", []):
+        words = line.get("text", "").strip()
+        if words:
+            lines.append(
+                {"text": words, "start": line.get("startMs"), "end": line.get("endMs")}
+            )
+    synced = bool(data.get("synced")) and all(
+        line["start"] is not None for line in lines
+    )
+    return lines, synced
+
+
 def tokens(lines):
     flat = []
     for line_index, line in enumerate(lines):
-        for word in line.split():
+        for word in line["text"].split():
             flat.append(
                 {
                     "line": line_index,
@@ -124,31 +230,74 @@ def tokens(lines):
     return flat
 
 
-def match(flat, heard):
-    stage("alinear")
-    left = [item["key"] for item in flat]
-    right = [item[0] for item in heard]
-    matcher = difflib.SequenceMatcher(None, left, right, autojunk=False)
-    matched = 0
-    for block in matcher.get_matching_blocks():
-        for offset in range(block.size):
-            item = flat[block.a + offset]
-            _, start, end = heard[block.b + offset]
-            item["start"], item["end"] = start, end
-            matched += 1
-    for tag, a_start, a_end, b_start, b_end in matcher.get_opcodes():
-        if tag != "replace" or a_end - a_start != b_end - b_start:
+def similar(left, right):
+    return left == right or difflib.SequenceMatcher(None, left, right).ratio() >= 0.6
+
+
+def line_span(line, count):
+    start = line["start"]
+    end = line["end"]
+    if end is None or end <= start:
+        end = start + 320.0 * count
+    return start, end
+
+
+def candidates(line, count, heard, cursor, synced):
+    if synced:
+        start, end = line_span(line, count)
+        low, high = start - WINDOW_MS, end + WINDOW_MS
+        return [
+            index
+            for index in range(cursor, len(heard))
+            if low <= heard[index][1] <= high
+        ]
+    return list(range(cursor, min(len(heard), cursor + count * 3 + 12)))
+
+
+def pair_words(words, keys):
+    matcher = difflib.SequenceMatcher(
+        None, [word["key"] for word in words], keys, autojunk=False
+    )
+    pairs = []
+    for tag, a_start, a_end, b_start, _ in matcher.get_opcodes():
+        if tag not in ("equal", "replace"):
             continue
-        for offset in range(a_end - a_start):
-            item = flat[a_start + offset]
-            ratio = difflib.SequenceMatcher(
-                None, item["key"], heard[b_start + offset][0]
-            ).ratio()
-            if ratio >= 0.6:
-                _, start, end = heard[b_start + offset]
-                item["start"], item["end"] = start, end
-                matched += 1
+        for offset in range(min(a_end - a_start, len(keys) - b_start)):
+            left, right = words[a_start + offset]["key"], keys[b_start + offset]
+            if tag == "equal" or similar(left, right):
+                pairs.append((a_start + offset, b_start + offset))
+    return pairs
+
+
+def match(lines, flat, heard, synced):
+    stage("alinear")
+    matched = 0
+    cursor = 0
+    for line_index, line in enumerate(lines):
+        words = [item for item in flat if item["line"] == line_index]
+        pool = candidates(line, len(words), heard, cursor, synced) if words else []
+        if not pool:
+            continue
+        pairs = pair_words(words, [heard[index][0] for index in pool])
+        for word_index, pool_index in pairs:
+            _, start, end = heard[pool[pool_index]]
+            words[word_index]["start"], words[word_index]["end"] = start, end
+        matched += len(pairs)
+        if pairs:
+            cursor = pool[pairs[-1][1]] + 1
     return matched / max(1, len(flat))
+
+
+def spread(lines, flat):
+    for line_index, line in enumerate(lines):
+        words = [item for item in flat if item["line"] == line_index]
+        if not words or any(word["start"] is not None for word in words):
+            continue
+        start, end = line_span(line, len(words))
+        step = (end - start) / len(words)
+        for position, word in enumerate(words):
+            word["start"] = start + step * position
+            word["end"] = word["start"] + step * 0.9
 
 
 def fill_gaps(flat):
@@ -174,6 +323,8 @@ def fill_gaps(flat):
             span = after - before
             item["start"] = low + (high - low) * (index - before - 1) / max(1, span - 1)
         item["end"] = item["start"] + 280.0
+    for index in range(1, len(flat)):
+        flat[index]["start"] = max(flat[index]["start"], flat[index - 1]["start"])
     for index, item in enumerate(flat[:-1]):
         following = flat[index + 1]["start"]
         if item["end"] > following:
@@ -183,7 +334,7 @@ def fill_gaps(flat):
 
 def build(lines, flat):
     result = []
-    for line_index, text in enumerate(lines):
+    for line_index, line in enumerate(lines):
         words = [item for item in flat if item["line"] == line_index]
         if not words:
             continue
@@ -191,7 +342,7 @@ def build(lines, flat):
             {
                 "startMs": words[0]["start"],
                 "endMs": words[-1]["end"],
-                "text": text,
+                "text": line["text"],
                 "words": [
                     {"startMs": w["start"], "endMs": w["end"], "text": w["text"]}
                     for w in words
@@ -201,25 +352,32 @@ def build(lines, flat):
     return result
 
 
+def emit(lines, verdict, ratio):
+    print(
+        "result:" + json.dumps({"lines": lines, "verdict": verdict, "ratio": ratio}),
+        flush=True,
+    )
+
+
 def main():
     gentle()
     audio, lyric_file = Path(sys.argv[1]), Path(sys.argv[2])
-    lines = [
-        line.strip()
-        for line in lyric_file.read_text(encoding="utf-8").splitlines()
-        if line.strip()
-    ]
-    heard = transcribe(separate(audio), " ".join(lines))
+    lines, synced = read_lines(lyric_file)
+    vocals = separate(audio)
+    if can_force():
+        aligned = forced_lines(vocals, lines, synced)
+        if aligned is not None:
+            emit(*forced_result(lines, aligned))
+            return
+    prompt = " ".join(line["text"] for line in lines)
+    heard = transcribe(vocals, prompt)
     flat = tokens(lines)
-    ratio = match(flat, heard)
+    ratio = match(lines, flat, heard, synced)
+    if synced:
+        spread(lines, flat)
     if not fill_gaps(flat):
         raise RuntimeError("no lyric word was heard in the song")
-    verdict = "ok" if ratio >= GOOD_MATCH else "dudosa"
-    print(
-        "result:"
-        + json.dumps({"lines": build(lines, flat), "verdict": verdict, "ratio": ratio}),
-        flush=True,
-    )
+    emit(build(lines, flat), "ok" if ratio >= GOOD_MATCH else "dudosa", ratio)
 
 
 if __name__ == "__main__":

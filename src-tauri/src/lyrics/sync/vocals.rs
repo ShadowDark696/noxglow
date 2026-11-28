@@ -56,17 +56,23 @@ pub async fn align(
         std::env::temp_dir().join(format!("noxglow-vocals-{}", uuid::Uuid::new_v4().simple()));
     tokio::fs::create_dir_all(&work).await?;
     let audio = work.join("song.wav");
-    let text = work.join("lyrics.txt");
+    let text = work.join("lyrics.json");
     let script = work.join("vocal_bridge.py");
     tokio::fs::write(&audio, engine::wav(samples)).await?;
-    let joined = lyrics
+    let lines = lyrics
         .lines
         .iter()
-        .map(|line| line.text.trim())
-        .filter(|line| !line.is_empty())
-        .collect::<Vec<_>>()
-        .join("\n");
-    tokio::fs::write(&text, joined).await?;
+        .filter(|line| !line.text.trim().is_empty())
+        .map(|line| {
+            serde_json::json!({
+                "text": line.text.trim(),
+                "startMs": line.start_ms,
+                "endMs": line.end_ms,
+            })
+        })
+        .collect::<Vec<_>>();
+    let payload = serde_json::json!({ "synced": lyrics.synced, "lines": lines });
+    tokio::fs::write(&text, payload.to_string()).await?;
     tokio::fs::write(&script, BRIDGE).await?;
     let mut command = tokio::process::Command::new(python);
     command
