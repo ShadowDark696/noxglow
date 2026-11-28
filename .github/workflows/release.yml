@@ -10,6 +10,7 @@ permissions:
 
 jobs:
   bundle:
+    if: ${{ !github.event.repository.private }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -18,7 +19,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - name: Version matches tag
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: ${{ !github.event.repository.private && startsWith(github.ref, 'refs/tags/v') }}
         shell: bash
         run: |
           app="$(node -p "require('./src-tauri/tauri.conf.json').version")"
@@ -73,6 +74,7 @@ jobs:
             src-tauri/target/release/bundle/appimage/*.AppImage.sig
 
   extension:
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -88,7 +90,7 @@ jobs:
           path: out/*.zip
 
   publish:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: ${{ !github.event.repository.private && startsWith(github.ref, 'refs/tags/v') }}
     needs: [bundle, extension]
     runs-on: ubuntu-latest
     permissions:

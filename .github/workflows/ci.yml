@@ -29,6 +29,7 @@ permissions:
 
 jobs:
   frontend:
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
@@ -45,6 +46,7 @@ jobs:
       - run: pnpm exec vite build
 
   backend:
+    if: ${{ !github.event.repository.private }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -83,6 +85,7 @@ jobs:
         run: cargo test --all-targets --locked
 
   extension:
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
