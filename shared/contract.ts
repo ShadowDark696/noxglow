@@ -107,6 +107,7 @@ export interface Playlist {
   name: string;
   tracks: Track[];
   coverUrl: string | null;
+  readOnly?: boolean;
 }
 
 export type PlayerDesign =

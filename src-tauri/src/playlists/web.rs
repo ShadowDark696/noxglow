@@ -25,6 +25,8 @@ struct WebList {
     id: String,
     title: String,
     #[serde(default)]
+    source: Option<String>,
+    #[serde(default)]
     artwork_url: Option<String>,
     #[serde(default)]
     tracks: Vec<WebTrack>,
@@ -69,23 +71,27 @@ pub async fn sync(state: &AppState) -> Result<Vec<Playlist>> {
         return Err(AppError::Message(error));
     }
     let mut saved = crate::playlists::list(state)?;
-    for list in reply
-        .lists
-        .into_iter()
-        .filter(|list| !list.tracks.is_empty())
-    {
+    for list in reply.lists {
         saved = crate::playlists::save(state, &playlist(list))?;
     }
     Ok(saved)
 }
 
+fn source_of(value: Option<&str>) -> SourceId {
+    match value {
+        Some("soundcloud") => SourceId::Soundcloud,
+        _ => SourceId::Ytmusic,
+    }
+}
+
 fn playlist(list: WebList) -> Playlist {
+    let source = source_of(list.source.as_deref());
     let tracks: Vec<Track> = list
         .tracks
         .into_iter()
         .map(|track| Track {
-            id: format!("ytmusic:{}", track.video_id),
-            source: SourceId::Ytmusic,
+            id: format!("{}:{}", source.as_str(), track.video_id),
+            source,
             title: track.title,
             artist: track.artist,
             album: track.album,
@@ -95,12 +101,13 @@ fn playlist(list: WebList) -> Playlist {
         })
         .collect();
     Playlist {
-        id: format!("web:ytmusic:{}", list.id),
+        id: format!("web:{}:{}", source.as_str(), list.id),
         name: list.title,
         cover_url: list
             .artwork_url
             .or_else(|| tracks.first().and_then(|track| track.artwork_url.clone())),
         tracks,
+        read_only: true,
     }
 }
 
@@ -118,5 +125,27 @@ mod tests {
         assert_eq!(mapped.id, "web:ytmusic:PL1");
         assert_eq!(mapped.tracks[0].id, "ytmusic:abc");
         assert_eq!(mapped.tracks[0].duration_ms, 1000);
+        assert!(mapped.read_only);
+    }
+
+    #[test]
+    fn maps_a_soundcloud_list() {
+        let reply: Reply = serde_json::from_str(
+            r#"{"type":"web-playlists","lists":[{"id":"dj/sets/night","title":"Night","source":"soundcloud","tracks":[{"videoId":"dj/night-track","title":"Track"}]}]}"#,
+        )
+        .unwrap();
+        let mapped = playlist(reply.lists.into_iter().next().unwrap());
+        assert_eq!(mapped.id, "web:soundcloud:dj/sets/night");
+        assert_eq!(mapped.tracks[0].id, "soundcloud:dj/night-track");
+        assert_eq!(mapped.tracks[0].source, SourceId::Soundcloud);
+    }
+
+    #[test]
+    fn a_list_without_tracks_is_kept() {
+        let reply: Reply =
+            serde_json::from_str(r#"{"lists":[{"id":"PL2","title":"Empty"}]}"#).unwrap();
+        let mapped = playlist(reply.lists.into_iter().next().unwrap());
+        assert!(mapped.tracks.is_empty());
+        assert_eq!(mapped.id, "web:ytmusic:PL2");
     }
 }

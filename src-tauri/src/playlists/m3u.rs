@@ -177,6 +177,7 @@ mod tests {
             name: "Lista".into(),
             cover_url: None,
             tracks: vec![track("spotify:abc", SourceId::Spotify, "Tema ñ")],
+            read_only: false,
         };
         let written = export(&playlist, &destination, true, |_| None).expect("export");
         assert_eq!(written, 1);
@@ -198,6 +199,7 @@ mod tests {
             name: "Lista".into(),
             cover_url: None,
             tracks: vec![track("local:hash", SourceId::Local, "Tema")],
+            read_only: false,
         };
         let path = file.clone();
         export(&playlist, &destination, true, move |_| Some(path.clone())).expect("export");
@@ -213,6 +215,7 @@ mod tests {
             name: "Lista".into(),
             cover_url: None,
             tracks: Vec::new(),
+            read_only: false,
         };
         let destination = PathBuf::from("C:/noxglow-missing-folder/lista.m3u");
         assert!(export(&playlist, &destination, true, |_| None).is_err());

@@ -238,6 +238,8 @@ pub struct Playlist {
     pub name: String,
     pub tracks: Vec<Track>,
     pub cover_url: Option<String>,
+    #[serde(default)]
+    pub read_only: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]

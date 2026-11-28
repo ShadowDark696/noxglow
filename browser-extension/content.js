@@ -449,4 +449,11 @@
         break;
     }
   });
+
+  chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+    if (!message || message.type !== "playlists") return;
+    const lists = window.NoxglowWebPlaylists ? window.NoxglowWebPlaylists.fromDocument(document) : [];
+    sendResponse({ lists });
+    return true;
+  });
 })();

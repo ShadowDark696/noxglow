@@ -43,6 +43,7 @@ async fn import_spotify(state: &AppState, url: &str) -> Result<Vec<Playlist>> {
         name: format!("Spotify playlist {id}"),
         cover_url: tracks.first().and_then(|track| track.artwork_url.clone()),
         tracks,
+        read_only: false,
     };
     crate::playlists::save(state, &playlist)
 }
@@ -64,6 +65,7 @@ async fn import_youtube(state: &AppState, url: &str) -> Result<Vec<Playlist>> {
         name: format!("YouTube playlist {list}"),
         cover_url: items.first().and_then(|track| track.artwork_url.clone()),
         tracks: items,
+        read_only: false,
     };
     crate::playlists::save(state, &playlist)
 }
@@ -90,6 +92,7 @@ pub fn file_playlist(path: &Path) -> Result<Playlist> {
             .unwrap_or_else(|| "Imported playlist".into()),
         cover_url: None,
         tracks,
+        read_only: false,
     })
 }
 
@@ -201,6 +204,7 @@ mod tests {
             name: "From json".into(),
             cover_url: None,
             tracks: Vec::new(),
+            read_only: false,
         };
         let path = temp_file("list.json", &serde_json::to_string(&playlist).unwrap());
         let imported = file_playlist(&path).unwrap();

@@ -71,6 +71,7 @@ fn list_in(connection: &Connection) -> Result<Vec<Playlist>> {
         let (id, name, cover_url) = row?;
         let tracks = tracks_in(connection, &id)?;
         playlists.push(Playlist {
+            read_only: id.starts_with("web:"),
             id,
             name,
             tracks,
@@ -80,7 +81,17 @@ fn list_in(connection: &Connection) -> Result<Vec<Playlist>> {
     Ok(playlists)
 }
 
+fn ensure_writable(id: &str) -> Result<()> {
+    if id.starts_with("web:") {
+        return Err(crate::error::AppError::InvalidInput(
+            "this playlist belongs to the browser and is read only".into(),
+        ));
+    }
+    Ok(())
+}
+
 pub fn save(state: &AppState, playlist: &Playlist) -> Result<Vec<Playlist>> {
+    ensure_writable(&playlist.id)?;
     let mut connection = state.db()?;
     save_in(&mut connection, playlist)?;
     list_in(&connection)
@@ -108,6 +119,7 @@ fn save_in(connection: &mut Connection, playlist: &Playlist) -> Result<()> {
 }
 
 pub fn delete(state: &AppState, id: &str) -> Result<Vec<Playlist>> {
+    ensure_writable(id)?;
     let connection = state.db()?;
     delete_in(&connection, id)?;
     list_in(&connection)
@@ -185,11 +197,18 @@ mod tests {
         connection
     }
 
+    #[test]
+    fn web_playlists_are_read_only() {
+        assert!(ensure_writable("web:ytmusic:PL1").is_err());
+        assert!(ensure_writable("local:mine").is_ok());
+    }
+
     fn playlist(id: &str, titles: &[&str]) -> Playlist {
         Playlist {
             id: id.into(),
             name: format!("Playlist {id}"),
             cover_url: None,
+            read_only: false,
             tracks: titles
                 .iter()
                 .map(|title| Track {
