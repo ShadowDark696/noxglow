@@ -253,6 +253,11 @@ export interface ShortcutSettings {
   toggleLyrics: string;
 }
 
+export interface TranslationSettings {
+  endpoint: string;
+  apiKey: string;
+}
+
 export interface Settings {
   version?: number;
   edge: EdgeSettings;
@@ -266,6 +271,7 @@ export interface Settings {
   integrations: IntegrationSettings;
   effects: EffectsSettings;
   shortcuts?: ShortcutSettings;
+  translation?: TranslationSettings;
 }
 
 export interface WallpaperMedia {

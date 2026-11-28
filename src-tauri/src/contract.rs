@@ -489,6 +489,15 @@ fn enabled() -> bool {
     true
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TranslationSettings {
+    #[serde(default)]
+    pub endpoint: String,
+    #[serde(default)]
+    pub api_key: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct IntegrationSettings {
@@ -541,6 +550,8 @@ pub struct Settings {
     pub effects: EffectsSettings,
     #[serde(default)]
     pub shortcuts: ShortcutSettings,
+    #[serde(default)]
+    pub translation: TranslationSettings,
 }
 
 impl Default for Settings {
@@ -603,6 +614,7 @@ impl Default for Settings {
             },
             effects: EffectsSettings::default(),
             shortcuts: ShortcutSettings::default(),
+            translation: TranslationSettings::default(),
         }
     }
 }

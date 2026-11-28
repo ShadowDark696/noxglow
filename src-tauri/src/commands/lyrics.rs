@@ -58,8 +58,8 @@ fn prepared_target(target_lang: &str) -> Result<String> {
 }
 
 #[tauri::command]
-pub fn lyrics_translate_ready() -> bool {
-    crate::lyrics::translate::configured()
+pub fn lyrics_translate_ready(state: State<'_, Arc<AppState>>) -> bool {
+    crate::lyrics::translate::configured(&state.settings())
 }
 
 #[tauri::command]
@@ -78,16 +78,14 @@ pub async fn translate_lyrics(
     if lines.is_empty() {
         return Ok(lines);
     }
-    let key = crate::lyrics::translate::cache_key(&lines, &target);
-    if let Some(hit) = crate::lyrics::translate::cached(&app, &key) {
-        return Ok(hit);
+    let settings = state.settings();
+    if !crate::lyrics::translate::configured(&settings) {
+        return Ok(lines);
     }
-    let provider = crate::lyrics::translate::provider()?;
-    let translated =
-        crate::lyrics::translate::translate_lines(&state.http, provider.as_ref(), &lines, &target)
-            .await?;
-    crate::lyrics::translate::store(&app, &key, &translated)?;
-    Ok(translated)
+    Ok(
+        crate::lyrics::translate::translate_cached(&app, &state.http, &settings, &lines, &target)
+            .await,
+    )
 }
 
 #[cfg(test)]
