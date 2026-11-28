@@ -517,9 +517,17 @@ impl Default for ShortcutSettings {
     }
 }
 
+pub const SETTINGS_VERSION: u32 = 2;
+
+pub fn settings_version() -> u32 {
+    SETTINGS_VERSION
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
+    #[serde(default = "settings_version")]
+    pub version: u32,
     pub edge: EdgeSettings,
     pub clock: ClockSettings,
     pub player: PlayerSettings,
@@ -538,6 +546,7 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
+            version: SETTINGS_VERSION,
             edge: EdgeSettings {
                 enabled: true,
                 per_monitor: HashMap::new(),

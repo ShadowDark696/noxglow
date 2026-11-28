@@ -254,6 +254,7 @@ export interface ShortcutSettings {
 }
 
 export interface Settings {
+  version?: number;
   edge: EdgeSettings;
   clock: ClockSettings;
   player: PlayerSettings;
