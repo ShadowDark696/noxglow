@@ -33,6 +33,7 @@ import "@fontsource/fredoka/500.css";
 import "@fontsource/gaegu/400.css";
 import "@fontsource/gaegu/700.css";
 import "@fontsource/kalam/400.css";
+import "@fontsource/pt-serif/400.css";
 import "@fontsource/pt-serif/700-italic.css";
 import "@fontsource/playfair-display/400.css";
 import "@fontsource/playfair-display/700.css";
