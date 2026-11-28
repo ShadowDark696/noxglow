@@ -128,6 +128,7 @@
   "lyricPlain": "Sin tiempos",
   "lyricUse": "Usar esta",
   "recordLyrics": "Grabar video de la letra",
+  "recordNeedsFfmpeg": "Sin ffmpeg el video puede no abrir en todos los reproductores. Instalalo con: winget install ffmpeg",
   "recordStop": "Parar y guardar video",
   "webPlaylists": "Traer mis playlists de YouTube Music",
   "webPlaylistsBusy": "Leyendo tu biblioteca...",

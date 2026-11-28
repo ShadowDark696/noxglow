@@ -3,6 +3,7 @@
   import { glass } from "@/lib/glass/glassAction";
   import { t } from "@/lib/i18n/index.svelte";
   import { listen } from "@/lib/ipc/client";
+  import { recording } from "@/lib/lyrics/recorder.svelte";
   import { popIn, popOut } from "@/lib/ui/motion";
 
   const SHOW_MS = 4200;
@@ -10,7 +11,16 @@
   let added = $state(0);
   let removed = $state(0);
   let visible = $state(false);
+  let ffmpegNote = $state(false);
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let noteTimer: ReturnType<typeof setTimeout> | undefined;
+
+  $effect(() => {
+    if (recording.missingFfmpeg === 0) return;
+    ffmpegNote = true;
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(() => (ffmpegNote = false), SHOW_MS * 2);
+  });
 
   onMount(() => {
     const stop = listen("library-changed", (change) => {
@@ -25,6 +35,7 @@
     });
     return () => {
       clearTimeout(timer);
+      clearTimeout(noteTimer);
       stop.then((unlisten) => unlisten());
     };
   });
@@ -38,6 +49,11 @@
       {#if removed > 0}<b class="minus">−{removed}</b>{/if}
     </div>
   {/if}
+  {#if ffmpegNote}
+    <div class="toast" role="alert" use:glass={{ radius: 999, variant: "menu" }} in:popIn out:popOut>
+      <span>{t("recordNeedsFfmpeg")}</span>
+    </div>
+  {/if}
 </div>
 
 <style>
@@ -48,6 +64,7 @@
     left: 0;
     z-index: 70;
     display: grid;
+    gap: 8px;
     justify-items: center;
     pointer-events: none;
   }

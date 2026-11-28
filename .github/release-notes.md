@@ -18,4 +18,5 @@ Primera version publica de Noxglow: luz, letras y reproductor para tu escritorio
 ## Conocido
 
 - macOS y Linux compilan en CI pero tienen menos pruebas que Windows.
-- Sin actualizaciones automaticas todavia.
+- Grabar el video de la letra necesita ffmpeg para que el MP4 abra en todos los reproductores (`winget install ffmpeg`); la app avisa si falta.
+- Las actualizaciones automaticas funcionan a partir de la segunda version.

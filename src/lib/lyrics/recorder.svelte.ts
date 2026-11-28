@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 
-export const recording = $state({ isActive: false });
+export const recording = $state({ isActive: false, missingFfmpeg: 0 });
 
 let recorder: MediaRecorder | null = null;
 
@@ -91,6 +91,8 @@ export async function toggleRecording(): Promise<void> {
     recorder.stop();
     return;
   }
+  const ready = await invoke<boolean>("record_ffmpeg_ready").catch(() => true);
+  if (!ready) recording.missingFfmpeg += 1;
   const stream = await navigator.mediaDevices
     .getDisplayMedia({
       video: { frameRate: 60, displaySurface: "browser" },

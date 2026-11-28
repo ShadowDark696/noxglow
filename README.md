@@ -1,23 +1,55 @@
-# Noxglow
+<p align="center">
+  <img src=".github/assets/hero.webp" alt="Noxglow sonando en el escritorio" width="900">
+</p>
 
-Luz, letras y player para tu escritorio que siguen la musica que suena. Windows, macOS y Linux. Gratis y open source.
+<h1 align="center">Noxglow</h1>
 
-Estado: preparando la primera version (0.1.0). Ver `docs/ARCHITECTURE.md` y `plan.md`.
+<p align="center">
+  Luz, letras y reproductor para tu escritorio que siguen la musica que suena.<br>
+  Windows, macOS y Linux. Gratis y de codigo abierto.
+</p>
+
+## Que es
+
+Noxglow convierte el escritorio en un escenario para la cancion que estas escuchando, venga de donde venga: Spotify, Apple Music, YouTube Music, SoundCloud, Amazon Music o tus archivos. Detecta lo que suena y arma alrededor la portada, las letras sincronizadas, la luz y el fondo.
+
+## Lo que trae
+
+- **Letras sincronizadas** palabra por palabra, con coros, duetos y mas de 40 estilos (Liquid, Kinetic, Chrome, Neon, Fire...).
+- **Glowverse**: letras de la comunidad. Si una cancion no esta sincronizada, la sincronizas y la compartis; se publica despues de revision.
+- **12 disenos de reproductor** con vidrio liquido real, aurora y luz de borde que laten con la musica.
+- **Fondo con el videoclip oficial** cuando existe, y otro clip del mismo artista con un clic.
+- **Cola, playlists y favoritos**, incluidas las playlists de tu cuenta de YouTube Music.
+- **Graba la letra en video** para compartirla.
+- Temporizador para dormir, ecualizador visual, atajos globales, bandeja del sistema y traduccion de letras.
 
 ## Instalar
 
-Bajar el instalador de la ultima release (Windows `.exe`/`.msi`, macOS `.dmg`, Linux `.deb`/`.rpm`/`.AppImage`). Para reproductores web, cargar `noxglow-bridge-*.zip` descomprimido en `chrome://extensions` con el modo desarrollador. Detalle en `docs/release-notes.md`.
+Bajar el instalador de la [ultima release](../../releases/latest):
 
-## Comandos
+| Sistema | Archivo                                                   |
+| ------- | --------------------------------------------------------- |
+| Windows | `Noxglow_x.y.z_x64-setup.exe` o `.msi`                    |
+| macOS   | `.dmg` (la primera vez: clic derecho en la app y "Abrir") |
+| Linux   | `.deb`, `.rpm` o `.AppImage`                              |
+
+Para reproductores web, descomprimir `noxglow-bridge-*.zip` y cargarlo en `chrome://extensions` con el modo desarrollador. Grabar video de la letra funciona mejor con [ffmpeg](https://ffmpeg.org) instalado (`winget install ffmpeg`).
+
+## Desarrollo
+
+Tauri 2 (Rust) + Svelte 5.
 
 - Instalar: `pnpm install --frozen-lockfile`
 - Desarrollo: `pnpm exec tauri dev`
-- Solo frontend con mock: `pnpm exec vite`
+- Solo frontend con datos de prueba: `pnpm exec vite`
 - Instaladores: `pnpm exec tauri build` (salen en `src-tauri/target/release/bundle/`)
-- CI de los 3 sistemas a mano: `gh workflow run ci.yml`; instaladores: `gh workflow run release.yml`
 
-## Publicar una version
+### Publicar una version
 
-1. Subir la version en `package.json`, `src-tauri/tauri.conf.json` y `src-tauri/Cargo.toml` (las tres iguales) y actualizar `docs/release-notes.md`.
+1. Subir la version en `package.json`, `src-tauri/tauri.conf.json` y `src-tauri/Cargo.toml` y actualizar `.github/release-notes.md`.
 2. `git tag vX.Y.Z` y `git push origin vX.Y.Z`.
-3. `release.yml` comprueba que el tag coincide con la version, arma los instaladores de los 3 sistemas y el zip de la extension, y deja una release en borrador. Revisarla y publicarla a mano.
+3. `release.yml` arma los instaladores firmados de los 3 sistemas, el zip de la extension y `latest.json` para el actualizador, y deja la release en borrador.
+
+## Licencia
+
+[MIT](LICENSE). Las portadas y el arte que se ven en las capturas pertenecen a sus autores.

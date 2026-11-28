@@ -132,6 +132,7 @@
   "webPlaylistsBusy": "Reading your library...",
   "webPlaylistsFailed": "Open YouTube Music signed in and try again",
   "recordLyrics": "Record lyrics video",
+  "recordNeedsFfmpeg": "Without ffmpeg the video may not open in every player. Install it with: winget install ffmpeg",
   "recordStop": "Stop and save video",
   "historyEmpty": "Nothing played yet",
   "historyClear": "Clear",

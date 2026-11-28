@@ -153,6 +153,7 @@ pub fn run() {
             commands::recording::record_audio_drain,
             commands::recording::record_audio_stop,
             commands::recording::record_save,
+            commands::recording::record_ffmpeg_ready,
             commands::remote::remote_info,
             commands::remote::integrations_ready,
             commands::remote::integration_save,

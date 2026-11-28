@@ -18,6 +18,37 @@ pub fn record_audio_stop() {
 }
 
 #[tauri::command]
+pub async fn record_ffmpeg_ready(app: AppHandle) -> bool {
+    let ffmpeg = ffmpeg_path(&app);
+    tauri::async_runtime::spawn_blocking(move || runs(&ffmpeg))
+        .await
+        .unwrap_or(false)
+}
+
+fn ffmpeg_path(app: &AppHandle) -> PathBuf {
+    app.path()
+        .resource_dir()
+        .map(|dir| dir.join("ffmpeg.exe"))
+        .ok()
+        .filter(|path| path.is_file())
+        .unwrap_or_else(|| PathBuf::from("ffmpeg"))
+}
+
+fn runs(ffmpeg: &Path) -> bool {
+    let mut command = std::process::Command::new(ffmpeg);
+    command.arg("-version");
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x0800_0000);
+    }
+    command
+        .output()
+        .map(|output| output.status.success())
+        .unwrap_or(false)
+}
+
+#[tauri::command]
 pub async fn record_save(app: AppHandle, request: tauri::ipc::Request<'_>) -> Result<String> {
     let tauri::ipc::InvokeBody::Raw(data) = request.body() else {
         return Err(AppError::InvalidInput(
@@ -34,13 +65,7 @@ pub async fn record_save(app: AppHandle, request: tauri::ipc::Request<'_>) -> Re
     let target = folder.join(&name);
     let raw = folder.join(format!("{name}.part"));
     std::fs::write(&raw, data)?;
-    let bundled = app
-        .path()
-        .resource_dir()
-        .map(|dir| dir.join("ffmpeg.exe"))
-        .ok()
-        .filter(|path| path.is_file());
-    let ffmpeg = bundled.unwrap_or_else(|| PathBuf::from("ffmpeg"));
+    let ffmpeg = ffmpeg_path(&app);
     let finished = tauri::async_runtime::spawn_blocking(move || finalize(&ffmpeg, &raw, &target))
         .await
         .map_err(|error| AppError::Message(error.to_string()))??;
