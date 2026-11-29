@@ -381,11 +381,6 @@ async function connect() {
   } finally {
     connecting = false;
   }
-  if (!token) {
-    setBadge("SET", "#5b3fa8");
-    scheduleReconnect(RETRY_CAP_MS);
-    return;
-  }
   let opened;
   try {
     opened = new WebSocket(BRIDGE_URL);
@@ -395,6 +390,9 @@ async function connect() {
     return;
   }
   socket = opened;
+  setTimeout(() => {
+    if (opened.readyState === 0) opened.close();
+  }, 5000);
   opened.addEventListener("open", () => {
     attempts = 0;
     lastSeen = Date.now();

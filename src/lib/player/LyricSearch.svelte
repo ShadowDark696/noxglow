@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { originOf } from "@/lib/lyrics/providers";
+  import { originOf, providerName } from "@/lib/lyrics/providers";
   import type { LyricSyncStatus, Lyrics } from "@shared/contract";
   import { onMount } from "svelte";
   import { glass } from "@/lib/glass/glassAction";
@@ -16,6 +16,7 @@
   import { lyricsState } from "@/lib/stores/lyrics.svelte";
   import { nowPlaying } from "@/lib/stores/nowPlaying.svelte";
   import { closePanel } from "@/lib/stores/ui.svelte";
+  import Icon from "@/lib/ui/Icon.svelte";
 
   let query = $state("");
   let results = $state<Lyrics[]>([]);
@@ -123,6 +124,19 @@
 </script>
 
 <div class="finder" use:glass={{ radius: 24, variant: "panel" }}>
+  <header>
+    <div class="title">
+      <strong>{t("lyricSearch")}</strong>
+      {#if origin}
+        <span class="origin">
+          {t("lyricOriginNow", { name: origin.name })}{origin.synced ? ` · ${t("lyricOriginSynced")}` : ""}
+        </span>
+      {/if}
+    </div>
+    <button type="button" class="close" aria-label={t("lyricClose")} onclick={closePanel}>
+      <Icon name="close" size={14} />
+    </button>
+  </header>
   <form
     onsubmit={(event) => {
       event.preventDefault();
@@ -131,11 +145,6 @@
   >
     <input bind:this={field} bind:value={query} placeholder={t("lyricSearchHint")} spellcheck="false" />
   </form>
-  {#if origin}
-    <p class="origin">
-      {t("lyricOriginNow", { name: origin.name })}{origin.synced ? ` · ${t("lyricOriginSynced")}` : ""}
-    </p>
-  {/if}
   {#if asking}
     {@const pending = asking}
     <div class="ask">
@@ -183,14 +192,13 @@
       <li class="state">{t("lyricSearchEmpty")}</li>
     {/if}
     {#each results as lyrics, index (index)}
-      <li>
+      <li style:--i={index}>
         <button type="button" onclick={() => use(lyrics)}>
           <span class="meta">
             <span class="badge" class:synced={lyrics.synced}>
               {lyrics.synced ? t("lyricSynced") : t("lyricPlain")}
             </span>
-            <span class="source">{lyrics.source}</span>
-            <span class="count">{lyrics.lines.length}</span>
+            <span class="source">{providerName(lyrics.source.split(":")[0] ?? lyrics.source)}</span>
           </span>
           <span class="preview">{preview(lyrics)}</span>
           <span class="use">{t("lyricUse")}</span>
@@ -206,11 +214,53 @@
 </div>
 
 <style>
+  header {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 2px 0 6px;
+  }
+
+  .title {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .title strong {
+    font-size: 15px;
+    letter-spacing: -0.01em;
+  }
+
   .origin {
-    margin: 0;
-    padding: 0 6px;
+    overflow: hidden;
     font-size: 12px;
-    opacity: 0.6;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    opacity: 0.55;
+  }
+
+  .close {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.1);
+    color: inherit;
+    cursor: pointer;
+    transition:
+      background 160ms ease,
+      transform 220ms cubic-bezier(0.34, 1.5, 0.5, 1);
+  }
+
+  .close:hover {
+    background: rgba(255, 255, 255, 0.2);
+    transform: rotate(90deg);
   }
 
   .share {
@@ -248,8 +298,9 @@
   .finder {
     display: grid;
     gap: 10px;
+    grid-template-rows: auto auto auto 1fr;
     width: min(560px, 92vw);
-    max-height: 260px;
+    max-height: min(440px, 62vh);
     padding: 14px;
     color: #fff;
   }
@@ -272,11 +323,33 @@
 
   ul {
     display: grid;
+    align-content: start;
     gap: 4px;
+    min-height: 0;
     margin: 0;
-    padding: 0;
+    padding: 4px 6px 10px 0;
     overflow-y: auto;
     list-style: none;
+    mask-image: linear-gradient(to bottom, transparent, #000 10px, #000 calc(100% - 18px), transparent);
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+  }
+
+  ul::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  ul::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ul::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.2);
+  }
+
+  ul::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.35);
   }
 
   .state {
@@ -290,6 +363,15 @@
     grid-template-columns: 1fr auto;
     align-items: center;
     gap: 6px;
+    animation: row-in 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation-delay: calc(min(var(--i, 0), 10) * 35ms);
+  }
+
+  @keyframes row-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
   }
 
   li > button:first-child {
@@ -298,10 +380,10 @@
     gap: 10px;
     align-items: center;
     width: 100%;
-    padding: 8px 10px;
+    padding: 10px 12px;
     border: 0;
     border-radius: 14px;
-    background: transparent;
+    background: rgba(255, 255, 255, 0.04);
     color: inherit;
     font: inherit;
     text-align: left;
@@ -331,8 +413,7 @@
     color: #111;
   }
 
-  .source,
-  .count {
+  .source {
     opacity: 0.6;
   }
 

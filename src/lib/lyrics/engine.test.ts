@@ -113,8 +113,16 @@ describe("interludeAt", () => {
     ];
     expect(interludeAt(sung, 0, 2000, playing).kind).toBe("gap");
     expect(
-      interludeAt([{ ...sung[0]!, words: undefined, endMs: 1000 }, sung[1]!], 0, 2000, playing).kind,
+      interludeAt([{ ...sung[0]!, words: undefined, endMs: 2000 }, sung[1]!], 0, 2000, playing).kind,
     ).toBe("none");
+  });
+
+  it("opens a 5 second silence after a short line-synced line", () => {
+    const lines = [
+      { startMs: 0, endMs: 7000, text: "será tu sonrisa" },
+      { startMs: 7000, endMs: 9000, text: "c" },
+    ];
+    expect(interludeAt(lines, 0, 4000, playing).kind).toBe("gap");
   });
 
   it("keeps short gaps closed while playing and open while paused", () => {

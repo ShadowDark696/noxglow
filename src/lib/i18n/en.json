@@ -171,6 +171,7 @@
   "lyricProvidersHint": "Order in which Noxglow looks for lyrics. Turn off the ones you do not want.",
   "lyricProviderUp": "Move up",
   "lyricProviderDown": "Move down",
+  "lyricClose": "Close",
   "lyricOriginNow": "Current lyrics from {name}",
   "lyricOriginSynced": "synced by Noxglow",
   "lyricSyncRecording": "Listening while it plays {percent}%",

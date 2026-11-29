@@ -88,7 +88,10 @@ function timeGroup(
   return words;
 }
 
-const HOLD_GAP_MS = 7500;
+const HOLD_GAP_MS = 5000;
+const SUNG_MIN_MS = 1500;
+const SUNG_BASE_MS = 600;
+const SUNG_LETTER_MS = 90;
 const LONE_LINE_MS = 4500;
 
 export function sungEndMs(line: LyricLine): number {
@@ -97,8 +100,10 @@ export function sungEndMs(line: LyricLine): number {
     const backgroundEnd = line.background?.[line.background.length - 1]?.endMs ?? 0;
     return Math.min(line.endMs, Math.max(leadEnd, backgroundEnd));
   }
-  const span = line.endMs - line.startMs;
-  return span <= HOLD_GAP_MS ? line.endMs : line.startMs + LONE_LINE_MS;
+  if (line.endMs - line.startMs < HOLD_GAP_MS) return line.endMs;
+  const letters = line.text.replace(/\s+/g, "").length;
+  const sung = Math.min(LONE_LINE_MS, Math.max(SUNG_MIN_MS, SUNG_BASE_MS + letters * SUNG_LETTER_MS));
+  return Math.min(line.endMs, line.startMs + sung);
 }
 
 export function estimateWords(line: LyricLine): LyricWord[] {
@@ -180,7 +185,7 @@ export function splitVocals(line: LyricLine): VocalSplit {
   };
 }
 
-export const INTERLUDE_MIN_MS = 7500;
+export const INTERLUDE_MIN_MS = 4000;
 export const WORD_INTERLUDE_MIN_MS = 3000;
 export const INTRO_MIN_MS = 3000;
 

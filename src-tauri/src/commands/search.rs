@@ -24,8 +24,13 @@ pub async fn play_track(
     state
         .queue_hold_until
         .store(0, std::sync::atomic::Ordering::SeqCst);
+    tracing::info!(title = %track.title, id = %track.id, "play requested from the app");
     let track = with_video_id(&state, track).await;
-    sources::play::play(&app, &state, &track)
+    let result = sources::play::play(&app, &state, &track);
+    if let Err(error) = &result {
+        tracing::warn!(%error, title = %track.title, "play failed");
+    }
+    result
 }
 
 #[cfg(test)]

@@ -127,6 +127,7 @@ async fn handle(stream: tokio::net::TcpStream, app: AppHandle, token: String) ->
                 if payload.kind == "hello" {
                     authorized = is_extension || payload.token.as_deref() == Some(token.as_str());
                     if !authorized {
+                        tracing::warn!(%origin, "browser bridge rejected a hello with a wrong token");
                         let _ = socket.close(None).await;
                         break;
                     }
