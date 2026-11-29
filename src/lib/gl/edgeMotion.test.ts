@@ -1,0 +1,83 @@
+import type { BeatFrame } from "@shared/contract";
+import { describe, expect, it } from "vitest";
+import { artworkPair } from "./edgeColors";
+import { EdgeMotion, type MotionLook } from "./edgeMotion";
+
+const snake: MotionLook = { isTwin: false, speed: 1, reach: 1.28, drops: false };
+const ripple: MotionLook = { isTwin: false, speed: 1, reach: 1.5, drops: true };
+const STEP = 1 / 30;
+
+function song(seconds: number, bpm: number) {
+  const beat: BeatFrame = { energy: 0, bass: 0, mid: 0, high: 0, onset: false, bpm: null };
+  const gap = 60 / bpm;
+  return (time: number) => {
+    const since = (time % gap) / gap;
+    beat.bass = since < 0.12 ? 0.9 : 0.15;
+    beat.energy = time < seconds ? 0.6 : 0;
+    if (time >= seconds) beat.bass = 0;
+    return beat;
+  };
+}
+
+function play(motion: EdgeMotion, look: MotionLook, seconds: number, isPlaying = true, bpm = 120) {
+  const beatAt = song(isPlaying ? seconds : 0, bpm);
+  let peak = 0;
+  let drops = 0;
+  for (let time = 0; time < seconds; time += STEP) {
+    const frame = motion.step(time, STEP, beatAt(time), isPlaying, look, 24);
+    peak = Math.max(peak, frame.beat);
+    drops = Math.max(drops, frame.drops.filter((age) => age >= 0).length);
+  }
+  return { peak, drops, frame: motion.frame };
+}
+
+describe("edge motion", () => {
+  it("fades in over about a second", () => {
+    const motion = new EdgeMotion();
+    motion.setEnabled(true, 0);
+    motion.step(0.5, STEP, song(1, 120)(0), true, snake, 24);
+    const half = motion.frame.presence;
+    motion.step(1.2, STEP, song(1, 120)(0), true, snake, 24);
+    expect(half).toBeGreaterThan(0.5);
+    expect(half).toBeLessThan(1);
+    expect(motion.frame.presence).toBe(1);
+  });
+
+  it("kicks on bass hits and drops ripples", () => {
+    const motion = new EdgeMotion();
+    motion.setEnabled(true, 0);
+    const result = play(motion, ripple, 6);
+    expect(result.peak).toBeGreaterThan(0.5);
+    expect(result.drops).toBeGreaterThan(0);
+    expect(result.frame.sparkle).toBeGreaterThan(0);
+    expect(result.frame.band).toBeGreaterThanOrEqual(80);
+  });
+
+  it("comes to rest when paused and stops asking for frames", () => {
+    const motion = new EdgeMotion();
+    motion.setEnabled(true, 0);
+    play(motion, snake, 8, false);
+    expect(motion.frame.presence).toBe(1);
+    expect(motion.frame.sparkle).toBe(0);
+    expect(motion.frameRate(false, 8)).toBe(0);
+  });
+
+  it("runs the twins opposite ways", () => {
+    const motion = new EdgeMotion();
+    const twin: MotionLook = { ...snake, isTwin: true };
+    play(motion, twin, 2);
+    expect((motion.frame.headA + motion.frame.headB) % 1).toBeCloseTo(0.5, 5);
+  });
+
+  it("falls back to the resting colors for grey artwork", () => {
+    const [first, second] = artworkPair("#808080", "#202020");
+    expect(first.hue).toBeCloseTo(0.74);
+    expect(second.hue).toBeCloseTo(0.54);
+  });
+
+  it("keeps one color when the artwork has only one", () => {
+    const [first, second] = artworkPair("#ff3020", "#ff4020");
+    expect(second).toEqual(first);
+    expect(first.brightness).toBeGreaterThanOrEqual(0.92);
+  });
+});

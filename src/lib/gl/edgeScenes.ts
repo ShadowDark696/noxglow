@@ -24,6 +24,7 @@ export type SceneLook =
 interface SceneInfo {
   fn: string;
   reach: number;
+  drops?: boolean;
 }
 
 const SCENES: Record<SceneLook, SceneInfo> = {
@@ -31,7 +32,7 @@ const SCENES: Record<SceneLook, SceneInfo> = {
   twin: { fn: "rimFragment()", reach: 1.28 },
   lava: { fn: "lavaFragment()", reach: 2.0 },
   fireflies: { fn: "firefliesFragment()", reach: 1.6 },
-  ripple: { fn: "rippleFragment()", reach: 1.5 },
+  ripple: { fn: "rippleFragment()", reach: 1.5, drops: true },
   breath: { fn: "breathFragment()", reach: 1.4 },
   led: { fn: "ledFragment()", reach: 1.3 },
   leaks: { fn: "leaksFragment()", reach: 4.5 },
@@ -45,18 +46,14 @@ const SCENES: Record<SceneLook, SceneInfo> = {
   butterflies: { fn: "floaters(SHAPE_BUTTERFLY)", reach: 3.6 },
   snow: { fn: "floaters(SHAPE_SNOW)", reach: 5.0 },
   fire: { fn: "fireFragment()", reach: 4.0 },
-  lightning: { fn: "lightningFragment()", reach: 2.0 },
-  fireworks: { fn: "fireworksFragment()", reach: 4.5 },
+  lightning: { fn: "lightningFragment()", reach: 2.0, drops: true },
+  fireworks: { fn: "fireworksFragment()", reach: 4.5, drops: true },
   rain: { fn: "rainFragment()", reach: 2.2 },
 };
 
 export const SCENE_LOOKS = Object.keys(SCENES) as SceneLook[];
 
-const library = /* glsl */ `#version 300 es
-precision highp float;
-precision highp int;
-out vec4 outColor;
-uniform vec2 uResolution;
+export const edgeCommon = /* glsl */ `uniform vec2 uResolution;
 uniform float uTime;
 uniform float uIntensity;
 uniform float uThickness;
@@ -65,10 +62,6 @@ uniform float uPlace;
 uniform float uScale;
 uniform vec3 uColorA;
 uniform vec3 uColorB;
-uniform vec4 uEv0;
-uniform vec4 uEv1;
-uniform vec4 uEv2;
-uniform vec4 uEv3;
 uniform float uDrift;
 uniform float uBeat;
 uniform float uPulse;
@@ -78,8 +71,11 @@ uniform float uHeadB;
 uniform float uSpan;
 uniform float uTaper;
 uniform float uWiggle;
-uniform float uReach;
 uniform float uLook;
+uniform float uBand;
+uniform float uSparkle;
+uniform vec4 uDrops;
+uniform vec4 uDropAt;
 
 const float PI = 3.14159265358979;
 const float CORNER = 12.0;
@@ -186,10 +182,49 @@ float placeMask(vec2 p) {
   return 1.0;
 }
 
+vec2 rimPoint(float along, float depth, vec2 box, float bend) {
+  float sw = box.x - 2.0 * bend;
+  float sh = box.y - 2.0 * bend;
+  float arc = bend * PI * 0.5;
+  float s = fract(along) * (2.0 * (sw + sh) + 4.0 * arc);
+  vec2 centre;
+  float turns;
+  if (s < sw) return vec2(bend + s, depth);
+  s -= sw;
+  if (s < arc) {
+    centre = vec2(box.x - bend, bend);
+    turns = s / arc - 1.0;
+  } else if ((s -= arc) < sh) {
+    return vec2(box.x - depth, bend + s);
+  } else if ((s -= sh) < arc) {
+    centre = box - bend;
+    turns = s / arc;
+  } else if ((s -= arc) < sw) {
+    return vec2(box.x - bend - s, box.y - depth);
+  } else if ((s -= sw) < arc) {
+    centre = vec2(bend, box.y - bend);
+    turns = 1.0 + s / arc;
+  } else if ((s -= arc) < sh) {
+    return vec2(depth, box.y - bend - s);
+  } else {
+    s -= sh;
+    centre = vec2(bend);
+    turns = s / arc - 2.0;
+  }
+  vec2 dir = vec2(cos(turns * PI * 0.5), sin(turns * PI * 0.5));
+  return centre + dir * (bend - depth) / max(abs(dir.x), abs(dir.y));
+}
+`;
+
+const library = /* glsl */ `#version 300 es
+precision highp float;
+precision highp int;
+out vec4 outColor;
+${edgeCommon}
 vec4 finish(vec3 rgb, vec2 p) {
   float grain = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
   rgb = max(rgb + (grain - 0.5) / 255.0, 0.0);
-  rgb *= placeMask(p);
+  rgb *= uPulse * placeMask(p);
   return vec4(min(rgb, 1.0), saturate(max(rgb.r, max(rgb.g, rgb.b))));
 }
 
@@ -221,7 +256,6 @@ vec4 rimFragment() {
   if (int(uLook + 0.5) == LOOK_TWIN) {
     rgb += (uColorA + uColorB + 1.0) * min(a, b) * (core + halo) * 0.6 * fade;
   }
-  rgb *= uPulse;
   return finish(rgb, p);
 }
 
@@ -255,7 +289,6 @@ vec4 lavaFragment() {
   float fade = sstep(band, band * 0.75, depth);
   vec3 rgb = tint * (core + halo * uGlow) * fade * (0.12 + melt);
   rgb += core * 0.25 * melt;
-  rgb *= uPulse;
   return finish(rgb, p);
 }
 
@@ -342,39 +375,6 @@ vec4 breathFragment() {
   float turn = fract(along + uDrift * 0.02);
   vec3 rgb = rimTint(turn) * (core + halo * uGlow) * fade * (0.3 + 0.8 * lift);
   return finish(rgb, p);
-}
-
-vec2 rimPoint(float along, float depth, vec2 box, float bend) {
-  float sw = box.x - 2.0 * bend;
-  float sh = box.y - 2.0 * bend;
-  float arc = bend * PI * 0.5;
-  float s = fract(along) * (2.0 * (sw + sh) + 4.0 * arc);
-  vec2 centre;
-  float turns;
-  if (s < sw) return vec2(bend + s, depth);
-  s -= sw;
-  if (s < arc) {
-    centre = vec2(box.x - bend, bend);
-    turns = s / arc - 1.0;
-  } else if ((s -= arc) < sh) {
-    return vec2(box.x - depth, bend + s);
-  } else if ((s -= sh) < arc) {
-    centre = box - bend;
-    turns = s / arc;
-  } else if ((s -= arc) < sw) {
-    return vec2(box.x - bend - s, box.y - depth);
-  } else if ((s -= sw) < arc) {
-    centre = vec2(bend, box.y - bend);
-    turns = 1.0 + s / arc;
-  } else if ((s -= arc) < sh) {
-    return vec2(depth, box.y - bend - s);
-  } else {
-    s -= sh;
-    centre = vec2(bend);
-    turns = s / arc - 2.0;
-  }
-  vec2 dir = vec2(cos(turns * PI * 0.5), sin(turns * PI * 0.5));
-  return centre + dir * (bend - depth) / max(abs(dir.x), abs(dir.y));
 }
 
 float softNoise(vec2 x) {
@@ -736,9 +736,6 @@ vec4 rainFragment() {
   return finish(rgb, p);
 }
 
-float ageOf(vec4 ev) {
-  return ev.y < -50.0 ? -1.0 : uTime - ev.y;
-}
 `;
 
 export function isSceneLook(style: string): style is SceneLook {
@@ -749,14 +746,18 @@ export function sceneReach(look: SceneLook): number {
   return SCENES[look].reach;
 }
 
+export function sceneDrops(look: SceneLook): boolean {
+  return SCENES[look].drops ?? false;
+}
+
 export function sceneFragment(look: SceneLook): string {
   return `${library}
 void main() {
   size = uResolution / uScale;
   thick = uThickness / uScale;
-  band = max(thick * uReach * 2.6, 80.0);
-  drops = vec4(ageOf(uEv0), ageOf(uEv1), ageOf(uEv2), ageOf(uEv3));
-  dropAt = vec4(uEv0.x, uEv1.x, uEv2.x, uEv3.x);
+  band = uBand;
+  drops = uDrops;
+  dropAt = uDropAt;
   vec4 color = ${SCENES[look].fn};
   float presence = pow(clamp(uIntensity, 0.0, 1.0), 1.6);
   outColor = vec4(color.rgb * presence, color.a * presence);
