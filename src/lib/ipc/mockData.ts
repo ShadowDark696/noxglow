@@ -108,6 +108,7 @@ export const mockSettings: Settings = {
     look: new URLSearchParams(location.search).get("look") ?? "liquid",
     size: 1,
     translate: null,
+    providers: ["glowverse", "betterlyrics", "spicy", "lrclib", "netease", "kugou", "qq", "kuwo", "genius"],
   },
   glass: { enabled: true, distortion: 1, chromatic: true, blur: 2 },
   performance: {

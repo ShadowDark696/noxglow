@@ -6,6 +6,7 @@
   import { t } from "@/lib/i18n/index.svelte";
   import { interpolatedPositionMs, nowPlaying } from "@/lib/stores/nowPlaying.svelte";
   import { lyricsState } from "@/lib/stores/lyrics.svelte";
+  import { originOf } from "@/lib/lyrics/providers";
   import { beat } from "@/lib/stores/beat";
   import { palette } from "@/lib/stores/palette.svelte";
   import { settingsState } from "@/lib/stores/settings.svelte";
@@ -59,6 +60,7 @@
   const shownBacking = $derived(isSingleWord ? (backingWord ? [backingWord] : []) : backing);
   const byLetter = $derived(letterLooks.has(look.id));
   const synced = $derived(lyricsState.current?.synced ?? true);
+  const origin = $derived(lyricsState.current?.source ? originOf(lyricsState.current.source) : null);
   const leadAgent = $derived(lines.find((line) => line.agent)?.agent ?? null);
   const hasDuet = $derived(lines.some((line) => line.agent && line.agent !== leadAgent));
   const side = $derived(
@@ -213,6 +215,9 @@
     {#if fxMode && lines.length > 0 && !isLiquid}
       <LyricFxLayer mode={fxMode} />
     {/if}
+    {#if origin && lines.length > 0}
+      <span class="origin">{origin.name}{origin.synced ? ` · ${t("lyricOriginSynced")}` : ""}</span>
+    {/if}
   </section>
 {/if}
 
@@ -269,5 +274,15 @@
 
   .empty {
     opacity: 0.55;
+  }
+
+  .origin {
+    position: absolute;
+    right: var(--space-3);
+    bottom: var(--space-2);
+    font-size: 11px;
+    letter-spacing: 0.02em;
+    opacity: 0.4;
+    pointer-events: none;
   }
 </style>

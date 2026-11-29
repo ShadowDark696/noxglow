@@ -199,6 +199,7 @@ export interface LyricsSettings {
   look: string;
   size: number;
   translate: string | null;
+  providers: string[];
 }
 
 export interface GlassSettings {

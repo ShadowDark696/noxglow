@@ -13,11 +13,22 @@ use crate::state::AppState;
 
 pub async fn fetch(state: &AppState, track: &Track) -> Option<Lyrics> {
     let client = &state.http;
-    if let Some(own) = glowverse::fetch(client, track).await {
-        return Some(own);
+    let order = state.settings().lyrics.providers;
+    let wanted = |name: &str| order.iter().any(|item| item == name);
+    if order.first().map(String::as_str) == Some("glowverse") {
+        if let Some(own) = glowverse::fetch(client, track).await {
+            return Some(own);
+        }
     }
     let mut best: Option<Lyrics> = None;
-    let (better, spicy, lrclib, netease, kugou, qq, kuwo, genius) = tokio::join!(
+    let (own, better, spicy, lrclib, netease, kugou, qq, kuwo, genius) = tokio::join!(
+        async {
+            if wanted("glowverse") && order.first().map(String::as_str) != Some("glowverse") {
+                glowverse::fetch(client, track).await
+            } else {
+                None
+            }
+        },
         betterlyrics::fetch(client, track),
         spicy::fetch(client, track),
         crate::lyrics::lrclib::fetch(client, track),
@@ -28,15 +39,24 @@ pub async fn fetch(state: &AppState, track: &Track) -> Option<Lyrics> {
         genius::fetch(client, track),
     );
     let expects_asian = asian_share(&format!("{} {}", track.title, track.artist)) > 0.0;
+    let found = [
+        ("glowverse", own),
+        ("betterlyrics", better),
+        ("spicy", spicy),
+        ("lrclib", lrclib),
+        ("netease", netease),
+        ("kugou", kugou),
+        ("qq", qq),
+        ("kuwo", kuwo),
+        ("genius", genius),
+    ];
     let (mut candidates, foreign): (Vec<_>, Vec<_>) =
-        vec![better, spicy, lrclib, netease, kugou, qq, kuwo, genius]
-            .into_iter()
-            .partition(|value| {
-                expects_asian
-                    || value
-                        .as_ref()
-                        .is_none_or(|lyrics| lyrics_asian_share(lyrics) < 0.2)
-            });
+        ordered(&order, found).into_iter().partition(|value| {
+            expects_asian
+                || value
+                    .as_ref()
+                    .is_none_or(|lyrics| lyrics_asian_share(lyrics) < 0.2)
+        });
     candidates.extend(foreign);
     if let Some(value) = candidates.iter().flatten().find(|value| has_words(value)) {
         return Some(value.clone());
@@ -53,6 +73,19 @@ pub async fn fetch(state: &AppState, track: &Track) -> Option<Lyrics> {
         }
     }
     best
+}
+
+fn ordered(order: &[String], found: [(&str, Option<Lyrics>); 9]) -> Vec<Option<Lyrics>> {
+    let mut found = found.map(|(name, value)| (name, Some(value)));
+    order
+        .iter()
+        .filter_map(|name| {
+            found
+                .iter_mut()
+                .find(|(key, _)| key == name)
+                .and_then(|(_, value)| value.take())
+        })
+        .collect()
 }
 
 fn is_asian(ch: char) -> bool {

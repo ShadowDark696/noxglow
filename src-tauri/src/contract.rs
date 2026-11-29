@@ -463,6 +463,27 @@ pub struct LyricsSettings {
     pub look: String,
     pub size: f64,
     pub translate: Option<String>,
+    #[serde(default = "lyric_providers")]
+    pub providers: Vec<String>,
+}
+
+pub const LYRIC_PROVIDERS: [&str; 9] = [
+    "glowverse",
+    "betterlyrics",
+    "spicy",
+    "lrclib",
+    "netease",
+    "kugou",
+    "qq",
+    "kuwo",
+    "genius",
+];
+
+fn lyric_providers() -> Vec<String> {
+    LYRIC_PROVIDERS
+        .iter()
+        .map(|name| (*name).to_string())
+        .collect()
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -594,6 +615,7 @@ impl Default for Settings {
                 look: "liquid".into(),
                 size: 1.0,
                 translate: None,
+                providers: lyric_providers(),
             },
             glass: GlassSettings {
                 enabled: true,

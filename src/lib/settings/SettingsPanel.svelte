@@ -16,6 +16,7 @@
   import RemotePanel from "./RemotePanel.svelte";
   import ShortcutsPanel from "./ShortcutsPanel.svelte";
   import StickersPanel from "./StickersPanel.svelte";
+  import ProviderOrder from "./ProviderOrder.svelte";
   import TranslateNote from "./TranslateNote.svelte";
   import UpdateButton from "./UpdateButton.svelte";
   import { sections, type Field, type SectionId } from "./schema";
@@ -174,6 +175,7 @@
           {/if}
           {#if section.id === "lyrics"}
             <TranslateNote />
+            <ProviderOrder />
           {/if}
           {#if section.id === "playlists"}
             <PlaylistsPanel embedded />
