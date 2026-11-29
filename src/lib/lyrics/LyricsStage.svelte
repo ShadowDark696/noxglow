@@ -32,17 +32,11 @@
 
   const lines = $derived(lyricsState.current?.lines ?? []);
   const chosenLook = $derived(settingsState.current?.lyrics.look ?? "liquid");
-  const settled: Record<string, string> = {};
-
-  function settledLook(trackId: string): string {
-    const known = settled[trackId];
-    if (known) return known;
-    const picked = pickAutoLook(trackId, readMood(nowPlaying.track, palette, lines, beat.bpm));
-    if (lines.length > 0) settled[trackId] = picked;
-    return picked;
-  }
-
-  const autoLook = $derived(chosenLook === AUTO_LOOK ? settledLook(nowPlaying.track?.id ?? "") : null);
+  const autoLook = $derived(
+    chosenLook === AUTO_LOOK
+      ? pickAutoLook(nowPlaying.track?.id ?? "", readMood(nowPlaying.track, palette, lines, beat.bpm))
+      : null,
+  );
   const look = $derived(findLook(autoLook ?? chosenLook));
   const size = $derived(settingsState.current?.lyrics.size ?? 1);
   const film = $derived(findFilm(chosenLook));
