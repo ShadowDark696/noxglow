@@ -73,6 +73,7 @@ export function perform(line: HTMLElement, unit: Choreo["unit"], beat: Beat, fil
   let last: Animation | null = null;
   let lastEnd = -1;
   items.forEach((item, index) => {
+    if (item !== line && getComputedStyle(item).display === "inline") item.style.display = "inline-block";
     const delay = (slots[index] ?? index) * step;
     const sign = index % 2 === 0 ? 1 : -1;
     const timing: KeyframeAnimationOptions = {
@@ -453,30 +454,59 @@ export const choreography: Record<string, Choreo> = {
     unit: "letter",
     enter: {
       move: [
-        { transform: "translateY(60%) scaleY(1.5)" },
-        { transform: "translateY(-6%) scaleY(1.12)", offset: 0.5 },
-        { transform: "scaleY(0.96)", offset: 0.75 },
+        { transform: "translateY(70%) scale(0.6, 1.7)" },
+        { transform: "translateY(-10%) scale(1.08, 1.2)", offset: 0.35 },
+        { transform: "translateY(3%) scale(0.96, 0.94)", offset: 0.55 },
+        { transform: "translateY(-2%) scale(1.02, 1.05)", offset: 0.75 },
         { transform: still },
       ],
       paint: [
-        { opacity: 0, filter: "blur(4px) brightness(2.5)" },
-        { opacity: 1, filter: "blur(1px) brightness(1.6)", offset: 0.5 },
-        { opacity: 1, filter: "blur(0) brightness(1)" },
+        {
+          opacity: 0,
+          color: "#fff4c2",
+          textShadow: "0 0 0.1em #fff1a8, 0 -0.2em 0.5em #ff9a1f, 0 -0.5em 1em #ff3d00",
+        },
+        {
+          opacity: 1,
+          color: "#ffe08a",
+          textShadow: "0 0 0.15em #ffe27a, 0 -0.25em 0.6em #ff8a00, 0 -0.6em 1.2em #ff2a00",
+          offset: 0.3,
+        },
+        { opacity: 0.75, offset: 0.45 },
+        {
+          opacity: 1,
+          color: "#ffb347",
+          textShadow: "0 0 0.1em #ffb347, 0 -0.15em 0.4em #ff5a00, 0 -0.3em 0.7em #c21800",
+          offset: 0.6,
+        },
+        { opacity: 0.85, offset: 0.75 },
+        { opacity: 1 },
       ],
-      duration: 640,
-      easing: "cubic-bezier(.3,.8,.4,1)",
-      step: 30,
+      duration: 900,
+      easing: "cubic-bezier(.25,.8,.35,1)",
+      step: 28,
       order: "random",
     },
     exit: {
-      move: [{ transform: still }, { transform: "translateY(-80%) scaleY(1.8) scaleX(0.6)" }],
-      paint: [
-        { opacity: 1, filter: "blur(0) brightness(1)" },
-        { opacity: 0, filter: "blur(6px) brightness(2.6)" },
+      move: [
+        { transform: still },
+        { transform: "translateY(-30%) scale(0.9, 1.3) rotate(calc($r * 8deg))", offset: 0.4 },
+        { transform: "translateY(-120%) scale(0.3, 1.9) rotate(calc($r * 20deg))" },
       ],
-      duration: 460,
-      easing: "cubic-bezier(.4,0,.8,.6)",
-      step: 14,
+      paint: [
+        { opacity: 1, filter: "blur(0)" },
+        {
+          opacity: 1,
+          color: "#ffd27a",
+          textShadow: "0 0 0.2em #ffcf5a, 0 -0.4em 0.9em #ff5a00",
+          filter: "blur(0.5px)",
+          offset: 0.35,
+        },
+        { opacity: 0, color: "#ff5a00", textShadow: "0 -0.6em 1.4em #ff2a00", filter: "blur(5px)" },
+      ],
+      duration: 620,
+      easing: "cubic-bezier(.4,0,.7,.5)",
+      step: 16,
       order: "random",
     },
   },

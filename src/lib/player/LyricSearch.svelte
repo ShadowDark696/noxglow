@@ -100,7 +100,26 @@
   }
 
   const SAME_TIMING_MS = 1500;
-  let drag = $state({ x: 0, y: 0 });
+  const SPOT_KEY = "noxglow.lyricFinder";
+  const EDGE_PX = 24;
+  let drag = $state(savedSpot());
+
+  function savedSpot(): { x: number; y: number } {
+    const limitX = Math.max(0, window.innerWidth / 2 - 300 - EDGE_PX);
+    const limitY = window.innerHeight / 2 - 120;
+    try {
+      const spot = JSON.parse(localStorage.getItem(SPOT_KEY) ?? "null") as { x: number; y: number } | null;
+      if (spot && Number.isFinite(spot.x) && Number.isFinite(spot.y)) {
+        return {
+          x: Math.max(-limitX, Math.min(limitX, spot.x)),
+          y: Math.max(-limitY, Math.min(limitY, spot.y)),
+        };
+      }
+    } catch {
+      localStorage.removeItem(SPOT_KEY);
+    }
+    return { x: limitX, y: 0 };
+  }
 
   function unique(found: Lyrics[]): Lyrics[] {
     const kept: Lyrics[] = [];
@@ -134,6 +153,7 @@
       drag = { x: next.clientX - from.x, y: next.clientY - from.y };
     };
     const stop = () => {
+      localStorage.setItem(SPOT_KEY, JSON.stringify(drag));
       target.removeEventListener("pointermove", move);
       target.removeEventListener("pointerup", stop);
       target.removeEventListener("pointercancel", stop);
