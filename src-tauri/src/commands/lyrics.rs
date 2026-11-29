@@ -41,6 +41,11 @@ pub async fn lyrics_sync(
 }
 
 #[tauri::command]
+pub fn lyrics_sync_listen(state: State<'_, Arc<AppState>>, accept: bool) -> Result<()> {
+    crate::lyrics::sync::answer(&state, accept)
+}
+
+#[tauri::command]
 pub async fn lyrics_sync_ready(app: AppHandle) -> bool {
     tokio::task::spawn_blocking(move || crate::lyrics::sync::ready(&app))
         .await

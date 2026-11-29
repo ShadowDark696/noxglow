@@ -90,6 +90,7 @@ export const searchLyrics = (query: string) => invoke("lyrics_search", { query }
 export const applyLyrics = (lyrics: Lyrics) => invoke("lyrics_apply", { lyrics });
 export const syncLyrics = (lyrics: Lyrics) => invoke("lyrics_sync", { lyrics });
 export const lyricSyncReady = () => invoke("lyrics_sync_ready");
+export const answerLyricListen = (accept: boolean) => invoke("lyrics_sync_listen", { accept });
 export const listStickers = () => invoke("stickers_list");
 export const addSticker = (spot?: StickerSpot) => invoke("sticker_add", spot ? { spot } : {});
 export const updateSticker = (sticker: Sticker) => invoke("sticker_update", { sticker });

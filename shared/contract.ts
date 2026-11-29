@@ -310,7 +310,7 @@ export interface Conflict {
 
 export type ConflictChoice = "here" | "there" | "both";
 
-export type LyricSyncStage = "download" | "listen" | "transcribe" | "align" | "done" | "error";
+export type LyricSyncStage = "download" | "confirm" | "listen" | "transcribe" | "align" | "done" | "error";
 
 export interface LyricSyncStatus {
   stage: LyricSyncStage;
@@ -427,6 +427,7 @@ export interface CommandMap {
   lyrics_share: { args: { track: Track; lyrics: Lyrics }; result: number };
   lyrics_sync: { args: { lyrics: Lyrics }; result: Lyrics };
   lyrics_sync_ready: { args: void; result: boolean };
+  lyrics_sync_listen: { args: { accept: boolean }; result: void };
   playlists_list: { args: void; result: Playlist[] };
   playlist_save: { args: { playlist: Playlist }; result: Playlist[] };
   playlist_delete: { args: { id: string }; result: Playlist[] };

@@ -166,6 +166,8 @@
   "lyricSyncAlign": "Placing every word…",
   "lyricSyncDone": "Lyrics timed",
   "lyricSyncFailed": "Could not do it: {message}",
+  "lyricSyncConfirm": "I could not download this song's audio. To sync it I have to listen to the whole song from the start. Restart it?",
+  "lyricSyncConfirmYes": "Restart and listen",
   "lyricSyncRecording": "Listening while it plays {percent}%",
   "shortcuts": "Shortcuts",
   "shortcutsHint": "Work anywhere in Windows, even with Noxglow in the background. Click one and press the new keys; Esc cancels.",

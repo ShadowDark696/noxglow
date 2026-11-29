@@ -32,6 +32,8 @@ struct Part {
     error: Option<String>,
     #[serde(default)]
     progress: Option<f64>,
+    #[serde(default, rename = "needsListen")]
+    needs_listen: bool,
 }
 
 pub async fn request(state: &AppState) -> Result<Vec<i16>> {
@@ -91,6 +93,10 @@ pub fn receive(app: &AppHandle, text: &str) {
         return;
     };
     pending.touched = Instant::now();
+    if part.needs_listen {
+        super::report(app, crate::contract::LyricSyncStage::Confirm, 0.0, None);
+        return;
+    }
     if let Some(progress) = part.progress {
         super::report(app, crate::contract::LyricSyncStage::Listen, progress, None);
         return;
@@ -122,6 +128,28 @@ pub fn receive(app: &AppHandle, text: &str) {
             .collect();
         finish(pending, Ok(samples));
     }
+}
+
+pub fn answer(state: &AppState, accept: bool) -> Result<()> {
+    let mut slot = PENDING
+        .lock()
+        .map_err(|_| AppError::Message("Se corto la captura de audio".into()))?;
+    let Some(pending) = slot.as_mut() else {
+        return Ok(());
+    };
+    pending.touched = Instant::now();
+    if !accept {
+        finish(pending, Err(AppError::Message("Cancelada".into())));
+        return Ok(());
+    }
+    let id = pending.id.clone();
+    drop(slot);
+    crate::media::browser_bridge::send_action(
+        state,
+        "capture-audio-listen",
+        serde_json::json!({ "id": id }),
+    )
+    .map_err(|_| AppError::Message("Conecta la extension del navegador".into()))
 }
 
 fn finish(pending: &mut Pending, result: Result<Vec<i16>>) {

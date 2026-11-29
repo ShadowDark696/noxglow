@@ -419,6 +419,10 @@ async function connect() {
       captureAudio(payload.id);
       return;
     }
+    if (payload.action === "capture-audio-listen" && payload.id) {
+      startListening(payload.id);
+      return;
+    }
     if (payload.action === "web-playlists") {
       sendWebPlaylists();
       return;
@@ -458,6 +462,17 @@ async function runInPage(tabId, request) {
   return (result && result.result) || { error: "no answer from the page" };
 }
 
+let listenWaiting = null;
+
+function startListening(id) {
+  const waiting = listenWaiting;
+  listenWaiting = null;
+  if (!waiting || waiting.id !== id) return;
+  chrome.tabs.sendMessage(waiting.tabId, { type: "command", action: "record-audio", id }).catch(() => {
+    reply({ id, error: "reload the YouTube Music tab" });
+  });
+}
+
 async function captureAudio(id) {
   const tab = await findPlayerTab(
     (tabHost) => tabHost === "music.youtube.com" || tabHost === "soundcloud.com",
@@ -469,9 +484,8 @@ async function captureAudio(id) {
   try {
     const prepared = await runInPage(tab.id, { step: "prepare" });
     if (prepared.error && hostOf(tab.url || "") === "music.youtube.com") {
-      chrome.tabs.sendMessage(tab.id, { type: "command", action: "record-audio", id }).catch(() => {
-        reply({ id, error: "reload the YouTube Music tab" });
-      });
+      listenWaiting = { id, tabId: tab.id };
+      reply({ id, needsListen: true });
       return;
     }
     if (prepared.error) {

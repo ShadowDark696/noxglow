@@ -12,7 +12,7 @@ use crate::state::AppState;
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::AppHandle;
 
-pub use capture::receive;
+pub use capture::{answer, receive};
 
 static BUSY: AtomicBool = AtomicBool::new(false);
 

@@ -362,6 +362,7 @@ pub struct Conflict {
 #[serde(rename_all = "kebab-case")]
 pub enum LyricSyncStage {
     Download,
+    Confirm,
     Listen,
     Transcribe,
     Align,

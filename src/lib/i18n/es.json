@@ -166,6 +166,8 @@
   "lyricSyncAlign": "Acomodando cada palabra…",
   "lyricSyncDone": "Letra sincronizada",
   "lyricSyncFailed": "No se pudo: {message}",
+  "lyricSyncConfirm": "No pude bajar el audio de esta canción. Para sincronizarla tengo que escucharla entera desde el principio. ¿La reinicio?",
+  "lyricSyncConfirmYes": "Reiniciar y escuchar",
   "lyricSyncRecording": "Escuchando la canción mientras suena {percent}%",
   "shortcuts": "Atajos",
   "shortcutsHint": "Funcionan en todo Windows, aunque Noxglow esté en segundo plano. Hacé clic en uno y apretá las teclas nuevas; Esc cancela.",

@@ -110,6 +110,7 @@ pub fn run() {
             commands::lyrics::lyrics_share,
             commands::lyrics::lyrics_sync,
             commands::lyrics::lyrics_sync_ready,
+            commands::lyrics::lyrics_sync_listen,
             commands::lyrics::lyrics_translate_ready,
             commands::lyrics::translate_lyrics,
             commands::lyrics::estimate_word_timing,

@@ -227,6 +227,7 @@ export async function mockInvoke<K extends keyof CommandMap>(
       return timed;
     },
     lyrics_sync_ready: () => false,
+    lyrics_sync_listen: () => undefined,
     playlists_list: () => playlists,
     playlist_save: () => {
       const playlist = input.playlist;

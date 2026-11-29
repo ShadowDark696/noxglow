@@ -7,6 +7,7 @@
     applyLyrics,
     listen,
     lyricSyncReady,
+    answerLyricListen,
     lyricsShare,
     searchLyrics,
     syncLyrics,
@@ -28,7 +29,7 @@
   let shareNote = $state("");
 
   const shareable = $derived(
-    Boolean(nowPlaying.track && lyricsState.current?.synced && lyricsState.current.source !== "glowverse"),
+    Boolean(nowPlaying.track && lyricsState.current?.synced && lyricsState.current.source.includes(" + ")),
   );
 
   async function share() {
@@ -89,7 +90,7 @@
     } catch (error) {
       const message =
         error && typeof error === "object" && "message" in error ? String(error.message) : String(error);
-      status = { stage: "error", percent: 0, message };
+      status = message === "Cancelada" ? null : { stage: "error", percent: 0, message };
     } finally {
       working = false;
     }
@@ -135,6 +136,16 @@
       <div class="row">
         <button type="button" class="primary" onclick={() => startSync(pending)}>{t("lyricSyncYes")}</button>
         <button type="button" onclick={() => (asking = null)}>{t("lyricSyncNo")}</button>
+      </div>
+    </div>
+  {:else if status && working && status.stage === "confirm"}
+    <div class="ask">
+      <p>{t("lyricSyncConfirm")}</p>
+      <div class="row">
+        <button type="button" class="primary" onclick={() => answerLyricListen(true)}>
+          {t("lyricSyncConfirmYes")}
+        </button>
+        <button type="button" onclick={() => answerLyricListen(false)}>{t("lyricSyncNo")}</button>
       </div>
     </div>
   {:else if status && (working || status.stage === "error")}
