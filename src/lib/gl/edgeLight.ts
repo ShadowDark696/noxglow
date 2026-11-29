@@ -107,8 +107,8 @@ void main() {
     float band = hash(vec2(index, lane));
     vec3 mixer = band < 0.33 ? vec3(0.75, 0.2, 0.05) : band < 0.66 ? vec3(0.2, 0.65, 0.15) : vec3(0.05, 0.3, 0.65);
     float level = dot(mixer, vec3(uBass, uMid, uHigh));
-    float jitter = 0.55 + 0.45 * sin(uTime * (5.0 + band * 6.0) + index * 1.7);
-    float height = t * (0.7 + 6.5 * clamp(level * jitter + uSpark * 0.15, 0.0, 1.0));
+    float jitter = 0.75 + 0.25 * sin(uTime * (5.0 + band * 6.0) + index * 1.7);
+    float height = t * (0.7 + 9.0 * clamp(pow(level, 0.6) * jitter + uSpark * 0.2, 0.0, 1.0));
     float bar = step(local, 0.68) * (1.0 - smoothstep(height - 2.0, height, dist));
     light = bar * 1.35 + exp(-dist / (t * 1.6)) * 0.45 * uGlow;
     white = bar * smoothstep(height * 0.5, height, dist) * 0.4;
@@ -341,7 +341,7 @@ export class EdgeLight {
   }
 
   private level(value: number, key: "bass" | "mid" | "high", delta: number, floor: number): number {
-    const peak = Math.max(value, this.peaks[key] * Math.exp(-delta * 0.35), floor);
+    const peak = Math.max(value, this.peaks[key] * Math.exp(-delta * 1.1), floor);
     this.peaks[key] = peak;
     return Math.min(1, value / peak);
   }
