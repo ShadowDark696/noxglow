@@ -187,6 +187,12 @@ export interface ClockSettings {
   enabled: boolean;
   format24h: boolean;
   font: string;
+  size: number;
+  stretch: number;
+  weight: number;
+  tint: number;
+  useArtworkColor: boolean;
+  showDate: boolean;
 }
 
 export interface PlayerSettings {
@@ -194,6 +200,10 @@ export interface PlayerSettings {
   design: PlayerDesign;
   position: { x: number; y: number };
   newTab: boolean;
+  size: number;
+  tilt: number;
+  sideCards: 1 | 2 | 3;
+  glassBrightness: number;
 }
 
 export interface WallpaperSettings {

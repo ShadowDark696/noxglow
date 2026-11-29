@@ -26,7 +26,7 @@
 
   function parseSelect(raw: string): string | number | boolean {
     if (field.key === "twoColors") return raw === "true";
-    return field.key === "fpsCap" ? Number(raw) : raw;
+    return field.key === "fpsCap" || field.key === "sideCards" ? Number(raw) : raw;
   }
 </script>
 

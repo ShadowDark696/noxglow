@@ -6,6 +6,7 @@
   import { library } from "@/lib/stores/library.svelte";
   import type { Track } from "@shared/contract";
   import { nowPlaying } from "@/lib/stores/nowPlaying.svelte";
+  import { settingsState } from "@/lib/stores/settings.svelte";
   import { scaled, viewport } from "@/lib/stores/viewport.svelte";
   import { clamp } from "@/lib/time";
   import Cover from "@/lib/ui/Cover.svelte";
@@ -19,7 +20,9 @@
     tools?: Snippet;
   }
 
-  let { visibleCount = 5, cardSize = 192, tools }: Props = $props();
+  let { visibleCount: fixedCount, cardSize = 192, tools }: Props = $props();
+
+  const visibleCount = $derived(fixedCount ?? 2 * (settingsState.current?.player.sideCards ?? 2) + 1);
 
   let position = $state(0);
   let target = 0;
@@ -102,7 +105,11 @@
     const count = items.length;
     return raw - count * Math.round(raw / count);
   }
-  const geometry = $derived({ half: Math.floor(visibleCount / 2), cardPx: cardSize * viewport.unit });
+  const geometry = $derived({
+    half: Math.floor(visibleCount / 2),
+    cardPx: cardSize * viewport.unit * viewport.player,
+    tilt: settingsState.current?.player.tilt ?? 0.5,
+  });
   const ghosts = [0, 1, 2, 3, 4];
   const PLAYED_KEY = "noxglow.played";
 

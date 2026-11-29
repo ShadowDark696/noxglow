@@ -12,6 +12,7 @@
   import { startStores } from "@/lib/stores/bootstrap";
   import { settingsState } from "@/lib/stores/settings.svelte";
   import { closePanel, ui } from "@/lib/stores/ui.svelte";
+  import { playerScale, viewport } from "@/lib/stores/viewport.svelte";
   import type { StickerSpot } from "@shared/contract";
   import "@/styles/glass.css";
 
@@ -24,6 +25,13 @@
     ...(showClock ? (["clock"] as const) : []),
     ...(ui.panel === "queue" ? (["playlist"] as const) : []),
   ]);
+
+  $effect(() => {
+    const player = settingsState.current?.player;
+    viewport.player = playerScale(player?.size ?? 0.45);
+    const brightness = 0.7 + 0.5 * (player?.glassBrightness ?? 0.6);
+    document.documentElement.style.setProperty("--glass-brightness", String(brightness));
+  });
 
   onMount(() => {
     const stopping = startStores([

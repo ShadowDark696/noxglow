@@ -1,11 +1,19 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { nowPlaying } from "@/lib/stores/nowPlaying.svelte";
   import { settingsState } from "@/lib/stores/settings.svelte";
+  import { viewport } from "@/lib/stores/viewport.svelte";
   import ClockDigits from "./ClockDigits.svelte";
 
   let now = $state(new Date());
 
-  const is24h = $derived(settingsState.current?.clock.format24h ?? true);
+  const clock = $derived(settingsState.current?.clock);
+  const is24h = $derived(clock?.format24h ?? true);
+  const scale = $derived((60 + 150 * (clock?.size ?? 0.5)) / 135);
+  const stretch = $derived((100 + 400 * (clock?.stretch ?? 0.55)) / 320);
+  const weight = $derived((250 + 600 * (clock?.weight ?? 0.3)) / 430);
+  const tint = $derived(Math.min(40 + 100 * (clock?.tint ?? 0.45), 100));
+  const isTinted = $derived((clock?.useArtworkColor ?? true) && nowPlaying.isPlaying);
   const time = $derived(
     now
       .toLocaleTimeString([], { hour: "numeric", minute: "2-digit", hour12: !is24h })
@@ -24,9 +32,20 @@
   });
 </script>
 
-<div class="clock">
-  <span class="date">{date}</span>
-  <span class="time"><ClockDigits text={time} /></span>
+<div
+  class="clock"
+  style:--u={`${viewport.unit * scale}px`}
+  style:--clock-color={isTinted ? "var(--np-accent)" : "#f4f3f8"}
+  style:--stretch={stretch}
+  style:--ink-mix={`${tint}%`}
+  style:--rim-mix={`${tint * 0.53}%`}
+  style:--ink-width={3 * weight}
+  style:--rim-width={3 * weight + 1.1}
+>
+  {#if clock?.showDate ?? true}
+    <span class="date">{date}</span>
+  {/if}
+  <span class="time"><ClockDigits text={time} {stretch} {weight} /></span>
 </div>
 
 <style>
@@ -40,12 +59,12 @@
   .date {
     font-size: calc(13.5 * var(--u, 1px));
     font-weight: 600;
-    color: var(--np-accent);
+    color: var(--clock-color);
     text-shadow: 0 1px 6px rgba(0, 0, 0, 0.4);
   }
 
   .time {
-    height: calc(229 * var(--u, 1px));
+    height: calc(229 * var(--stretch, 1) * var(--u, 1px));
     filter: drop-shadow(0 calc(6 * var(--u, 1px)) calc(18 * var(--u, 1px)) rgba(0, 0, 0, 0.35));
   }
 </style>

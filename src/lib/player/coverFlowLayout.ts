@@ -3,6 +3,7 @@ import { clamp } from "@/lib/time";
 export interface FlowGeometry {
   half: number;
   cardPx: number;
+  tilt: number;
 }
 
 const NEAR_RATIO = 0.84;
@@ -16,7 +17,8 @@ export function cardStyle(offsetFromCenter: number, geometry: FlowGeometry): str
   const far = FAR_RATIO * geometry.cardPx;
   const distance = spread <= 1 ? spread * near : near + (spread - 1) * far;
   const scale = 1 - Math.min(spread, 1) * 0.09 - Math.max(0, Math.min(spread, 2) - 1) * 0.08;
-  const rotate = -side * (Math.min(spread, 1) * 26 + Math.max(0, spread - 1) * 6);
+  const turn = Math.min(spread, 1) * 26 + Math.max(0, spread - 1) * 6;
+  const rotate = -side * turn * (0.5 + geometry.tilt);
   const depth = -spread * 0.3 * geometry.cardPx;
   const opacity = spread > geometry.half + 0.5 ? 0 : 1 - Math.max(0, spread - geometry.half + 0.5);
   const layer = 100 - Math.round(spread * 10);

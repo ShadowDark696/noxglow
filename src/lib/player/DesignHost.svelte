@@ -4,6 +4,7 @@
   import LyricsStage from "@/lib/lyrics/LyricsStage.svelte";
   import { settingsState } from "@/lib/stores/settings.svelte";
   import { toggleLyricsOnly, ui } from "@/lib/stores/ui.svelte";
+  import { viewport } from "@/lib/stores/viewport.svelte";
   import IconButton from "@/lib/ui/IconButton.svelte";
   import { designLoaders, floatingDesigns } from "./designs/registry";
 
@@ -30,6 +31,7 @@
   class:floating={isFloating}
   class:fill={isFullBleed}
   class:hidden={ui.isLyricsOnly}
+  style:--u={`${viewport.unit * viewport.player}px`}
   style:left={isFloating ? `${position.x * 100}%` : undefined}
   style:top={isFloating ? `${position.y * 100}%` : undefined}
 >

@@ -483,6 +483,12 @@ pub struct ClockSettings {
     pub enabled: bool,
     pub format24h: bool,
     pub font: String,
+    pub size: f64,
+    pub stretch: f64,
+    pub weight: f64,
+    pub tint: f64,
+    pub use_artwork_color: bool,
+    pub show_date: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -493,6 +499,10 @@ pub struct PlayerSettings {
     pub position: Point,
     #[serde(default = "enabled")]
     pub new_tab: bool,
+    pub size: f64,
+    pub tilt: f64,
+    pub side_cards: u8,
+    pub glass_brightness: f64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -655,12 +665,22 @@ impl Default for Settings {
                 enabled: true,
                 format24h: true,
                 font: "bebas".into(),
+                size: 0.5,
+                stretch: 0.55,
+                weight: 0.3,
+                tint: 0.45,
+                use_artwork_color: true,
+                show_date: true,
             },
             player: PlayerSettings {
                 enabled: true,
                 design: PlayerDesign::Albums,
                 position: Point::default(),
                 new_tab: true,
+                size: 0.45,
+                tilt: 0.5,
+                side_cards: 2,
+                glass_brightness: 0.6,
             },
             wallpaper: WallpaperSettings {
                 enabled: true,
