@@ -75,6 +75,23 @@ pub async fn fetch(state: &AppState, track: &Track) -> Option<Lyrics> {
     best
 }
 
+pub async fn every(client: &reqwest::Client, track: &Track) -> Vec<Lyrics> {
+    let (own, better, netease, kugou, qq, kuwo, genius) = tokio::join!(
+        glowverse::fetch(client, track),
+        betterlyrics::fetch(client, track),
+        netease::fetch(client, track),
+        kugou::fetch(client, track),
+        qq::fetch(client, track),
+        kuwo::fetch(client, track),
+        genius::fetch(client, track),
+    );
+    [own, better, netease, kugou, qq, kuwo, genius]
+        .into_iter()
+        .flatten()
+        .filter(|lyrics| !lyrics.lines.is_empty())
+        .collect()
+}
+
 fn ordered(order: &[String], found: [(&str, Option<Lyrics>); 9]) -> Vec<Option<Lyrics>> {
     let mut found = found.map(|(name, value)| (name, Some(value)));
     order

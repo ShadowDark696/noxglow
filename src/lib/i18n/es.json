@@ -171,7 +171,7 @@
   "lyricProvidersHint": "Orden en que Noxglow busca la letra. Apaga los que no quieras usar.",
   "lyricProviderUp": "Subir",
   "lyricProviderDown": "Bajar",
-  "lyricEndsAt": "última {time}",
+  "lyricEndsAt": "última línea en {time}",
   "lyricClose": "Cerrar",
   "lyricOriginNow": "Letra actual de {name}",
   "lyricOriginSynced": "sincronizada por Noxglow",

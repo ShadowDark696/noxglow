@@ -52,5 +52,13 @@ pub async fn search(state: &AppState, query: &str) -> Vec<Lyrics> {
     if trimmed.is_empty() {
         return Vec::new();
     }
-    lrclib::search(&state.http, trimmed).await
+    let track = state.now_playing().track;
+    let (mut found, others) = tokio::join!(lrclib::search(&state.http, trimmed), async {
+        match &track {
+            Some(track) => providers::every(&state.http, track).await,
+            None => Vec::new(),
+        }
+    });
+    found.splice(0..0, others);
+    found
 }
