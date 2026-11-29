@@ -257,6 +257,17 @@ export interface EffectsSettings {
   gains: number[];
 }
 
+export type TrayShape = "rounded" | "circle";
+
+export interface TraySettings {
+  artworkIcon: boolean;
+  shape: TrayShape;
+  ring: boolean;
+  ringThickness: number;
+  ringGlow: number;
+  ringPulse: boolean;
+}
+
 export interface ShortcutSettings {
   playPause: string;
   next: string;
@@ -283,6 +294,7 @@ export interface Settings {
   effects: EffectsSettings;
   shortcuts?: ShortcutSettings;
   translation?: TranslationSettings;
+  tray: TraySettings;
 }
 
 export interface WallpaperMedia {

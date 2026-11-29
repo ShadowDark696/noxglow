@@ -1,16 +1,19 @@
-use crate::contract::Palette;
+use crate::contract::{EdgeMotion, NowPlaying};
 use crate::error::Result;
 use crate::state::AppState;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 
+use super::tray_icon;
+
 pub const LABEL: &str = "tray";
 const TRAY_ID: &str = "noxglow";
+const TICK: Duration = Duration::from_millis(33);
 
 pub fn install(app: &AppHandle) -> Result<()> {
     if !is_lazy(app) {
@@ -21,8 +24,10 @@ pub fn install(app: &AppHandle) -> Result<()> {
     let settings = MenuItem::with_id(app, "settings", "Settings", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit Noxglow", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&open, &curtain, &settings, &quit])?;
+    let mark = app_mark(app);
     TrayIconBuilder::with_id(TRAY_ID)
-        .icon(render_icon(&Palette::default(), 0.0))
+        .icon(mark.clone())
+        .tooltip("Noxglow")
         .icon_as_template(false)
         .menu(&menu)
         .show_menu_on_left_click(false)
@@ -51,7 +56,7 @@ pub fn install(app: &AppHandle) -> Result<()> {
             }
         })
         .build(app)?;
-    spawn_pulse(app.clone());
+    spawn_pulse(app.clone(), mark);
     Ok(())
 }
 
@@ -101,67 +106,151 @@ pub fn create_popover(app: &AppHandle) -> Result<()> {
     Ok(())
 }
 
-fn spawn_pulse(app: AppHandle) {
-    tokio::spawn(async move {
-        let mut interval = tokio::time::interval(Duration::from_millis(66));
-        loop {
-            interval.tick().await;
-            let state = app.state::<Arc<AppState>>();
-            let palette = state.palette().unwrap_or_default();
-            let energy = state
-                .last_beat
-                .lock()
-                .map(|value| value.energy)
-                .unwrap_or_default();
-            let playing = state.now_playing().is_playing;
-            let level = if playing { energy.clamp(0.0, 1.0) } else { 0.0 };
-            let icon = render_icon(&palette, level);
-            crate::events::on_main(&app, move |main| {
-                if let Some(tray) = main.tray_by_id(TRAY_ID) {
-                    let _ = tray.set_icon(Some(icon));
-                }
-            });
+struct Look {
+    key: String,
+    icons: Vec<Image<'static>>,
+}
+
+#[derive(Default)]
+struct Punch {
+    now: f32,
+    usual: f32,
+}
+
+impl Punch {
+    fn read(&mut self, bass: f32, seconds: f32) -> f32 {
+        let ease = |time: f32| 1.0 - (-seconds / time).exp();
+        let rise = if bass > self.now { 0.004 } else { 0.06 };
+        self.now += (bass - self.now) * ease(rise);
+        self.usual += (bass - self.usual) * ease(1.2);
+        if self.usual > 0.0005 {
+            self.now / self.usual
+        } else {
+            0.0
+        }
+    }
+}
+
+fn beat_step(punch: f32) -> usize {
+    (((punch - 1.15) / 0.7).clamp(0.0, 1.0) * 4.0).round() as usize
+}
+
+fn tooltip(now: &NowPlaying) -> String {
+    let Some(track) = now.track.as_ref() else {
+        return "Noxglow".to_string();
+    };
+    let mut text = format!("Noxglow \u{2014} {}", track.title);
+    if !track.artist.is_empty() {
+        text.push_str(&format!(" \u{b7} {}", track.artist));
+    }
+    text.chars().take(127).collect()
+}
+
+fn show(app: &AppHandle, icon: Image<'static>) {
+    crate::events::on_main(app, move |main| {
+        if let Some(tray) = main.tray_by_id(TRAY_ID) {
+            let _ = tray.set_icon(Some(icon));
         }
     });
 }
 
-pub fn render_icon(palette: &Palette, energy: f32) -> Image<'static> {
-    let size = 32u32;
-    let mut buffer = vec![0u8; (size * size * 4) as usize];
-    let primary = parse_hex(&palette.primary);
-    let accent = parse_hex(&palette.accent);
-    let center = (size as f32 - 1.0) / 2.0;
-    let outer = 12.0 + energy * 2.0;
-    for y in 0..size {
-        for x in 0..size {
-            let dx = x as f32 - center;
-            let dy = y as f32 - center;
-            let distance = (dx * dx + dy * dy).sqrt();
-            let offset = ((y * size + x) * 4) as usize;
-            if distance <= 8.0 {
-                buffer[offset] = primary.0;
-                buffer[offset + 1] = primary.1;
-                buffer[offset + 2] = primary.2;
-                buffer[offset + 3] = 255;
-            } else if (outer - 2.5..=outer).contains(&distance) {
-                let alpha = (120.0 + energy * 135.0) as u8;
-                buffer[offset] = accent.0;
-                buffer[offset + 1] = accent.1;
-                buffer[offset + 2] = accent.2;
-                buffer[offset + 3] = alpha;
+fn spawn_pulse(app: AppHandle, mark: Image<'static>) {
+    tokio::spawn(async move {
+        let mut interval = tokio::time::interval(TICK);
+        let mut punch = Punch::default();
+        let mut look: Option<Look> = None;
+        let mut shown: Option<(String, usize)> = None;
+        let mut tip = String::new();
+        let mut step = 0;
+        let mut stepped_at = Instant::now();
+        loop {
+            interval.tick().await;
+            let state = app.state::<Arc<AppState>>();
+            let settings = state.settings();
+            let now = state.now_playing();
+            let bass = state
+                .last_beat
+                .lock()
+                .map(|value| value.bass)
+                .unwrap_or_default();
+            let level = punch.read(bass, TICK.as_secs_f32());
+            let tray = &settings.tray;
+            let pulses = settings.edge.motion == EdgeMotion::Music
+                && tray.ring
+                && tray.ring_pulse
+                && now.is_playing;
+            let wanted = if pulses { beat_step(level) } else { 0 };
+            if wanted != step && stepped_at.elapsed() > Duration::from_millis(100) {
+                step = wanted;
+                stepped_at = Instant::now();
             }
+            let next_tip = tooltip(&now);
+            if next_tip != tip {
+                tip = next_tip.clone();
+                crate::events::on_main(&app, move |main| {
+                    if let Some(tray) = main.tray_by_id(TRAY_ID) {
+                        let _ = tray.set_tooltip(Some(next_tip));
+                    }
+                });
+            }
+            let artwork = now
+                .track
+                .as_ref()
+                .filter(|_| now.is_playing && tray.artwork_icon)
+                .and_then(|track| track.artwork_url.as_deref())
+                .and_then(crate::art::cache::asset_path);
+            let Some(artwork) = artwork else {
+                if shown.take().is_some() || look.is_some() {
+                    look = None;
+                    show(&app, mark.clone());
+                }
+                continue;
+            };
+            let palette = state.palette().unwrap_or_default();
+            let colors = tray_icon::ring_colors(&settings, &palette);
+            let key = format!("{}|{colors:?}|{tray:?}", artwork.display());
+            if look.as_ref().map(|current| current.key.as_str()) != Some(key.as_str()) {
+                let tray = tray.clone();
+                let painted = tokio::task::spawn_blocking(move || {
+                    let picture = tray_icon::load_artwork(&artwork)?;
+                    Some(
+                        tray_icon::BEATS
+                            .iter()
+                            .map(|&beat| tray_icon::paint(&picture, colors, &tray, beat))
+                            .collect::<Vec<_>>(),
+                    )
+                })
+                .await
+                .ok()
+                .flatten();
+                let Some(icons) = painted else {
+                    if shown.take().is_some() || look.is_some() {
+                        look = None;
+                        show(&app, mark.clone());
+                    }
+                    continue;
+                };
+                look = Some(Look {
+                    key: key.clone(),
+                    icons,
+                });
+            }
+            let wanted_shown = Some((key, step));
+            if shown == wanted_shown {
+                continue;
+            }
+            if let Some(icon) = look.as_ref().and_then(|current| current.icons.get(step)) {
+                show(&app, icon.clone());
+            }
+            shown = wanted_shown;
         }
-    }
-    Image::new_owned(buffer, size, size)
+    });
 }
 
-fn parse_hex(value: &str) -> (u8, u8, u8) {
-    let clean = value.trim_start_matches('#');
-    if clean.len() < 6 {
-        return (124, 92, 255);
-    }
-    let parse = |range: std::ops::Range<usize>| u8::from_str_radix(&clean[range], 16).unwrap_or(0);
-    (parse(0..2), parse(2..4), parse(4..6))
+fn app_mark(app: &AppHandle) -> Image<'static> {
+    app.default_window_icon()
+        .map(|icon| Image::new_owned(icon.rgba().to_vec(), icon.width(), icon.height()))
+        .unwrap_or_else(|| Image::new_owned(vec![0; 4], 1, 1))
 }
 
 pub fn is_popover_focused(app: &AppHandle) -> bool {

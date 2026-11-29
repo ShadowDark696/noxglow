@@ -3,6 +3,7 @@ pub mod desktop;
 pub mod edge;
 pub mod monitors;
 pub mod tray;
+mod tray_icon;
 pub mod wallpaper;
 
 use crate::error::Result;

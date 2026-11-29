@@ -353,6 +353,38 @@ impl Default for EffectsSettings {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "kebab-case")]
+pub enum TrayShape {
+    #[default]
+    Rounded,
+    Circle,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct TraySettings {
+    pub artwork_icon: bool,
+    pub shape: TrayShape,
+    pub ring: bool,
+    pub ring_thickness: f64,
+    pub ring_glow: f64,
+    pub ring_pulse: bool,
+}
+
+impl Default for TraySettings {
+    fn default() -> Self {
+        Self {
+            artwork_icon: true,
+            shape: TrayShape::Rounded,
+            ring: true,
+            ring_thickness: 0.5,
+            ring_glow: 0.6,
+            ring_pulse: true,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct HistoryEntry {
@@ -593,6 +625,8 @@ pub struct Settings {
     pub shortcuts: ShortcutSettings,
     #[serde(default)]
     pub translation: TranslationSettings,
+    #[serde(default)]
+    pub tray: TraySettings,
 }
 
 impl Default for Settings {
@@ -664,6 +698,7 @@ impl Default for Settings {
             effects: EffectsSettings::default(),
             shortcuts: ShortcutSettings::default(),
             translation: TranslationSettings::default(),
+            tray: TraySettings::default(),
         }
     }
 }

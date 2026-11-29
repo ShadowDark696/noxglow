@@ -41,6 +41,16 @@ pub fn asset_url(path: &Path) -> Option<String> {
     ))
 }
 
+pub fn asset_path(url: &str) -> Option<PathBuf> {
+    let encoded = url
+        .strip_prefix("http://asset.localhost/")
+        .or_else(|| url.strip_prefix("asset://localhost/"))?;
+    let path = percent_encoding::percent_decode_str(encoded)
+        .decode_utf8()
+        .ok()?;
+    Some(PathBuf::from(path.as_ref()))
+}
+
 pub fn prune(dir: &Path, max_bytes: u64) {
     let mut entries: Vec<(PathBuf, u64, std::time::SystemTime)> = Vec::new();
     let Ok(read_dir) = std::fs::read_dir(dir) else {
