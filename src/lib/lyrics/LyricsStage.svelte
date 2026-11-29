@@ -102,7 +102,13 @@
   function playIn(element: HTMLElement) {
     if (look.id === "reveal") return;
     element.style.opacity = "0";
-    requestAnimationFrame(() => handOff(element));
+    requestAnimationFrame(() => {
+      try {
+        handOff(element);
+      } catch {
+        element.style.opacity = "";
+      }
+    });
   }
 
   function handOff(element: HTMLElement) {
@@ -110,8 +116,10 @@
     const running = leaving.flatMap((item) => item.getAnimations({ subtree: true }));
     let wait = 0;
     for (const animation of running) {
+      if (animation instanceof CSSAnimation || animation instanceof CSSTransition) continue;
       const timing = animation.effect?.getComputedTiming();
       const left = Number(timing?.endTime ?? 0) - Number(animation.currentTime ?? 0);
+      if (!Number.isFinite(left) || left <= 0) continue;
       if (left <= HANDOFF_MS) {
         wait = Math.max(wait, left);
         continue;

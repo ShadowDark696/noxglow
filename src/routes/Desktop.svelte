@@ -17,7 +17,7 @@
 
   let isReady = $state(false);
 
-  const showClock = $derived(settingsState.current?.clock.enabled ?? true);
+  const showClock = $derived((settingsState.current?.clock.enabled ?? true) && ui.panel !== "queue");
   const showPlayer = $derived(settingsState.current?.player.enabled ?? true);
   const stickerSpots = $derived<StickerSpot[]>([
     ...(showPlayer ? (["player"] as const) : []),
