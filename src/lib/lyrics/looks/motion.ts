@@ -66,14 +66,44 @@ function targets(line: HTMLElement, unit: Choreo["unit"]): HTMLElement[] {
   return words.length > 0 ? words : [line];
 }
 
+function ownPaint(letters: HTMLElement[]): void {
+  const spots = letters.map((letter) => {
+    const word = letter.parentElement;
+    if (!word || !getComputedStyle(word).backgroundClip.includes("text")) return null;
+    const wordBox = word.getBoundingClientRect();
+    const box = letter.getBoundingClientRect();
+    const ratio = word.offsetWidth / Math.max(1, wordBox.width);
+    return {
+      width: word.offsetWidth,
+      left: (box.left - wordBox.left) * ratio,
+      top: (box.top - wordBox.top) * ratio,
+      height: word.offsetHeight,
+    };
+  });
+  letters.forEach((letter, index) => {
+    const spot = spots[index];
+    if (!spot) return;
+    letter.style.backgroundImage = "inherit";
+    letter.style.backgroundRepeat = "no-repeat";
+    letter.style.backgroundSize = `${spot.width}px ${spot.height}px`;
+    letter.style.backgroundPosition = `${-spot.left}px ${-spot.top}px`;
+    letter.style.backgroundClip = "text";
+    letter.style.setProperty("-webkit-background-clip", "text");
+    letter.style.setProperty("-webkit-text-fill-color", "transparent");
+  });
+}
+
 export function perform(line: HTMLElement, unit: Choreo["unit"], beat: Beat, fill: FillMode): Animation {
   const items = targets(line, unit);
+  items.forEach((item) => {
+    if (item !== line && getComputedStyle(item).display === "inline") item.style.display = "inline-block";
+  });
+  if (unit === "letter" && items[0]?.classList.contains("lyric-char")) ownPaint(items);
   const slots = orderOf(items.length, beat.order, items.length);
   const step = beat.step ?? Math.min(70, Math.max(18, 420 / Math.max(1, items.length)));
   let last: Animation | null = null;
   let lastEnd = -1;
   items.forEach((item, index) => {
-    if (item !== line && getComputedStyle(item).display === "inline") item.style.display = "inline-block";
     const delay = (slots[index] ?? index) * step;
     const sign = index % 2 === 0 ? 1 : -1;
     const timing: KeyframeAnimationOptions = {
