@@ -1,5 +1,6 @@
 import type { LyricLook } from "./types";
 import { enterPresets, exitPresets } from "./presets";
+import { choreography, perform } from "./motion";
 
 const SPRING = "cubic-bezier(.22,1.28,.36,1)";
 
@@ -27,6 +28,17 @@ function look(
   durationMs = 520,
   renderer: LyricLook["renderer"] = "dom",
 ): LyricLook {
+  const choreo = choreography[id];
+  if (choreo) {
+    return {
+      id,
+      name,
+      renderer,
+      durationMs,
+      enter: (element) => perform(element, choreo.unit, choreo.enter, "backwards"),
+      exit: (element) => perform(element, choreo.unit, choreo.exit, "forwards"),
+    };
+  }
   return {
     id,
     name,

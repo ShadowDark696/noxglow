@@ -124,8 +124,9 @@
   }
 
   function playOut(element: HTMLElement) {
-    const duration = Math.max(QUICK_EXIT_MS, Math.round(look.durationMs * 0.6));
-    look.exit(element);
+    const timing = look.exit(element).effect?.getComputedTiming();
+    const end = Number(timing?.endTime ?? 0);
+    const duration = Math.max(QUICK_EXIT_MS, Math.round(end || look.durationMs * 0.6));
     return { duration };
   }
 
