@@ -99,18 +99,23 @@
     }
   }
 
+  const SAME_TIMING_MS = 1500;
   let drag = $state({ x: 0, y: 0 });
 
   function unique(found: Lyrics[]): Lyrics[] {
-    const seen: Record<string, true> = {};
-    return found.filter((lyrics) => {
-      const key = `${lyrics.synced}|${lyrics.lines
-        .map((line) => `${Math.round(line.startMs / 100)}:${line.text.trim().toLowerCase()}`)
-        .join("|")}`;
-      if (seen[key]) return false;
-      seen[key] = true;
-      return true;
-    });
+    const kept: Lyrics[] = [];
+    const textOf = (lyrics: Lyrics) =>
+      `${lyrics.synced}|${lyrics.lines.map((line) => line.text.trim().toLowerCase()).join("|")}`;
+    const lastOf = (lyrics: Lyrics) =>
+      [...lyrics.lines].reverse().find((line) => line.text.trim())?.startMs ?? 0;
+    for (const lyrics of found) {
+      const twin = kept.some(
+        (other) =>
+          textOf(other) === textOf(lyrics) && Math.abs(lastOf(other) - lastOf(lyrics)) < SAME_TIMING_MS,
+      );
+      if (!twin) kept.push(lyrics);
+    }
+    return kept;
   }
 
   function endsAt(lyrics: Lyrics): string {

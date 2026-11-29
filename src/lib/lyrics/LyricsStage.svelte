@@ -21,7 +21,6 @@
   import { AUTO_LOOK, findLook, letterLooks } from "./looks/catalog";
   import { createClock, resetClock, stepClock } from "./clock";
   import LiquidLyrics from "./LiquidLyrics.svelte";
-  import InterludeDots from "./InterludeDots.svelte";
   import LyricFxLayer from "./LyricFxLayer.svelte";
   import type { LyricFxMode } from "@/lib/gl/lyricFx";
   import "./looks.css";
@@ -125,9 +124,17 @@
   }
 
   function playOut(element: HTMLElement) {
-    const duration = Math.min(QUICK_EXIT_MS, look.durationMs * 0.6);
-    element.animate([{ opacity: 1 }, { opacity: 0 }], { duration, fill: "forwards" });
+    const duration = Math.max(QUICK_EXIT_MS, Math.round(look.durationMs * 0.6));
+    look.exit(element);
     return { duration };
+  }
+
+  function dotLift(index: number): string {
+    const from = index / 3;
+    const to = (index + 1) / 3;
+    const lift =
+      interlude >= from && interlude < to ? Math.sin(((interlude - from) / (to - from)) * Math.PI) : 0;
+    return `0 ${(-0.18 * lift).toFixed(3)}em`;
   }
 
   onMount(() => {
@@ -196,8 +203,17 @@
       />
     {:else}
       {#if isIntro || hasInterlude}
-        <div class="pause">
-          <InterludeDots active progress={interlude} {positionMs} hold={isPaused} />
+        <div class="lyric-line look-{look.id} dots" use:playIn out:playOut|global>
+          {#each [0, 1, 2] as dot (dot)}
+            <span
+              class="lyric-word"
+              data-state={interlude >= (dot + 1) / 3 ? "past" : interlude >= dot / 3 ? "now" : "future"}
+              style:--p={clamp01(interlude * 3 - dot)}
+              style:translate={dotLift(dot)}
+            >
+              •
+            </span>{WORD_GAP}
+          {/each}
         </div>
       {:else}
         {#key isSingleWord ? `${currentWord?.startMs}:${currentWord?.text}` : activeIndex}
@@ -207,7 +223,7 @@
             style:--n={shownWords.length}
             use:fitRoom
             use:playIn
-            out:playOut
+            out:playOut|global
           >
             {@render sung(shownWords)}
             {#if shownBacking.length > 0}
@@ -271,8 +287,12 @@
     opacity: 0.72;
   }
 
-  .pause {
-    grid-area: 1 / 1;
+  .dots {
+    font-size: calc(clamp(20px, 7cqi, 60px) * var(--size) * 0.8);
+  }
+
+  .dots :global(.lyric-word) {
+    transition: translate 260ms cubic-bezier(0.34, 1.4, 0.5, 1);
   }
 
   .empty {
