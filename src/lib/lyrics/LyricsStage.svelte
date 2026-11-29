@@ -69,7 +69,13 @@
         : "left",
   );
   const isPaused = $derived(!nowPlaying.isPlaying);
-  const pause = $derived(interludeAt(lines, activeIndex, positionMs, { synced, paused: isPaused }));
+  const pause = $derived(
+    interludeAt(lines, activeIndex, positionMs, {
+      synced,
+      paused: isPaused,
+      durationMs: nowPlaying.track?.durationMs ?? 0,
+    }),
+  );
   const isIntro = $derived(pause.kind === "intro");
   const hasInterlude = $derived(pause.kind === "gap");
   const interlude = $derived(pause.progress);

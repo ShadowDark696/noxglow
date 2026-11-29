@@ -99,12 +99,42 @@
     }
   }
 
+  let drag = $state({ x: 0, y: 0 });
+
+  function unique(found: Lyrics[]): Lyrics[] {
+    const seen: Record<string, true> = {};
+    return found.filter((lyrics) => {
+      const key = `${lyrics.synced}|${lyrics.lines.map((line) => line.text.trim().toLowerCase()).join("|")}`;
+      if (seen[key]) return false;
+      seen[key] = true;
+      return true;
+    });
+  }
+
+  function startDrag(event: PointerEvent): void {
+    if ((event.target as HTMLElement).closest("button")) return;
+    const target = event.currentTarget as HTMLElement;
+    const from = { x: event.clientX - drag.x, y: event.clientY - drag.y };
+    target.setPointerCapture(event.pointerId);
+    const move = (next: PointerEvent) => {
+      drag = { x: next.clientX - from.x, y: next.clientY - from.y };
+    };
+    const stop = () => {
+      target.removeEventListener("pointermove", move);
+      target.removeEventListener("pointerup", stop);
+      target.removeEventListener("pointercancel", stop);
+    };
+    target.addEventListener("pointermove", move);
+    target.addEventListener("pointerup", stop);
+    target.addEventListener("pointercancel", stop);
+  }
+
   async function run() {
     const current = ++ticket;
     loading = true;
     const found = await searchLyrics(query).catch(() => []);
     if (current !== ticket) return;
-    results = found;
+    results = unique(found);
     loading = false;
     searched = true;
   }
@@ -123,8 +153,8 @@
   }
 </script>
 
-<div class="finder" use:glass={{ radius: 24, variant: "panel" }}>
-  <header>
+<div class="finder" style:translate="{drag.x}px {drag.y}px" use:glass={{ radius: 24, variant: "panel" }}>
+  <header role="toolbar" tabindex="-1" aria-label={t("lyricSearch")} onpointerdown={startDrag}>
     <div class="title">
       <strong>{t("lyricSearch")}</strong>
       {#if origin}
@@ -215,6 +245,9 @@
 
 <style>
   header {
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
     display: flex;
     gap: 12px;
     align-items: center;
@@ -300,7 +333,7 @@
     gap: 10px;
     grid-template-rows: auto auto auto 1fr;
     width: min(560px, 92vw);
-    max-height: min(440px, 62vh);
+    max-height: min(520px, 80vh);
     padding: 14px;
     color: #fff;
   }

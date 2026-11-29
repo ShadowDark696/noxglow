@@ -130,8 +130,16 @@ describe("interludeAt", () => {
     expect(interludeAt(gapLines, 0, 5000, { synced: true, paused: true }).kind).toBe("gap");
   });
 
-  it("never opens after the last line or for unsynced lyrics", () => {
-    expect(interludeAt(gapLines, 2, 30000, { synced: true, paused: true }).kind).toBe("none");
+  it("opens the outro after the last line until the song ends", () => {
+    const last = gapLines[gapLines.length - 1]!;
+    const end = sungEndMs(last);
+    const outro = interludeAt(gapLines, 2, end + 10000, { ...playing, durationMs: end + 20000 });
+    expect(outro.kind).toBe("gap");
+    expect(outro.progress).toBeCloseTo(0.5, 2);
+    expect(interludeAt(gapLines, 2, end + 500, { ...playing, durationMs: end + 2000 }).kind).toBe("none");
+  });
+
+  it("never opens for unsynced lyrics", () => {
     expect(interludeAt(gapLines, 1, 13500, { synced: false, paused: false }).kind).toBe("none");
     expect(interludeAt([], -1, 0, playing).kind).toBe("none");
   });

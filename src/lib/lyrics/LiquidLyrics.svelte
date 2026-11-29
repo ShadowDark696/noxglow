@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { nowPlaying } from "@/lib/stores/nowPlaying.svelte";
   import type { LyricLine, LyricWord } from "@shared/contract";
   import {
     clamp01,
@@ -37,7 +38,13 @@
   const backgroundWords = $derived(activeVocal?.background ? estimateWords(activeVocal.background) : []);
   const gapStart = $derived(activeLine ? sungEndMs(activeLine) : 0);
   const firstStart = $derived(lines[0]?.startMs ?? 0);
-  const pause = $derived(interludeAt(lines, activeIndex, positionMs, { synced, paused }));
+  const pause = $derived(
+    interludeAt(lines, activeIndex, positionMs, {
+      synced,
+      paused,
+      durationMs: nowPlaying.track?.durationMs ?? 0,
+    }),
+  );
   const isIntro = $derived(pause.kind === "intro");
   const hasInterlude = $derived(pause.kind === "gap");
   const interlude = $derived(pause.progress);

@@ -186,6 +186,7 @@ export function splitVocals(line: LyricLine): VocalSplit {
 }
 
 export const INTERLUDE_MIN_MS = 4000;
+const OUTRO_GUESS_MS = 12000;
 export const WORD_INTERLUDE_MIN_MS = 3000;
 export const INTRO_MIN_MS = 3000;
 
@@ -197,6 +198,7 @@ export interface Interlude {
 interface InterludeOptions {
   synced: boolean;
   paused: boolean;
+  durationMs?: number;
 }
 
 export function clamp01(value: number): number {
@@ -207,7 +209,7 @@ export function interludeAt(
   lines: LyricLine[],
   activeIndex: number,
   positionMs: number,
-  { synced, paused }: InterludeOptions,
+  { synced, paused, durationMs = 0 }: InterludeOptions,
 ): Interlude {
   if (!synced || lines.length === 0) return { kind: "none", progress: 0 };
   const firstStart = lines[0]!.startMs;
@@ -217,7 +219,14 @@ export function interludeAt(
   }
   const active = lines[activeIndex];
   const next = lines[activeIndex + 1];
-  if (!active || !next) return { kind: "none", progress: 0 };
+  if (!active) return { kind: "none", progress: 0 };
+  if (!next) {
+    const outroStart = sungEndMs(active);
+    const outroEnd = durationMs > outroStart ? durationMs : outroStart + OUTRO_GUESS_MS;
+    if (outroEnd - outroStart < INTERLUDE_MIN_MS || positionMs < outroStart)
+      return { kind: "none", progress: 0 };
+    return { kind: "gap", progress: clamp01((positionMs - outroStart) / (outroEnd - outroStart)) };
+  }
   const gapStart = sungEndMs(active);
   const gap = next.startMs - gapStart;
   const minimum = active.words && active.words.length > 0 ? WORD_INTERLUDE_MIN_MS : INTERLUDE_MIN_MS;

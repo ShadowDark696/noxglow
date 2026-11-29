@@ -18,6 +18,7 @@
 
   let { inline = [] }: Props = $props();
 
+  const centered = $derived(ui.panel === "settings" || ui.panel === "lyric-search");
   const panelKey = $derived(`${ui.panel}:${ui.artist}`);
   const hosted = $derived(
     [
@@ -38,10 +39,10 @@
   {#if hosted.includes(ui.panel)}
     <div
       class="host"
-      class:below={ui.panel !== "settings"}
+      class:below={!centered}
       class:fill={ui.panel === "lyrics"}
-      class:center={ui.panel === "settings"}
-      in:popIn={{ y: 24, origin: ui.panel === "settings" ? "center" : "bottom center" }}
+      class:center={centered}
+      in:popIn={{ y: 24, origin: centered ? "center" : "bottom center" }}
       out:popOut
     >
       {#if ui.panel === "queue"}
