@@ -17,9 +17,7 @@
 
   let isReady = $state(false);
 
-  const showClock = $derived(
-    (settingsState.current?.clock.enabled ?? true) && ui.panel !== "queue" && ui.panel !== "lyrics",
-  );
+  const showClock = $derived(settingsState.current?.clock.enabled ?? true);
   const showPlayer = $derived(settingsState.current?.player.enabled ?? true);
   const stickerSpots = $derived<StickerSpot[]>([
     ...(showPlayer ? (["player"] as const) : []),
@@ -56,7 +54,7 @@
   <Backdrop />
   <main class="desktop">
     {#if showClock}
-      <div class="clock"><Clock /></div>
+      <div class="clock" class:tucked={ui.panel === "lyrics"}><Clock /></div>
     {/if}
     {#if showPlayer}
       <DesignHost />
@@ -84,5 +82,11 @@
     display: grid;
     justify-items: center;
     pointer-events: none;
+    transform-origin: 50% 0;
+    transition: scale 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .clock.tucked {
+    scale: 0.58;
   }
 </style>
