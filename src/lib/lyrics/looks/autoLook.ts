@@ -13,7 +13,7 @@ export interface SongMood {
 
 const POOLS = {
   rap: ["word-pop", "kinetic", "negative-stack", "wide-stack", "bolt-pop", "stacked-poster"],
-  loud: ["poster-bold", "red-stage", "rgb-split", "neon-scatter", "color-burst", "horror-stretch"],
+  loud: ["poster-bold", "red-stage", "rgb-split", "color-burst", "horror-stretch"],
   warm: ["fire", "ember-serif", "red-sparkle", "flicker-serif", "glow-stack"],
   cool: ["teal-sweep", "neon-drizzle", "holo", "chrome", "wet-glass", "prism-rows"],
   pink: ["pink-neon", "neon-tube", "swipe-neon", "rubber-sway"],
