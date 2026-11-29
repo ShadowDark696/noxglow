@@ -54,7 +54,7 @@
   <Backdrop />
   <main class="desktop">
     {#if showClock}
-      <div class="clock" class:tucked={ui.panel === "lyrics"}><Clock /></div>
+      <div class="clock" class:aside={ui.panel === "lyrics"}><Clock /></div>
     {/if}
     {#if showPlayer}
       <DesignHost />
@@ -82,11 +82,10 @@
     display: grid;
     justify-items: center;
     pointer-events: none;
-    transform-origin: 50% 0;
-    transition: scale 420ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: translate 520ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  .clock.tucked {
-    scale: 0.58;
+  .clock.aside {
+    translate: calc(640 * var(--u, 1px)) 0;
   }
 </style>
