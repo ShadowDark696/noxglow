@@ -2,7 +2,7 @@ import type { BeatFrame, EdgePlace, EdgeSettings, EdgeStyle, Palette } from "@sh
 import { Mesh, Program, Renderer, Transform, Triangle } from "ogl";
 import { hexToRgb01 } from "@/lib/color";
 import { artworkPair, hexToHsb } from "./edgeColors";
-import { EdgeMotion } from "./edgeMotion";
+import { EdgeMotion, type MotionTuning } from "./edgeMotion";
 import { isSceneLook, sceneDrops, sceneFragment, sceneReach, type SceneLook } from "./edgeScenes";
 import { sparkFragment, sparkGeometry, sparkSlots, sparkVertex } from "./edgeSparks";
 
@@ -248,6 +248,7 @@ export class EdgeLight {
       uSparkle: { value: 0 },
       uDrops: { value: [-1, -1, -1, -1] },
       uDropAt: { value: [0, 0, 0, 0] },
+      uStill: { value: 0 },
     };
     this.program = this.build(fragment);
     this.programs.set("classic", this.program);
@@ -278,16 +279,18 @@ export class EdgeLight {
   }
 
   private use(style: EdgeStyle): void {
-    const key = isSceneLook(style) ? style : "classic";
+    const isStill = isSceneLook(style) && this.settings?.motion === "still";
+    const shown: EdgeStyle = isStill ? "snake" : style;
+    const key = isSceneLook(shown) ? shown : "classic";
     let program = this.programs.get(key);
     if (!program) {
-      program = this.build(isSceneLook(style) ? sceneFragment(style) : fragment);
+      program = this.build(isSceneLook(shown) ? sceneFragment(shown) : fragment);
       this.programs.set(key, program);
     }
     this.program = program;
     this.mesh.program = program;
     this.uniforms.uShape!.value = 0;
-    this.uniforms.uLook!.value = style === "twin" ? 1 : 0;
+    this.uniforms.uLook!.value = shown === "twin" ? 1 : 0;
     if (!isSceneLook(style)) this.sparks.visible = false;
   }
 
@@ -342,7 +345,8 @@ export class EdgeLight {
     uniforms.uColorB!.value = hexToRgb01(second);
     uniforms.uColorC!.value = hexToRgb01(third);
     const [lightA, lightB] = isCustom ? [hexToHsb(first), hexToHsb(second)] : artworkPair(first, second);
-    this.motion.setColors(lightA, lightB, !isCustom);
+    const isTwoColors = this.settings?.twoColors ?? true;
+    this.motion.setColors(lightA, isTwoColors ? lightB : lightA, !isCustom);
     this.wake();
   }
 
@@ -389,10 +393,24 @@ export class EdgeLight {
     this.tickClassic(time, style);
   }
 
+  private tuning(): MotionTuning {
+    const edge = this.settings;
+    return {
+      motion: edge?.motion ?? "music",
+      sensitivity: edge?.sensitivity ?? 0.5,
+      reaction: edge?.reaction ?? 0.6,
+      smoothness: edge?.smoothness ?? 0.5,
+      tailLength: edge?.tailLength ?? 1,
+      particles: edge?.particles ?? 0.4,
+      thickness: edge?.thickness ?? 24,
+    };
+  }
+
   private tickScene(time: number, style: SceneLook): void {
     const now = time / 1000;
     const elapsed = now - this.lastStep;
-    const rate = this.motion.frameRate(this.isPlaying, now);
+    const tuning = this.tuning();
+    const rate = this.motion.frameRate(this.isPlaying, now, tuning.motion);
     if (!this.isWoken && rate > 0 && elapsed < 1 / rate - 0.004) {
       this.frame = requestAnimationFrame((next) => this.tick(next));
       return;
@@ -407,8 +425,7 @@ export class EdgeLight {
       drops: sceneDrops(style),
     };
     const seconds = Math.min(0.1, Math.max(0, elapsed));
-    const thickness = this.settings?.thickness ?? 24;
-    const motion = this.motion.step(now, seconds, this.beatSource(), this.isPlaying, look, thickness);
+    const motion = this.motion.step(now, seconds, this.beatSource(), this.isPlaying, look, tuning);
     const uniforms = this.uniforms;
     uniforms.uTime!.value = now % 3600;
     uniforms.uIntensity!.value = motion.presence;
@@ -427,9 +444,10 @@ export class EdgeLight {
     uniforms.uDropAt!.value = motion.dropAt;
     uniforms.uColorA!.value = motion.colorA;
     uniforms.uColorB!.value = motion.colorB;
+    uniforms.uStill!.value = motion.isStill ? 1 : 0;
     this.sparks.visible = motion.sparkle > 0;
     this.renderer.render({ scene: this.root });
-    if (this.motion.frameRate(this.isPlaying, now) === 0) {
+    if (this.motion.frameRate(this.isPlaying, now, tuning.motion) === 0) {
       this.frame = 0;
       return;
     }

@@ -270,6 +270,15 @@ pub enum EdgeColorMode {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "kebab-case")]
+pub enum EdgeMotion {
+    Flow,
+    Still,
+    #[default]
+    Music,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "kebab-case")]
 pub enum EdgeStyle {
     #[default]
     Neon,
@@ -426,6 +435,14 @@ pub struct EdgeSettings {
     pub style: EdgeStyle,
     #[serde(default)]
     pub place: EdgePlace,
+    #[serde(default)]
+    pub motion: EdgeMotion,
+    pub sensitivity: f64,
+    pub reaction: f64,
+    pub smoothness: f64,
+    pub tail_length: f64,
+    pub particles: f64,
+    pub two_colors: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -592,6 +609,13 @@ impl Default for Settings {
                 custom_colors: vec!["#7c5cff".into(), "#40e0d0".into()],
                 style: EdgeStyle::Neon,
                 place: EdgePlace::All,
+                motion: EdgeMotion::Music,
+                sensitivity: 0.5,
+                reaction: 0.6,
+                smoothness: 0.5,
+                tail_length: 1.0,
+                particles: 0.4,
+                two_colors: true,
             },
             clock: ClockSettings {
                 enabled: true,

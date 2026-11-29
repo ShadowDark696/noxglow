@@ -38,6 +38,11 @@
   let drag: { x: number; y: number } | null = null;
 
   const section = $derived(sections.find((entry) => entry.id === activeId) ?? sections[0]!);
+  const shownFields = $derived(
+    section.fields.filter(
+      (field) => !field.when || (settingsState.current && field.when(settingsState.current)),
+    ),
+  );
   const slot = $derived(
     Math.max(
       0,
@@ -99,7 +104,7 @@
     localStorage.setItem(OFFSET_KEY, JSON.stringify(offset));
   }
 
-  function writeValue(field: Field, value: boolean | number | string | null): void {
+  function writeValue(field: Field, value: boolean | number | string | string[] | null): void {
     const next = field.key === "translate" && value === "" ? null : value;
     patchSettings(field.group, { [field.key]: next });
   }
@@ -162,7 +167,7 @@
           {#if section.id === "light" && settingsState.current}
             <EdgePreview settings={settingsState.current.edge} />
           {/if}
-          {#each section.fields as field, index (`${field.group}.${field.key}`)}
+          {#each shownFields as field, index (`${field.group}.${field.key}`)}
             <FieldRow
               {field}
               order={index}

@@ -1,22 +1,30 @@
-import type { BeatFrame } from "@shared/contract";
+import type { BeatFrame, EdgeMotion as MotionMode } from "@shared/contract";
 import type { Rgb } from "@/lib/color";
 import { hsbToRgb, oklabToRgb, rgbToOklab, type Hsb } from "./edgeColors";
 
-const SENSITIVITY = 0.5;
-const REACTION = 0.6;
-const SMOOTHNESS = 0.5;
-const PARTICLES = 0.4;
-const TAIL = 1;
-const LAP = 16;
+const LAP = 22;
+const MUSIC_LAP = 16;
 const QUIET_DRIFT = 0.25;
+const STILL_REACH = 1.28;
 const SONG_BLEND = 0.7;
 const STEP_BLEND = 0.06;
+const FLOW_DROP_GAP = 1.9;
 
 export interface MotionLook {
   isTwin: boolean;
   speed: number;
   reach: number;
   drops: boolean;
+}
+
+export interface MotionTuning {
+  motion: MotionMode;
+  sensitivity: number;
+  reaction: number;
+  smoothness: number;
+  tailLength: number;
+  particles: number;
+  thickness: number;
 }
 
 export interface MotionFrame {
@@ -32,6 +40,8 @@ export interface MotionFrame {
   beat: number;
   sparkle: number;
   band: number;
+  isStill: boolean;
+  level: number;
   drops: number[];
   dropAt: number[];
   colorA: Rgb;
@@ -54,13 +64,13 @@ const clamp = (value: number, low: number, high: number) => Math.min(high, Math.
 
 const ease = (seconds: number, time: number) => 1 - Math.exp(-seconds / time);
 
-function hitOf(punch: number): number {
-  const threshold = 1.45 - 0.45 * SENSITIVITY;
+export function hitOf(punch: number, sensitivity: number): number {
+  const threshold = 1.45 - 0.45 * sensitivity;
   return clamp((punch - threshold) / threshold, 0, 1) ** 0.75;
 }
 
-function levelOf(decibels: number): number {
-  const floor = -40 - 25 * SENSITIVITY;
+function levelOf(decibels: number, sensitivity: number): number {
+  const floor = -40 - 25 * sensitivity;
   return clamp((decibels - floor) / 38, 0, 1);
 }
 
@@ -71,7 +81,7 @@ function eased(fade: Fade, progress: number): number {
 
 const gap = (a: Rgb, b: Rgb) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
-class Meter {
+export class Meter {
   decibels = -120;
   punch = 0;
   private envelope = 0;
@@ -96,12 +106,14 @@ export class EdgeMotion {
     wiggle: 0,
     headA: 0,
     headB: 0.5,
-    span: 0.18 + 0.54 * TAIL,
-    taper: 1.6 - TAIL,
+    span: 0.72,
+    taper: 0.6,
     drift: 0,
     beat: 0,
     sparkle: 0,
     band: 0,
+    isStill: false,
+    level: 0,
     drops: [-1, -1, -1, -1],
     dropAt: [0, 0, 0, 0],
     colorA: [0, 0, 0],
@@ -153,31 +165,36 @@ export class EdgeMotion {
     beat: BeatFrame,
     isPlaying: boolean,
     look: MotionLook,
-    thickness: number,
+    tuning: MotionTuning,
   ) {
     this.advanceFade(now);
-    this.listen(now, seconds, beat, look);
-    const calm = !isPlaying ? 0 : this.quietFor > 2.5 ? QUIET_DRIFT : 1;
+    const isMusic = tuning.motion === "music";
+    if (isMusic) this.listen(now, seconds, beat, look, tuning);
+    else this.forget();
+    const calm = !isMusic ? 1 : !isPlaying ? 0 : this.quietFor > 2.5 ? QUIET_DRIFT : 1;
     this.liveliness += (calm - this.liveliness) * ease(seconds, calm < this.liveliness ? 0.9 : 0.35);
     if (Math.abs(calm - this.liveliness) < 0.005) this.liveliness = calm;
     this.blend(seconds);
-    this.drops = this.drops.filter((drop) => now - drop.born <= 3.2);
+    this.followDrops(now, look, tuning);
     const lively = this.liveliness * look.speed;
-    this.drift = (this.drift + seconds * (this.tempo + 1.2 * REACTION * this.kick) * lively * 0.6) % 1000;
-    const pace = (this.tempo + 10 * REACTION * this.kick) * lively;
-    this.travel = (this.travel + (seconds / LAP) * pace) % 1;
+    const reaction = tuning.reaction;
+    this.drift = (this.drift + seconds * (this.tempo + 1.2 * reaction * this.kick) * lively * 0.6) % 1000;
+    const pace = (this.tempo + 10 * reaction * this.kick) * lively;
+    this.travel = (this.travel + (seconds / (isMusic ? MUSIC_LAP : LAP)) * pace) % 1;
     const sway = seconds * 3 * (this.tempo + 1.5 * this.kick) * lively;
     this.wiggle = (this.wiggle + sway) % (2 * Math.PI);
-    return this.fill(now, look, thickness);
+    return this.fill(now, look, tuning);
   }
 
-  frameRate(isPlaying: boolean, now: number): number {
+  frameRate(isPlaying: boolean, now: number, motion: MotionMode): number {
     if (this.fade) return 60;
     if (this.presence === 0) return 0;
-    const isResting = !isPlaying && this.liveliness === 0 && this.kick < 0.001 && this.drops.length === 0;
-    if (isResting && !this.isBlending) return 0;
-    if (this.liveliness <= QUIET_DRIFT && this.kick < 0.001) return 15;
-    return now - this.lastBeat < 1 ? 30 : 20;
+    const isMusic = motion === "music";
+    const isResting =
+      isMusic && !isPlaying && this.liveliness === 0 && this.kick < 0.001 && this.drops.length === 0;
+    if ((motion === "still" || isResting) && !this.isBlending) return 0;
+    if (isMusic && this.liveliness <= QUIET_DRIFT && this.kick < 0.001) return 15;
+    return isMusic && now - this.lastBeat < 1 ? 30 : 20;
   }
 
   private advanceFade(now: number): void {
@@ -187,17 +204,32 @@ export class EdgeMotion {
     if (progress >= 1) this.fade = null;
   }
 
-  private listen(now: number, seconds: number, beat: BeatFrame, look: MotionLook): void {
+  private listen(
+    now: number,
+    seconds: number,
+    beat: BeatFrame,
+    look: MotionLook,
+    tuning: MotionTuning,
+  ): void {
     this.meter.read(beat, seconds);
-    const hit = hitOf(this.meter.punch);
-    const landing = hit > this.kick ? 0.004 + 0.016 * SMOOTHNESS : 0.06 + 0.28 * SMOOTHNESS;
+    const hit = hitOf(this.meter.punch, tuning.sensitivity);
+    const smooth = tuning.smoothness;
+    const landing = hit > this.kick ? 0.004 + 0.016 * smooth : 0.06 + 0.28 * smooth;
     this.kick += (hit - this.kick) * ease(seconds, landing);
     if (this.kick > 0.05) this.lastBeat = now;
     if (this.followTempo(hit, now, seconds) && look.drops) this.drop(now);
-    const level = levelOf(this.meter.decibels);
-    const easing = level > this.level ? 0.05 : 0.4 + 0.6 * SMOOTHNESS;
+    const level = levelOf(this.meter.decibels, tuning.sensitivity);
+    const easing = level > this.level ? 0.05 : 0.4 + 0.6 * smooth;
     this.level += (level - this.level) * ease(seconds, easing);
     this.quietFor = this.meter.decibels < -55 ? this.quietFor + seconds : 0;
+  }
+
+  private forget(): void {
+    this.kick = 0;
+    this.level = 0;
+    this.quietFor = 0;
+    this.tempo = 1;
+    this.onsets = [];
   }
 
   private followTempo(hit: number, now: number, seconds: number): boolean {
@@ -218,6 +250,12 @@ export class EdgeMotion {
     }
     this.tempo += (wanted - this.tempo) * ease(seconds, 1.6);
     return isLanding;
+  }
+
+  private followDrops(now: number, look: MotionLook, tuning: MotionTuning): void {
+    const last = this.drops.at(-1);
+    if (look.drops && tuning.motion === "flow" && (!last || now - last.born >= FLOW_DROP_GAP)) this.drop(now);
+    this.drops = this.drops.filter((drop) => now - drop.born <= 3.2);
   }
 
   private drop(now: number): void {
@@ -247,19 +285,27 @@ export class EdgeMotion {
     this.blendTime = STEP_BLEND;
   }
 
-  private fill(now: number, look: MotionLook, thickness: number): MotionFrame {
+  private fill(now: number, look: MotionLook, tuning: MotionTuning): MotionFrame {
     const frame = this.frame;
+    const isMusic = tuning.motion === "music";
+    const isStill = tuning.motion === "still";
+    const reaction = tuning.reaction;
     const beating = Math.min(0.55 + 1.6 * this.kick, 1.8);
     frame.presence = this.presence;
-    frame.pulse = 1 - 0.4 * REACTION + 0.4 * REACTION * this.level + 0.9 * REACTION * this.kick;
-    frame.swell = 1 + 0.25 * REACTION * this.kick;
+    frame.pulse = isMusic ? 1 - 0.4 * reaction + 0.4 * reaction * this.level + 0.9 * reaction * this.kick : 1;
+    frame.swell = isMusic ? 1 + 0.25 * reaction * this.kick : 1;
     frame.wiggle = this.wiggle;
     frame.headA = this.travel;
     frame.headB = look.isTwin ? (1.5 - this.travel) % 1 : (this.travel + 0.5) % 1;
+    frame.span = 0.18 + 0.54 * tuning.tailLength;
+    frame.taper = 1.6 - tuning.tailLength;
     frame.drift = this.drift;
-    frame.beat = this.kick;
-    frame.sparkle = PARTICLES * beating * this.liveliness;
-    frame.band = Math.max(thickness * look.reach * 2.6, frame.sparkle > 0 ? 80 : 0);
+    frame.beat = isMusic ? this.kick : 0;
+    frame.level = this.level;
+    frame.isStill = isStill;
+    frame.sparkle = isStill ? 0 : tuning.particles * (isMusic ? beating * this.liveliness : 1);
+    const reach = isStill ? STILL_REACH : look.reach;
+    frame.band = Math.max(tuning.thickness * reach * 2.6, frame.sparkle > 0 ? 80 : 0);
     for (let index = 0; index < 4; index++) {
       const drop = this.drops[this.drops.length - 1 - index];
       frame.drops[index] = drop ? now - drop.born : -1;

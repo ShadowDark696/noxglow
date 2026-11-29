@@ -126,6 +126,8 @@ export type PlayerDesign =
 
 export type EdgeColorMode = "artwork" | "custom";
 
+export type EdgeMotion = "flow" | "still" | "music";
+
 export type EdgeStyle =
   | "neon"
   | "aura"
@@ -172,6 +174,13 @@ export interface EdgeSettings {
   style: EdgeStyle;
   place: EdgePlace;
   customColors: string[];
+  motion: EdgeMotion;
+  sensitivity: number;
+  reaction: number;
+  smoothness: number;
+  tailLength: number;
+  particles: number;
+  twoColors: boolean;
 }
 
 export interface ClockSettings {

@@ -1,4 +1,5 @@
 import type { Settings } from "@shared/contract";
+import { isSceneLook } from "@/lib/gl/edgeScenes";
 import type { Key } from "@/lib/i18n/index.svelte";
 import { allLooks } from "@/lib/lyrics/looks/catalog";
 import { filmLooks } from "@/lib/lyrics/film/registry";
@@ -22,12 +23,14 @@ interface BaseField {
   title?: string;
   hint?: string;
   heading?: string;
+  when?: (settings: Settings) => boolean;
 }
 
 export type Field =
   | (BaseField & { kind: "toggle" })
   | (BaseField & { kind: "slider"; min: number; max: number; step: number })
-  | (BaseField & { kind: "select"; options: { value: string; label: string }[] });
+  | (BaseField & { kind: "select"; options: { value: string; label: string }[] })
+  | (BaseField & { kind: "colors" | "meter" });
 
 const designs = [
   "albums",
@@ -113,6 +116,70 @@ export const sections: { id: SectionId; label: Key; icon: string; blurb: string;
         ],
       },
       {
+        kind: "select",
+        group: "edge",
+        key: "motion",
+        label: "edgeMotion",
+        hint: "Music Sync follows the beat, Flow moves on its own, Still holds a glowing rim.",
+        when: (settings) => isSceneLook(settings.edge.style),
+        options: [
+          { value: "flow", label: "Flow" },
+          { value: "still", label: "Still" },
+          { value: "music", label: "Music Sync" },
+        ],
+      },
+      {
+        kind: "meter",
+        group: "edge",
+        key: "meter",
+        label: "musicMeter",
+        when: (settings) => isSceneLook(settings.edge.style) && settings.edge.motion === "music",
+      },
+      {
+        kind: "slider",
+        group: "edge",
+        key: "sensitivity",
+        label: "sensitivity",
+        min: 0,
+        max: 1,
+        step: 0.05,
+        hint: "How quiet a beat can be and still be felt.",
+        when: (settings) => isSceneLook(settings.edge.style) && settings.edge.motion === "music",
+      },
+      {
+        kind: "slider",
+        group: "edge",
+        key: "reaction",
+        label: "reaction",
+        min: 0,
+        max: 1,
+        step: 0.05,
+        hint: "How hard the light flares and lunges on a beat.",
+        when: (settings) => isSceneLook(settings.edge.style) && settings.edge.motion === "music",
+      },
+      {
+        kind: "slider",
+        group: "edge",
+        key: "smoothness",
+        label: "smoothness",
+        min: 0,
+        max: 1,
+        step: 0.05,
+        hint: "How softly the light settles after a beat.",
+        when: (settings) => isSceneLook(settings.edge.style) && settings.edge.motion === "music",
+      },
+      {
+        kind: "slider",
+        group: "edge",
+        key: "tailLength",
+        label: "tailLength",
+        min: 0,
+        max: 1,
+        step: 0.05,
+        hint: "How long the snakes are, and how slowly they thin away.",
+        when: (settings) => isSceneLook(settings.edge.style) && settings.edge.motion !== "still",
+      },
+      {
         kind: "slider",
         group: "edge",
         key: "thickness",
@@ -141,6 +208,46 @@ export const sections: { id: SectionId; label: Key; icon: string; blurb: string;
         max: 3,
         step: 0.1,
         hint: "How fast the light moves. The beat still drives the pulses.",
+      },
+      {
+        kind: "slider",
+        group: "edge",
+        key: "particles",
+        label: "particles",
+        min: 0,
+        max: 1,
+        step: 0.05,
+        hint: "How many sparks the light sheds.",
+        when: (settings) => isSceneLook(settings.edge.style) && settings.edge.motion !== "still",
+      },
+      {
+        kind: "select",
+        group: "edge",
+        key: "twoColors",
+        label: "twoColors",
+        hint: "One color all round, or two that meet halfway.",
+        options: [
+          { value: "false", label: "1 color" },
+          { value: "true", label: "2 colors" },
+        ],
+      },
+      {
+        kind: "select",
+        group: "edge",
+        key: "colorMode",
+        label: "edgeColorMode",
+        hint: "Take the colors from the song's artwork, or pick your own below.",
+        options: [
+          { value: "artwork", label: "Artwork" },
+          { value: "custom", label: "My colors" },
+        ],
+      },
+      {
+        kind: "colors",
+        group: "edge",
+        key: "customColors",
+        label: "edgeColors",
+        when: (settings) => settings.edge.colorMode === "custom",
       },
       {
         kind: "toggle",

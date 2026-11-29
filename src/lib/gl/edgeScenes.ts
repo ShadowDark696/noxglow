@@ -76,6 +76,7 @@ uniform float uBand;
 uniform float uSparkle;
 uniform vec4 uDrops;
 uniform vec4 uDropAt;
+uniform float uStill;
 
 const float PI = 3.14159265358979;
 const float CORNER = 12.0;
@@ -228,6 +229,11 @@ vec4 finish(vec3 rgb, vec2 p) {
   return vec4(min(rgb, 1.0), saturate(max(rgb.r, max(rgb.g, rgb.b))));
 }
 
+vec2 wholeRim(float along) {
+  float b = 0.5 - 0.5 * cos(along * 2.0 * PI);
+  return vec2(1.0 - b, b);
+}
+
 vec3 rimTint(float along) {
   float b = 0.5 - 0.5 * cos(along * 2.0 * PI);
   return uColorA * (1.0 - b) + uColorB * b;
@@ -240,13 +246,13 @@ vec4 rimFragment() {
   float depth = place.x;
   if (depth >= band) return vec4(0.0);
   float along = place.y / total;
-  vec2 lit = litBy(along);
+  vec2 lit = uStill > 0.5 ? wholeRim(along) : litBy(along);
   float a = lit.x;
   float b = lit.y;
-  float strength = max(a, b);
+  float strength = uStill > 0.5 ? 1.0 : max(a, b);
   if (strength <= 0.0) return vec4(0.0);
   float waves = max(round(total / 440.0), 1.0);
-  float ripple = 1.0 + 0.28 * sin(along * waves * 2.0 * PI - uWiggle);
+  float ripple = 1.0 + 0.28 * (1.0 - uStill) * sin(along * waves * 2.0 * PI - uWiggle);
   float reach = thick * ripple * mix(0.55, 1.0, saturate(strength)) * mix(0.15, 1.0, uIntensity) * uSwell;
   float core = exp(-depth / (reach * 0.16));
   float halo = exp(-(depth / reach) * (depth / reach));

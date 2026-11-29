@@ -4,9 +4,12 @@
   import Segmented from "@/lib/ui/Segmented.svelte";
   import Slider from "@/lib/ui/Slider.svelte";
   import Switch from "@/lib/ui/Switch.svelte";
+  import { settingsState } from "@/lib/stores/settings.svelte";
   import DesignPicker from "./DesignPicker.svelte";
+  import EdgeColors from "./EdgeColors.svelte";
   import EdgeStylePicker from "./EdgeStylePicker.svelte";
   import LookPicker from "./LookPicker.svelte";
+  import MusicMeter from "./MusicMeter.svelte";
   import VideoPicker from "./VideoPicker.svelte";
   import type { Field } from "./schema";
 
@@ -14,14 +17,15 @@
     field: Field;
     value: unknown;
     order: number;
-    onchange: (value: boolean | number | string | null) => void;
+    onchange: (value: boolean | number | string | string[] | null) => void;
   }
 
   let { field, value, order, onchange }: Props = $props();
 
   const title = $derived(field.title ?? t(field.label));
 
-  function parseSelect(raw: string): string | number {
+  function parseSelect(raw: string): string | number | boolean {
+    if (field.key === "twoColors") return raw === "true";
     return field.key === "fpsCap" ? Number(raw) : raw;
   }
 </script>
@@ -29,7 +33,20 @@
 {#if field.heading}
   <h3 class="heading" style:--k={order}>{field.heading}</h3>
 {/if}
-{#if field.group === "edge" && field.key === "style" && field.kind === "select"}
+{#if field.kind === "meter" && settingsState.current}
+  <div class="block" style:--k={order}>
+    <MusicMeter edge={settingsState.current.edge} label={title} />
+  </div>
+{:else if field.kind === "colors"}
+  <div class="block" style:--k={order}>
+    <EdgeColors
+      colors={Array.isArray(value) ? value : []}
+      isTwoColors={settingsState.current?.edge.twoColors ?? true}
+      label={title}
+      {onchange}
+    />
+  </div>
+{:else if field.group === "edge" && field.key === "style" && field.kind === "select"}
   <div class="block" style:--k={order}>
     <span class="caption">{title}</span>
     {#if field.hint}<p class="note">{field.hint}</p>{/if}
@@ -89,7 +106,7 @@
         label={title}
         {onchange}
       />
-    {:else}
+    {:else if field.kind === "select"}
       <Segmented
         options={field.options}
         value={String(value)}
