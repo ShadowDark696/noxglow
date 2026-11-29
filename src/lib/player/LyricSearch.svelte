@@ -104,11 +104,20 @@
   function unique(found: Lyrics[]): Lyrics[] {
     const seen: Record<string, true> = {};
     return found.filter((lyrics) => {
-      const key = `${lyrics.synced}|${lyrics.lines.map((line) => line.text.trim().toLowerCase()).join("|")}`;
+      const key = `${lyrics.synced}|${lyrics.lines
+        .map((line) => `${Math.round(line.startMs / 100)}:${line.text.trim().toLowerCase()}`)
+        .join("|")}`;
       if (seen[key]) return false;
       seen[key] = true;
       return true;
     });
+  }
+
+  function endsAt(lyrics: Lyrics): string {
+    const last = [...lyrics.lines].reverse().find((line) => line.text.trim());
+    if (!lyrics.synced || !last) return "";
+    const seconds = Math.round(last.startMs / 1000);
+    return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
   }
 
   function startDrag(event: PointerEvent): void {
@@ -228,7 +237,11 @@
             <span class="badge" class:synced={lyrics.synced}>
               {lyrics.synced ? t("lyricSynced") : t("lyricPlain")}
             </span>
-            <span class="source">{providerName(lyrics.source.split(":")[0] ?? lyrics.source)}</span>
+            <span class="source">
+              {providerName(lyrics.source.split(":")[0] ?? lyrics.source)}{endsAt(lyrics)
+                ? ` · ${t("lyricEndsAt", { time: endsAt(lyrics) })}`
+                : ""}
+            </span>
           </span>
           <span class="preview">{preview(lyrics)}</span>
           <span class="use">{t("lyricUse")}</span>
