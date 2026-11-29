@@ -96,9 +96,38 @@
   const WORD_GAP = " ";
   const QUICK_EXIT_MS = 140;
 
+  const HANDOFF_MS = 300;
+  let leaving: Element[] = [];
+
   function playIn(element: HTMLElement) {
     if (look.id === "reveal") return;
-    look.enter(element);
+    element.style.opacity = "0";
+    requestAnimationFrame(() => handOff(element));
+  }
+
+  function handOff(element: HTMLElement) {
+    leaving = leaving.filter((item) => item.isConnected);
+    const running = leaving.flatMap((item) => item.getAnimations({ subtree: true }));
+    let wait = 0;
+    for (const animation of running) {
+      const timing = animation.effect?.getComputedTiming();
+      const left = Number(timing?.endTime ?? 0) - Number(animation.currentTime ?? 0);
+      if (left <= HANDOFF_MS) {
+        wait = Math.max(wait, left);
+        continue;
+      }
+      animation.updatePlaybackRate(left / HANDOFF_MS);
+      wait = HANDOFF_MS;
+    }
+    if (wait <= 0) {
+      element.style.opacity = "";
+      if (element.isConnected) look.enter(element);
+      return;
+    }
+    setTimeout(() => {
+      element.style.opacity = "";
+      if (element.isConnected) look.enter(element);
+    }, wait);
   }
 
   function fitRoom(element: HTMLElement) {
@@ -125,6 +154,7 @@
 
   function playOut(element: HTMLElement) {
     const timing = look.exit(element).effect?.getComputedTiming();
+    leaving.push(element);
     const end = Number(timing?.endTime ?? 0);
     const duration = Math.max(QUICK_EXIT_MS, Math.round(end || look.durationMs * 0.6));
     return { duration };
