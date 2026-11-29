@@ -141,9 +141,12 @@
     align-items: center;
     gap: calc(30 * var(--u, 1px));
     width: calc(100% + 280 * var(--u, 1px));
-    height: calc(300 * var(--u, 1px));
-    margin-bottom: calc(36 * var(--u, 1px));
+    height: calc(262 * var(--u, 1px));
     padding-left: calc(20 * var(--u, 1px));
+  }
+
+  .lyrics-mode ~ .slot.search {
+    margin-top: calc(10 * var(--u, 1px));
   }
 
   .stage {
