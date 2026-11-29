@@ -150,6 +150,11 @@
     color: #fff;
   }
 
+  .tile:not(:hover, :focus-visible, .active) .screen,
+  .tile:not(:hover, :focus-visible, .active) .screen * {
+    animation-play-state: paused;
+  }
+
   @keyframes tile-in {
     from {
       opacity: 0;

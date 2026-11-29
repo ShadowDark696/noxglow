@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { originOf } from "@/lib/lyrics/providers";
   import type { LyricSyncStatus, Lyrics } from "@shared/contract";
   import { onMount } from "svelte";
   import { glass } from "@/lib/glass/glassAction";
@@ -28,6 +29,7 @@
   let sharing = $state<"idle" | "busy" | "sent" | "failed">("idle");
   let shareNote = $state("");
 
+  const origin = $derived(lyricsState.current?.source ? originOf(lyricsState.current.source) : null);
   const shareable = $derived(
     Boolean(nowPlaying.track && lyricsState.current?.synced && lyricsState.current.source.includes(" + ")),
   );
@@ -129,6 +131,11 @@
   >
     <input bind:this={field} bind:value={query} placeholder={t("lyricSearchHint")} spellcheck="false" />
   </form>
+  {#if origin}
+    <p class="origin">
+      {t("lyricOriginNow", { name: origin.name })}{origin.synced ? ` · ${t("lyricOriginSynced")}` : ""}
+    </p>
+  {/if}
   {#if asking}
     {@const pending = asking}
     <div class="ask">
@@ -199,6 +206,13 @@
 </div>
 
 <style>
+  .origin {
+    margin: 0;
+    padding: 0 6px;
+    font-size: 12px;
+    opacity: 0.6;
+  }
+
   .share {
     display: flex;
     gap: 12px;

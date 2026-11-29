@@ -305,7 +305,7 @@ async function openInPlayerTab(url, newTab) {
     const fallback =
       existing && existing.id
         ? await chrome.tabs.update(existing.id, { url, active: false }).catch(() => null)
-        : await chrome.tabs.create({ url }).catch(() => null);
+        : await chrome.tabs.create({ url, active: false }).catch(() => null);
     if (fallback && fallback.id) startWhenLoaded(fallback.id);
   }
 }
@@ -322,7 +322,7 @@ async function openUrl(url) {
   const tab =
     target && target.id
       ? await chrome.tabs.update(target.id, { url, active: false })
-      : await chrome.tabs.create({ url });
+      : await chrome.tabs.create({ url, active: false });
   if (tab && tab.id) startWhenLoaded(tab.id);
   return target && target.id ? "updated" : "created";
 }

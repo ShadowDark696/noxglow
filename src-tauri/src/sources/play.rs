@@ -54,6 +54,7 @@ pub fn play(app: &AppHandle, state: &AppState, track: &Track) -> Result<()> {
                 .trim_start_matches("ytmusic:")
                 .trim_start_matches("youtube:");
             open_in_browser(
+                app,
                 state,
                 &format!("https://music.youtube.com/watch?v={id}"),
                 track,
@@ -62,7 +63,7 @@ pub fn play(app: &AppHandle, state: &AppState, track: &Track) -> Result<()> {
         SourceId::Soundcloud => {
             let url = track.id.trim_start_matches("soundcloud:");
             if url.starts_with("http") {
-                open_in_browser(state, url, track)
+                open_in_browser(app, state, url, track)
             } else {
                 open_source("https://soundcloud.com", track)
             }
@@ -108,12 +109,31 @@ pub fn play_album(
     crate::sources::open_external(&url)
 }
 
-fn open_in_browser(state: &AppState, url: &str, track: &Track) -> Result<()> {
+fn open_in_browser(app: &AppHandle, state: &AppState, url: &str, track: &Track) -> Result<()> {
     if crate::media::browser_bridge::send_open(state, url).is_ok() {
         tracing::info!(title = %track.title, url, "sent to the browser player tab");
+        keep_focus(app);
         return Ok(());
     }
     open_source(url, track)
+}
+
+fn keep_focus(app: &AppHandle) {
+    let Some(window) = app
+        .webview_windows()
+        .into_values()
+        .find(|window| window.is_focused().unwrap_or(false))
+    else {
+        return;
+    };
+    tokio::spawn(async move {
+        for wait in [700, 1500, 3000] {
+            tokio::time::sleep(Duration::from_millis(wait)).await;
+            if !window.is_focused().unwrap_or(true) {
+                let _ = window.set_focus();
+            }
+        }
+    });
 }
 
 fn open_source(url: &str, track: &Track) -> Result<()> {

@@ -67,6 +67,11 @@
 
   function pick(play: () => unknown): void {
     play();
+    clearTimeout(timer);
+    ticket += 1;
+    query = "";
+    result = null;
+    loading = false;
     closePanel();
   }
 </script>
