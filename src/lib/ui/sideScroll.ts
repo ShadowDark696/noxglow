@@ -50,7 +50,10 @@ export function sideScroll(node: HTMLElement) {
     event.stopPropagation();
   };
 
+  const noDrag = (event: DragEvent) => event.preventDefault();
+
   node.addEventListener("wheel", wheel, { passive: false });
+  node.addEventListener("dragstart", noDrag);
   node.addEventListener("pointerdown", down);
   node.addEventListener("pointermove", move);
   node.addEventListener("pointerup", up);
@@ -59,6 +62,7 @@ export function sideScroll(node: HTMLElement) {
   return {
     destroy() {
       node.removeEventListener("wheel", wheel);
+      node.removeEventListener("dragstart", noDrag);
       node.removeEventListener("pointerdown", down);
       node.removeEventListener("pointermove", move);
       node.removeEventListener("pointerup", up);
