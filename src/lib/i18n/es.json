@@ -287,5 +287,7 @@
   "lyricFont": "Fuente",
   "clipCache": "Clips guardados",
   "clearCache": "Limpiar",
-  "mainDisplay": "Pantalla principal"
+  "mainDisplay": "Pantalla principal",
+  "shareEdge": "Luces al transmitir",
+  "shareEdgeHint": "Dibuja las luces también dentro de la ventana de Noxglow para que se vean al compartirla en Discord. Usa un poco más de GPU."
 }

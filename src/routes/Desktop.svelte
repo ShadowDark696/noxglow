@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import Clock from "@/lib/clock/Clock.svelte";
   import Backdrop from "@/lib/gl/Backdrop.svelte";
+  import ShareEdge from "@/lib/gl/ShareEdge.svelte";
   import { applyGlassSettings } from "@/lib/glass/glassContext";
   import ConflictPrompt from "@/lib/player/ConflictPrompt.svelte";
   import DesignHost from "@/lib/player/DesignHost.svelte";
@@ -13,6 +14,7 @@
   import WelcomeTour from "@/lib/player/WelcomeTour.svelte";
   import { startStores } from "@/lib/stores/bootstrap";
   import { settingsState } from "@/lib/stores/settings.svelte";
+  import { shareEdge } from "@/lib/stores/shareEdge.svelte";
   import { closePanel, ui } from "@/lib/stores/ui.svelte";
   import { playerScale, viewport } from "@/lib/stores/viewport.svelte";
   import type { StickerSpot } from "@shared/contract";
@@ -48,6 +50,7 @@
       "progress",
       "wallpaper",
       "viewport",
+      "power",
     ]).then((stop) => {
       if (settingsState.current) applyGlassSettings(settingsState.current.glass);
       isReady = true;
@@ -64,6 +67,9 @@
 
 {#if isReady}
   <Backdrop scene={wallpaper?.enabled && isCovered} dim={0.8 * (wallpaper?.darkness ?? 0.5)} />
+  {#if shareEdge.on}
+    <ShareEdge />
+  {/if}
   <main class="desktop" style:--player={viewport.player}>
     {#if showClock}
       <div class="clock"><Clock /></div>

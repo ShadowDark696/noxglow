@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import { windowLabel } from "@/lib/ipc/client";
   import { EdgeLight } from "@/lib/gl/edgeLight";
+  import { liveEdge } from "@/lib/gl/edgeSettings";
   import LyricTicker from "@/lib/gl/LyricTicker.svelte";
   import { mountCanvas } from "@/lib/gl/mountCanvas";
   import { beat } from "@/lib/stores/beat";
@@ -23,14 +24,7 @@
     const edge = settingsState.current?.edge;
     if (!edge) return;
     const isMonitorOn = edge.perMonitor[monitorId] !== false;
-    const performance = settingsState.current?.performance;
-    const isAllowed = !edge.onlyOnDesktop || powerState.desktopFront;
-    const isHeld = (performance?.stillInLowPower ?? true) && powerState.energySaver;
-    edgeLight.setSettings({
-      ...edge,
-      enabled: edge.enabled && isMonitorOn && isAllowed,
-      motion: isHeld ? "still" : edge.motion,
-    });
+    edgeLight.setSettings(liveEdge(edge, settingsState.current?.performance, powerState, isMonitorOn));
     edgeLight.setPalette(palette);
   });
 

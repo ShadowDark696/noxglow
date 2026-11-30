@@ -14,6 +14,7 @@
   import IntegrationsPanel from "./IntegrationsPanel.svelte";
   import LocalFolders from "./LocalFolders.svelte";
   import RemotePanel from "./RemotePanel.svelte";
+  import ShareEdgeToggle from "./ShareEdgeToggle.svelte";
   import ShortcutsPanel from "./ShortcutsPanel.svelte";
   import StickersPanel from "./StickersPanel.svelte";
   import ProviderOrder from "./ProviderOrder.svelte";
@@ -175,6 +176,9 @@
               onchange={(value) => writeValue(field, value)}
             />
           {/each}
+          {#if section.id === "light"}
+            <ShareEdgeToggle />
+          {/if}
           {#if section.id === "performance"}
             <button class="logs" onclick={() => openLogs()}>{t("openLogs")}</button>
           {/if}

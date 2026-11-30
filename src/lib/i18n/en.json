@@ -287,5 +287,7 @@
   "lyricFont": "Font",
   "clipCache": "Saved clips",
   "clearCache": "Clear",
-  "mainDisplay": "Main screen"
+  "mainDisplay": "Main screen",
+  "shareEdge": "Lights when streaming",
+  "shareEdgeHint": "Also draws the lights inside the Noxglow window so they show when you share it on Discord. Uses a bit more GPU."
 }
