@@ -22,13 +22,17 @@
     const layer = flare;
     let frame = 0;
     let level = 0;
+    let shown = 0;
     let wasKicking = false;
     const tick = () => {
       const isKicking = beat.onset || beat.bass > 0.62;
       if (isKicking && !wasKicking) level = 1;
       wasKicking = isKicking;
-      level *= 0.9;
-      layer.style.opacity = level.toFixed(3);
+      level = level * 0.9 < 0.01 ? 0 : level * 0.9;
+      if (Math.abs(level - shown) >= 0.01 || (level === 0 && shown !== 0)) {
+        shown = level;
+        layer.style.opacity = level.toFixed(2);
+      }
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);

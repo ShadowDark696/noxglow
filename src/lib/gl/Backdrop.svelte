@@ -80,7 +80,9 @@
     aurora.start();
     glassBackdrop?.setFrameHook(drawFrame);
     glassBackdrop?.start();
-    const beatTimer = setInterval(() => aurora.setBeat(beat.bass), 33);
+    const beatTimer = setInterval(() => {
+      if (!isDirect) aurora.setBeat(beat.bass);
+    }, 33);
     return () => {
       clearInterval(beatTimer);
       removeEventListener("resize", resize);

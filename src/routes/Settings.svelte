@@ -47,6 +47,7 @@
     height: 120%;
     object-fit: cover;
     filter: blur(60px) saturate(1.3) brightness(0.45);
+    will-change: transform;
   }
 
   main {

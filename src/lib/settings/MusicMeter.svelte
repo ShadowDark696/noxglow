@@ -15,6 +15,7 @@
 
   const BARS = 14;
   let lit = $state(0);
+  let level = 0;
 
   const colors = $derived.by(() => {
     const isCustom = edge.colorMode === "custom";
@@ -39,7 +40,8 @@
       const seconds = Math.min((now - last) / 1000, 0.1);
       last = now;
       meter.read(beat, seconds);
-      lit = Math.max(lit * 0.9, hitOf(meter.punch, edge.sensitivity) * BARS);
+      level = Math.max(level * 0.9, hitOf(meter.punch, edge.sensitivity) * BARS);
+      lit = Math.ceil(level - 0.05);
       frame = requestAnimationFrame(draw);
     });
     return () => cancelAnimationFrame(frame);
