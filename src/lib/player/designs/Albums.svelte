@@ -4,7 +4,8 @@
   import LyricsStage from "@/lib/lyrics/LyricsStage.svelte";
   import { lyricsState } from "@/lib/stores/lyrics.svelte";
   import { settingsState } from "@/lib/stores/settings.svelte";
-  import { toggleCompact, toggleLyricsOnly, togglePanel, ui } from "@/lib/stores/ui.svelte";
+  import { toggleOnlyView } from "@/lib/stores/bareView.svelte";
+  import { toggleCompact, togglePanel, ui } from "@/lib/stores/ui.svelte";
   import { scaled, viewport } from "@/lib/stores/viewport.svelte";
   import IconButton from "@/lib/ui/IconButton.svelte";
   import CoverFlow from "../CoverFlow.svelte";
@@ -42,7 +43,7 @@
   <div class="tools">
     <IconButton name="search" label="Search" size={scaled(16)} onclick={() => togglePanel("search")} />
     <span class="edge" class:off={!ui.isLyricsOnly}>
-      <IconButton name="eye" label="Only lyrics" size={scaled(17)} onclick={toggleLyricsOnly} />
+      <IconButton name="eye" label="Only lyrics" size={scaled(17)} onclick={() => toggleOnlyView(isLyrics)} />
     </span>
     <span class="edge" class:off={!edge?.enabled}>
       <IconButton name="target" label="Edge light" size={scaled(17)} onclick={toggleEdge} />

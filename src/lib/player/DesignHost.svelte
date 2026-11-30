@@ -3,7 +3,8 @@
   import { fade } from "svelte/transition";
   import LyricsStage from "@/lib/lyrics/LyricsStage.svelte";
   import { settingsState } from "@/lib/stores/settings.svelte";
-  import { toggleLyricsOnly, ui } from "@/lib/stores/ui.svelte";
+  import { bareView, toggleOnlyView } from "@/lib/stores/bareView.svelte";
+  import { ui } from "@/lib/stores/ui.svelte";
   import { viewport } from "@/lib/stores/viewport.svelte";
   import IconButton from "@/lib/ui/IconButton.svelte";
   import { designLoaders, floatingDesigns } from "./designs/registry";
@@ -14,6 +15,10 @@
   const isFullBleed = $derived(design === "albums" || design === "albums-dark" || design === "stage");
   const hasOwnEye = $derived(design === "albums" || design === "albums-dark");
   let Current = $state<Component | null>(null);
+
+  $effect(() => {
+    if (!ui.isLyricsOnly) bareView.isBare = false;
+  });
 
   $effect(() => {
     let isLive = true;
@@ -40,16 +45,23 @@
   {/if}
   {#if !hasOwnEye}
     <span class="eye" class:corner={!isFullBleed}>
-      <IconButton name="eye" label="Only lyrics" size={16} onclick={toggleLyricsOnly} />
+      <IconButton
+        name="eye"
+        label="Only lyrics"
+        size={16}
+        onclick={() => toggleOnlyView(ui.panel === "lyrics" || design === "stage")}
+      />
     </span>
   {/if}
 </div>
 
 {#if ui.isLyricsOnly}
   <div class="only" transition:fade={{ duration: 260 }}>
-    <div class="stage"><LyricsStage /></div>
+    {#if !bareView.isBare}
+      <div class="stage"><LyricsStage /></div>
+    {/if}
     <div class="back">
-      <IconButton name="eye" label="Show player" size={18} onclick={toggleLyricsOnly} />
+      <IconButton name="eye" label="Show player" size={18} onclick={() => toggleOnlyView(true)} />
     </div>
   </div>
 {/if}
