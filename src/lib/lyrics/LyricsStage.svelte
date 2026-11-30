@@ -136,6 +136,7 @@
   }
 
   function show(element: HTMLElement) {
+    if (leaving.includes(element)) return;
     element.style.opacity = "";
     if (element.isConnected && look.id !== "reveal") look.enter(element);
   }
@@ -163,6 +164,7 @@
   }
 
   function playOut(element: HTMLElement) {
+    if (element.style.opacity === "0") return { duration: 0 };
     const timing = look.exit(element).effect?.getComputedTiming();
     leaving.push(element);
     const end = Number(timing?.endTime ?? 0);
