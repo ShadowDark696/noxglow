@@ -6,8 +6,7 @@ export interface Hsb {
   brightness: number;
 }
 
-const RESTING_A: Hsb = { hue: 0.74, saturation: 0.68, brightness: 1 };
-const RESTING_B: Hsb = { hue: 0.54, saturation: 0.9, brightness: 1 };
+const SILVER: Hsb = { hue: 0.6, saturation: 0.06, brightness: 1 };
 const HUE_APART = 3 / 24;
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
@@ -45,7 +44,7 @@ export function hsbToRgb({ hue, saturation, brightness }: Hsb): Rgb {
 
 function lit(hex: string): Hsb | null {
   const color = hexToHsb(hex);
-  if (color.saturation <= 0.2 || color.brightness <= 0.18) return null;
+  if (color.saturation <= 0.2 || color.brightness <= 0.06) return null;
   return {
     hue: color.hue,
     saturation: clamp(color.saturation, 0.55, 1),
@@ -61,7 +60,7 @@ function hueGap(first: Hsb, second: Hsb): number {
 export function artworkPair(primary: string, accent: string): [Hsb, Hsb] {
   const first = lit(primary);
   const second = lit(accent);
-  if (!first && !second) return [RESTING_A, RESTING_B];
+  if (!first && !second) return [SILVER, SILVER];
   if (!first || !second) {
     const only = (first ?? second)!;
     return [only, only];
