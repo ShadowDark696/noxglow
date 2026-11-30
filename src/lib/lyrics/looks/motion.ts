@@ -93,6 +93,25 @@ function ownPaint(letters: HTMLElement[]): void {
   });
 }
 
+function softPaint(frames: Frames): Frames {
+  const hasOpacity = frames.some((frame) => frame.opacity !== undefined);
+  return frames.map((frame) => {
+    const next: Keyframe = { ...frame };
+    let filter =
+      typeof frame.filter === "string" && frame.filter !== "none"
+        ? frame.filter.replace(/brightness\(([\d.]+)\)/g, (_, value: string) =>
+            Number(value) > 1 ? "brightness(1)" : `brightness(${value})`,
+          )
+        : "";
+    if (hasOpacity) {
+      delete next.opacity;
+      filter = `opacity(${Number(frame.opacity ?? 1)}) ${filter}`.trim();
+    }
+    if (filter) next.filter = filter;
+    return next;
+  });
+}
+
 export function perform(line: HTMLElement, unit: Choreo["unit"], beat: Beat, fill: FillMode): Animation {
   const items = targets(line, unit);
   items.forEach((item) => {
@@ -120,7 +139,8 @@ export function perform(line: HTMLElement, unit: Choreo["unit"], beat: Beat, fil
       }
     }
     if (beat.paint) {
-      const painted = item.animate(resolve(beat.paint, index + 7), timing);
+      const frames = resolve(beat.paint, index + 7);
+      const painted = item.animate(fill === "backwards" ? softPaint(frames) : frames, timing);
       if (delay + beat.duration >= lastEnd) {
         last = painted;
         lastEnd = delay + beat.duration;
