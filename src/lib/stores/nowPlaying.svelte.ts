@@ -1,6 +1,7 @@
 import type { NowPlaying } from "@shared/contract";
 import { listen } from "@/lib/ipc/client";
 import { lyricsState } from "./lyrics.svelte";
+import { leaveClip } from "./wallpaper.svelte";
 
 export const nowPlaying = $state<NowPlaying>({
   track: null,
@@ -18,7 +19,10 @@ export function startNowPlaying() {
     const previous = nowPlaying.track;
     const incoming = payload.track;
     const isNewSong = incoming?.title !== previous?.title || incoming?.artist !== previous?.artist;
-    if (isNewSong && previous) lyricsState.current = null;
+    if (isNewSong && previous) {
+      lyricsState.current = null;
+      leaveClip();
+    }
     if (incoming && previous && !incoming.artworkUrl && incoming.title === previous.title) {
       payload = { ...payload, track: { ...incoming, artworkUrl: previous.artworkUrl } };
     }

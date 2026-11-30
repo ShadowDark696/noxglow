@@ -40,7 +40,9 @@
   const fallback = $derived(settingsState.current?.wallpaper.fallback ?? "system");
   const sceneArt = $derived(scene && !media ? (nowPlaying.track?.artworkUrl ?? null) : null);
   const art = $derived(
-    !media && !sceneArt && fallback === "artwork-blur" ? (nowPlaying.track?.artworkUrl ?? null) : null,
+    !media && !sceneArt && (fallback === "artwork-blur" || wallpaperState.isSwitching)
+      ? (nowPlaying.track?.artworkUrl ?? null)
+      : null,
   );
   const isDirect = $derived(glassContext.mode !== "webgl");
 
