@@ -54,6 +54,8 @@ struct Inbound {
     playing: Option<bool>,
     #[serde(default, alias = "positionMs")]
     position_ms: Option<u64>,
+    #[serde(default, alias = "sentAt")]
+    sent_at: Option<i64>,
     #[serde(default)]
     repeat: Option<RepeatMode>,
     #[serde(default)]
@@ -182,9 +184,10 @@ fn publish(app: &AppHandle, state: &AppState, mut track: Track, payload: &Inboun
     let position_ms = payload.position_ms.unwrap_or(0);
     state.mark_browser_active();
     let previous = state.now_playing();
-    let changed = previous.track.as_ref().is_none_or(|active| {
-        active.id != track.id || active.title != track.title || active.artist != track.artist
-    });
+    let changed = previous
+        .track
+        .as_ref()
+        .is_none_or(|active| !crate::media::same_song(active, &track));
     if changed {
         let (generation, token) = state.begin_song();
         crate::media::pipeline::spawn(app.clone(), track.clone(), None, generation, token);
@@ -203,6 +206,8 @@ fn publish(app: &AppHandle, state: &AppState, mut track: Track, payload: &Inboun
     state
         .local_active
         .store(false, std::sync::atomic::Ordering::SeqCst);
+    let track_id = track.id.clone();
+    let is_ending = playing && track.duration_ms > 0 && position_ms + 3000 >= track.duration_ms;
     let stored = crate::playlists::is_liked(state, &track.id);
     let liked = remote_like(&track.id, payload.liked).unwrap_or(stored);
     if liked != stored {
@@ -210,11 +215,20 @@ fn publish(app: &AppHandle, state: &AppState, mut track: Track, payload: &Inboun
             tracing::warn!(%error, "like sync failed");
         }
     }
+    let now = now_ms();
+    let lag = payload
+        .sent_at
+        .map(|sent| now - sent)
+        .filter(|lag| (0..5000).contains(lag))
+        .unwrap_or(0);
+    if lag > 1000 {
+        tracing::info!(lag_ms = lag, "browser state arrived late");
+    }
     let playing_now = NowPlaying {
         track: Some(track),
         is_playing: playing,
         position_ms,
-        updated_at: now_ms(),
+        updated_at: now - lag,
         shuffle: previous.shuffle,
         repeat: payload.repeat.unwrap_or(previous.repeat),
         volume: previous.volume,
@@ -224,6 +238,16 @@ fn publish(app: &AppHandle, state: &AppState, mut track: Track, payload: &Inboun
         *slot = playing_now.clone();
     }
     crate::events::emit(app, crate::events::Event::NowPlaying(playing_now));
+    if is_ending {
+        let should_advance = crate::commands::queue::lock(state)
+            .map(|mut slot| slot.should_advance(&track_id))
+            .unwrap_or(false);
+        if should_advance {
+            if let Err(error) = crate::commands::media::next_from(app) {
+                tracing::warn!(%error, "queued song did not start");
+            }
+        }
+    }
 }
 
 fn remote_like(track_id: &str, reported: Option<bool>) -> Option<bool> {

@@ -213,6 +213,12 @@ export async function mockInvoke<K extends keyof CommandMap>(
       emit("up-next", upNextMock);
       return upNextMock;
     },
+    queue_add: () => {
+      const added = input.track as Track;
+      upNextMock = input.next ? [added, ...upNextMock] : [...upNextMock, added];
+      emit("up-next", upNextMock);
+      return upNextMock;
+    },
     queue_remove: () => {
       upNextMock = upNextMock.filter((_, index) => index !== Number(input.index));
       emit("up-next", upNextMock);
@@ -248,7 +254,12 @@ export async function mockInvoke<K extends keyof CommandMap>(
     playlists_web_sync: () => playlists,
     import_playlist: () => playlists,
     export_playlist: () => playlists.find((entry) => entry.id === input.playlistId)?.tracks.length ?? 0,
-    monitors: () => [{ id: "primary", name: "Primary", primary: true }],
+    monitors: () => [
+      { id: "primary", name: "Primary", primary: true },
+      { id: "side", name: "DELL U2419H", primary: false },
+    ],
+    wallpaper_cache_size: () => 183_500_000,
+    wallpaper_cache_clear: () => undefined,
     bridge_setup: () => ({ path: "C:/Users/you/AppData/Local/app.noxglow.desktop/bridge", opened: true }),
     local_add_folder: () => mockTracks.slice(0, 3),
     local_pick_folder: () => mockTracks.slice(0, 3),

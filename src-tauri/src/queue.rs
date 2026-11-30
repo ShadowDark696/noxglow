@@ -10,6 +10,8 @@ pub struct Queue {
     history: Vec<Track>,
     shuffle: bool,
     seed: u64,
+    pinned: Vec<Track>,
+    armed: Option<String>,
 }
 
 impl Default for Queue {
@@ -20,6 +22,8 @@ impl Default for Queue {
             history: Vec::new(),
             shuffle: false,
             seed: SEED_START,
+            pinned: Vec::new(),
+            armed: None,
         }
     }
 }
@@ -51,7 +55,7 @@ impl Queue {
         if self.shuffle {
             shuffle_with_seed(&mut view, self.seed);
         }
-        self.items = view;
+        self.items = self.with_pinned(view);
     }
 
     pub fn set_shuffle(&mut self, on: bool) {
@@ -67,7 +71,7 @@ impl Queue {
         if on {
             shuffle_with_seed(&mut view, self.seed);
         }
-        self.items = view;
+        self.items = self.with_pinned(view);
     }
 
     pub fn shuffle(&self) -> bool {
@@ -79,6 +83,7 @@ impl Queue {
             return None;
         }
         let track = self.items.remove(0);
+        self.pinned.retain(|item| item.id != track.id);
         self.history.push(track.clone());
         Some(track)
     }
@@ -102,7 +107,7 @@ impl Queue {
             self.seed = next_seed(self.seed);
             shuffle_with_seed(&mut view, self.seed);
         }
-        self.items = view;
+        self.items = self.with_pinned(view);
     }
 
     pub fn reorder(&mut self, from: usize, to: usize) -> Result<()> {
@@ -123,7 +128,36 @@ impl Queue {
         }
         let removed = self.items.remove(index);
         self.base.retain(|track| track.id != removed.id);
+        self.pinned.retain(|track| track.id != removed.id);
         Ok(())
+    }
+
+    fn with_pinned(&self, view: Vec<Track>) -> Vec<Track> {
+        let mut items = self.pinned.clone();
+        items.extend(
+            view.into_iter()
+                .filter(|track| !self.pinned.iter().any(|pinned| pinned.id == track.id)),
+        );
+        items
+    }
+
+    pub fn add(&mut self, track: Track, is_next: bool) {
+        self.pinned.retain(|item| item.id != track.id);
+        if is_next {
+            self.pinned.insert(0, track);
+        } else {
+            self.pinned.push(track);
+        }
+        let view: Vec<Track> = self.items.clone();
+        self.items = self.with_pinned(view);
+    }
+
+    pub fn should_advance(&mut self, current_id: &str) -> bool {
+        if self.pinned.is_empty() || self.armed.as_deref() == Some(current_id) {
+            return false;
+        }
+        self.armed = Some(current_id.to_string());
+        true
     }
 
     pub fn snapshot(&self) -> Vec<Track> {
@@ -157,6 +191,23 @@ mod tests {
 
     fn ids(items: &[Track]) -> Vec<&str> {
         items.iter().map(|track| track.id.as_str()).collect()
+    }
+
+    #[test]
+    fn added_tracks_stay_first_after_new_suggestions() {
+        let mut queue = queue(&["a", "b"]);
+        queue.add(track("x"), false);
+        queue.add(track("y"), true);
+        assert_eq!(ids(&queue.snapshot()), vec!["y", "x", "a", "b"]);
+        queue.set_items(vec![track("c"), track("x")]);
+        assert_eq!(ids(&queue.snapshot()), vec!["y", "x", "c"]);
+        assert_eq!(
+            queue.take_next().map(|track| track.id),
+            Some("y".to_string())
+        );
+        assert_eq!(ids(&queue.snapshot()), vec!["x", "c"]);
+        assert!(queue.should_advance("song"));
+        assert!(!queue.should_advance("song"));
     }
 
     #[test]

@@ -16,10 +16,56 @@ export const songMenu = $state<{
 export function openSongMenu(event: MouseEvent, track: Track, extra: SongMenuAction[] = []): void {
   event.preventDefault();
   event.stopPropagation();
+  showSongMenu(event.clientX, event.clientY, track, extra);
+}
+
+function showSongMenu(x: number, y: number, track: Track, extra: SongMenuAction[]): void {
   songMenu.track = track;
-  songMenu.x = event.clientX;
-  songMenu.y = event.clientY;
+  songMenu.x = x;
+  songMenu.y = y;
   songMenu.extra = extra;
+}
+
+const HOLD_MS = 480;
+
+export function holdMenu(node: HTMLElement, track: Track) {
+  let current = track;
+  let timer = 0;
+  let isHeld = false;
+  const cancel = () => clearTimeout(timer);
+  const start = (event: PointerEvent) => {
+    if (event.button !== 0) return;
+    cancel();
+    const { clientX, clientY } = event;
+    timer = window.setTimeout(() => {
+      isHeld = true;
+      showSongMenu(clientX, clientY, current, []);
+    }, HOLD_MS);
+  };
+  const swallow = (event: MouseEvent) => {
+    if (!isHeld) return;
+    isHeld = false;
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  node.addEventListener("pointerdown", start);
+  node.addEventListener("pointerup", cancel);
+  node.addEventListener("pointerleave", cancel);
+  node.addEventListener("pointercancel", cancel);
+  node.addEventListener("click", swallow, true);
+  return {
+    update(next: Track) {
+      current = next;
+    },
+    destroy() {
+      cancel();
+      node.removeEventListener("pointerdown", start);
+      node.removeEventListener("pointerup", cancel);
+      node.removeEventListener("pointerleave", cancel);
+      node.removeEventListener("pointercancel", cancel);
+      node.removeEventListener("click", swallow, true);
+    },
+  };
 }
 
 export function closeSongMenu(): void {

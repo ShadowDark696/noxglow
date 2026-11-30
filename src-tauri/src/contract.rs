@@ -562,6 +562,18 @@ pub struct LyricsSettings {
     pub translate: Option<String>,
     #[serde(default = "lyric_providers")]
     pub providers: Vec<String>,
+    #[serde(default = "auto_font")]
+    pub font: String,
+}
+
+fn auto_font() -> String {
+    "auto".into()
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct DisplaySettings {
+    pub main: Option<String>,
 }
 
 pub const LYRIC_PROVIDERS: [&str; 9] = [
@@ -681,6 +693,8 @@ pub struct Settings {
     pub tray: TraySettings,
     #[serde(default)]
     pub playlist: PlaylistSettings,
+    #[serde(default)]
+    pub display: DisplaySettings,
 }
 
 impl Default for Settings {
@@ -740,6 +754,7 @@ impl Default for Settings {
                 size: 1.0,
                 translate: None,
                 providers: lyric_providers(),
+                font: auto_font(),
             },
             glass: GlassSettings {
                 enabled: true,
@@ -768,6 +783,7 @@ impl Default for Settings {
             translation: TranslationSettings::default(),
             tray: TraySettings::default(),
             playlist: PlaylistSettings::default(),
+            display: DisplaySettings::default(),
         }
     }
 }

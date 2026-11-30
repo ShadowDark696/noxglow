@@ -221,6 +221,11 @@ export interface LyricsSettings {
   size: number;
   translate: string | null;
   providers: string[];
+  font: string;
+}
+
+export interface DisplaySettings {
+  main: string | null;
 }
 
 export interface GlassSettings {
@@ -318,6 +323,7 @@ export interface Settings {
   translation?: TranslationSettings;
   tray: TraySettings;
   playlist: PlaylistSettings;
+  display: DisplaySettings;
 }
 
 export interface WallpaperMedia {
@@ -449,6 +455,8 @@ export interface CommandMap {
   wallpaper_add_video: { args: void; result: string | null };
   wallpaper_remove_video: { args: { path: string }; result: void };
   wallpaper_other_clip: { args: void; result: boolean };
+  wallpaper_cache_size: { args: void; result: number };
+  wallpaper_cache_clear: { args: void; result: void };
   resolve_conflict: { args: { keep: ConflictChoice }; result: void };
   next: { args: void; result: void };
   previous: { args: void; result: void };
@@ -467,6 +475,7 @@ export interface CommandMap {
   play_album: { args: { albumId: string; source: SourceId }; result: void };
   queue_reorder: { args: { from: number; to: number }; result: Track[] };
   queue_remove: { args: { index: number }; result: Track[] };
+  queue_add: { args: { track: Track; next: boolean }; result: Track[] };
   get_settings: { args: void; result: Settings };
   set_settings: { args: { patch: Partial<Settings> }; result: Settings };
   set_source: { args: { source: SourceId }; result: void };

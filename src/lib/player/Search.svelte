@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { openSongMenu } from "@/lib/stores/songMenu.svelte";
+  import { holdMenu, openSongMenu } from "@/lib/stores/songMenu.svelte";
   import { closePanel, openArtist } from "@/lib/stores/ui.svelte";
   import type { SearchResult } from "@shared/contract";
   import { popIn, popOut } from "@/lib/ui/motion";
@@ -149,6 +149,7 @@
                 style:--k={index}
                 onclick={() => pick(() => playTrack(entry.track))}
                 oncontextmenu={(event) => openSongMenu(event, entry.track)}
+                use:holdMenu={entry.track}
               >
                 <span class="art">
                   <Cover url={entry.track.artworkUrl} title={entry.track.title} radius={scaled(12)} />
@@ -185,6 +186,7 @@
               class="song nx-item"
               onclick={() => pick(() => playTrack(track))}
               oncontextmenu={(event) => openSongMenu(event, track)}
+              use:holdMenu={track}
             >
               <Cover url={track.artworkUrl} title={track.title} radius={scaled(8)} />
               <span><b>{track.title}</b><small>{track.artist}</small></span>

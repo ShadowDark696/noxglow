@@ -30,7 +30,7 @@ export type Field =
   | (BaseField & { kind: "toggle" })
   | (BaseField & { kind: "slider"; min: number; max: number; step: number })
   | (BaseField & { kind: "select"; options: { value: string; label: string }[] })
-  | (BaseField & { kind: "colors" | "meter" });
+  | (BaseField & { kind: "colors" | "meter" | "cache" | "display" });
 
 const designs = [
   "albums",
@@ -45,6 +45,24 @@ const designs = [
   "showcase",
   "pocket",
   "stage",
+];
+
+export const LYRIC_FONTS = [
+  { value: "auto", label: "Look font" },
+  { value: "Inter", label: "Inter" },
+  { value: "Montserrat", label: "Montserrat" },
+  { value: "Oswald", label: "Oswald" },
+  { value: "Anton", label: "Anton" },
+  { value: "Bebas Neue", label: "Bebas Neue" },
+  { value: "Lexend", label: "Lexend" },
+  { value: "Fredoka", label: "Fredoka" },
+  { value: "Playfair Display", label: "Playfair" },
+  { value: "DM Serif Display", label: "DM Serif" },
+  { value: "Caveat", label: "Caveat" },
+  { value: "Permanent Marker", label: "Marker" },
+  { value: "Staatliches", label: "Staatliches" },
+  { value: "Orbitron", label: "Orbitron" },
+  { value: "VT323", label: "VT323" },
 ];
 
 export const sections: { id: SectionId; label: Key; icon: string; blurb: string; fields: Field[] }[] = [
@@ -514,6 +532,14 @@ export const sections: { id: SectionId; label: Key; icon: string; blurb: string;
         step: 0.05,
         hint: "How light the glass behind the player looks.",
       },
+      {
+        kind: "display",
+        group: "display",
+        key: "main",
+        label: "mainDisplay",
+        heading: "Screens",
+        hint: "Where the player, the clock and the wallpaper live.",
+      },
     ],
   },
   {
@@ -546,6 +572,14 @@ export const sections: { id: SectionId; label: Key; icon: string; blurb: string;
         max: 1.8,
         step: 0.05,
         hint: "Text size. Long lines shrink on their own so they never get cut.",
+      },
+      {
+        kind: "select",
+        group: "lyrics",
+        key: "font",
+        label: "lyricFont",
+        hint: "Look font keeps the font each look was made with.",
+        options: LYRIC_FONTS,
       },
       {
         kind: "select",
@@ -622,6 +656,13 @@ export const sections: { id: SectionId; label: Key; icon: string; blurb: string;
         step: 0.05,
         hint: "Darkens the wallpaper so the player and the lyrics stand out.",
         when: (settings) => settings.wallpaper.enabled,
+      },
+      {
+        kind: "cache",
+        group: "wallpaper",
+        key: "cache",
+        label: "clipCache",
+        hint: "Moving covers are saved so they start at once next time. Up to 500 MB, the oldest go first.",
       },
     ],
   },

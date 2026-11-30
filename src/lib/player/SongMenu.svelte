@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { openWeb, playTrack, revealInFolder } from "@/lib/ipc/client";
+  import { openWeb, playTrack, queueAdd, revealInFolder } from "@/lib/ipc/client";
   import { glass } from "@/lib/glass/glassAction";
   import { t } from "@/lib/i18n/index.svelte";
   import { closeSongMenu, songMenu, trackLink, type SongMenuAction } from "@/lib/stores/songMenu.svelte";
@@ -13,7 +13,11 @@
   const actions = $derived.by((): SongMenuAction[] => {
     const track = songMenu.track;
     if (!track) return [];
-    const list: SongMenuAction[] = [{ label: t("play"), run: () => playTrack(track) }];
+    const list: SongMenuAction[] = [
+      { label: t("play"), run: () => playTrack(track) },
+      { label: t("playNext"), run: () => queueAdd(track, true) },
+      { label: t("addToQueue"), run: () => queueAdd(track, false) },
+    ];
     if (link) {
       list.push({
         label: t("openIn", { app: sourceName(track.source) ?? t("browser") }),

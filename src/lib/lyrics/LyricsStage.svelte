@@ -40,6 +40,7 @@
   );
   const look = $derived(findLook(autoLook ?? chosenLook));
   const size = $derived(settingsState.current?.lyrics.size ?? 1);
+  const font = $derived(settingsState.current?.lyrics.font ?? "auto");
   const film = $derived(findFilm(chosenLook));
   const activeIndex = $derived(findActiveLineIndex(lines, positionMs));
   const activeLine = $derived(activeIndex >= 0 ? lines[activeIndex] : undefined);
@@ -101,7 +102,6 @@
   let leaving: Element[] = [];
 
   function playIn(element: HTMLElement) {
-    if (look.id === "reveal") return;
     element.style.opacity = "0";
     requestAnimationFrame(() => {
       try {
@@ -129,14 +129,15 @@
       wait = HANDOFF_MS;
     }
     if (wait <= 0) {
-      element.style.opacity = "";
-      if (element.isConnected) look.enter(element);
+      show(element);
       return;
     }
-    setTimeout(() => {
-      element.style.opacity = "";
-      if (element.isConnected) look.enter(element);
-    }, wait);
+    setTimeout(() => show(element), wait);
+  }
+
+  function show(element: HTMLElement) {
+    element.style.opacity = "";
+    if (element.isConnected && look.id !== "reveal") look.enter(element);
   }
 
   function fitRoom(element: HTMLElement) {
@@ -239,7 +240,13 @@
     {/each}
   {/snippet}
 
-  <section class="stage" class:paused={!nowPlaying.isPlaying} style:--size={size}>
+  <section
+    class="stage"
+    class:paused={!nowPlaying.isPlaying}
+    class:custom-font={font !== "auto"}
+    style:--size={size}
+    style:--lyric-font={`"${font}", sans-serif`}
+  >
     {#if lines.length === 0}
       <p class="empty">{t("noLyrics")}</p>
     {:else if isLiquid}
@@ -300,6 +307,10 @@
     min-height: 160px;
     padding: var(--space-5) var(--space-3);
     overflow: visible;
+  }
+
+  .custom-font :global(*) {
+    font-family: var(--lyric-font) !important;
   }
 
   .paused :global(*) {

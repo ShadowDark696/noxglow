@@ -20,6 +20,7 @@ pub fn set_settings(
     let mut current = state.settings();
     let previous_custom = current.wallpaper.custom_video.clone();
     let previous_translate = current.lyrics.translate.clone();
+    let previous_display = current.display.main.clone();
     crate::settings::apply_patch(&mut current, patch)?;
     crate::settings::save(&state.config_dir, &current)?;
     if let Ok(mut slot) = state.settings.write() {
@@ -47,6 +48,9 @@ pub fn set_settings(
     );
     if let Err(error) = crate::windows::edge::sync(&app) {
         tracing::warn!(%error, "edge windows could not be synced");
+    }
+    if current.display.main != previous_display {
+        crate::windows::monitors::apply_main(&app);
     }
     if current.wallpaper.custom_video.is_some() {
         crate::wallpaper::refresh_custom(&app, &state);

@@ -10,7 +10,7 @@ pub fn create(app: &AppHandle) -> Result<()> {
     if app.get_webview_window(LABEL).is_some() {
         return Ok(());
     }
-    let (x, y, width, height) = monitors::primary_geometry(app);
+    let (x, y, width, height) = monitors::main_geometry(app);
     let enabled = app.state::<Arc<AppState>>().settings().wallpaper.enabled;
     let window = crate::windows::awake(WebviewWindowBuilder::new(
         app,

@@ -137,6 +137,7 @@ export const mockSettings: Settings = {
     size: 1,
     translate: null,
     providers: ["glowverse", "betterlyrics", "spicy", "lrclib", "netease", "kugou", "qq", "kuwo", "genius"],
+    font: "auto",
   },
   glass: { enabled: true, distortion: 1, chromatic: true, blur: 2 },
   performance: {
@@ -153,6 +154,7 @@ export const mockSettings: Settings = {
   integrations: { lastfm: false, listenbrainz: false, discord: false },
   effects: { preset: "original", gains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
   playlist: { enabled: true, side: "left", tilt: 1, size: 0.4, rows: 8 },
+  display: { main: null },
   tray: {
     artworkIcon: true,
     shape: "rounded",

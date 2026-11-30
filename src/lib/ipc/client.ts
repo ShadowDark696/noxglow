@@ -69,6 +69,7 @@ export const playAlbum = (albumId: string, source: CommandMap["play_album"]["arg
   invoke("play_album", { albumId, source });
 export const queueReorder = (from: number, to: number) => invoke("queue_reorder", { from, to });
 export const queueRemove = (index: number) => invoke("queue_remove", { index });
+export const queueAdd = (track: Track, next: boolean) => invoke("queue_add", { track, next });
 export const setSource = (source: CommandMap["set_source"]["args"]["source"]) =>
   invoke("set_source", { source });
 export const like = (track: CommandMap["like"]["args"]["track"]) => invoke("like", { track });
@@ -114,5 +115,7 @@ export const lastfmLoginFinish = () => invoke("lastfm_login_finish");
 export const openWeb = (url: string) => invoke("open_web", { url });
 export const lyricsShare = (track: Track, lyrics: Lyrics) => invoke("lyrics_share", { track, lyrics });
 export const wallpaperOtherClip = () => invoke("wallpaper_other_clip");
+export const wallpaperCacheSize = () => invoke("wallpaper_cache_size");
+export const wallpaperCacheClear = () => invoke("wallpaper_cache_clear");
 export const revealInFolder = (path: string) => invoke("reveal_in_folder", { path });
 export const lyricsTranslateReady = () => invoke("lyrics_translate_ready");

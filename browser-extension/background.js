@@ -564,7 +564,8 @@ function ownsSession(tabId, payload) {
   const playing = Boolean(payload && payload.playing);
   const before = tabStates.get(tabId);
   const started = playing && before !== undefined && !before.playing;
-  tabStates.set(tabId, { playing, at: now });
+  const startedAt = Number(payload && payload.startedAt) || 0;
+  tabStates.set(tabId, { playing, at: now, startedAt });
   if (started) ownerTab = tabId;
   if (ownerTab === tabId || ownerTab === null) {
     ownerTab = tabId;
@@ -572,7 +573,8 @@ function ownsSession(tabId, payload) {
   }
   const owner = tabStates.get(ownerTab);
   const ownerIdle = !owner || !owner.playing || now - owner.at > OWNER_STALE_MS;
-  if (playing && ownerIdle) {
+  const isNewer = Boolean(owner) && startedAt > (owner.startedAt || 0);
+  if (playing && (ownerIdle || isNewer)) {
     ownerTab = tabId;
     return true;
   }

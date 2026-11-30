@@ -11,6 +11,16 @@ pub fn monitors(app: AppHandle) -> Vec<MonitorInfo> {
 }
 
 #[tauri::command]
+pub fn wallpaper_cache_size() -> u64 {
+    crate::wallpaper::motion::cache_size()
+}
+
+#[tauri::command]
+pub fn wallpaper_cache_clear() {
+    crate::wallpaper::motion::cache_clear();
+}
+
+#[tauri::command]
 pub async fn sleep_timer(
     app: AppHandle,
     state: State<'_, Arc<AppState>>,

@@ -13,6 +13,11 @@ use tauri::AppHandle;
 const REPLAY_SECONDS: u64 = 3;
 
 static LAST: Mutex<Option<crate::contract::WallpaperMedia>> = Mutex::new(None);
+static LAST_SONG: Mutex<Option<(String, crate::contract::WallpaperMedia)>> = Mutex::new(None);
+
+fn song_key(track: &Track) -> String {
+    format!("{}|{}", track.title.trim(), track.artist.trim()).to_lowercase()
+}
 
 pub fn spawn_replay(app: AppHandle) {
     tokio::spawn(async move {
@@ -37,7 +42,23 @@ pub async fn publish(app: &AppHandle, state: &AppState, track: &Track, generatio
     let media = if let Some(path) = settings.wallpaper.custom_video.as_deref() {
         Some(custom_media(path))
     } else if settings.wallpaper.use_music_video {
-        resolver::video(state, track).await
+        let key = song_key(track);
+        let known = LAST_SONG
+            .lock()
+            .ok()
+            .and_then(|last| last.clone())
+            .filter(|(song, _)| *song == key)
+            .map(|(_, media)| media);
+        match known {
+            Some(media) => Some(media),
+            None => {
+                let found = resolver::video(state, track).await;
+                if let (Some(media), Ok(mut last)) = (found.as_ref(), LAST_SONG.lock()) {
+                    *last = Some((key, media.clone()));
+                }
+                found
+            }
+        }
     } else {
         None
     };
@@ -58,6 +79,9 @@ pub async fn other_clip(app: &AppHandle, state: &AppState) -> bool {
     };
     if let Ok(mut last) = LAST.lock() {
         *last = Some(media.clone());
+    }
+    if let Ok(mut last) = LAST_SONG.lock() {
+        *last = Some((song_key(&track), media.clone()));
     }
     events::emit(app, Event::WallpaperMedia(Some(media)));
     true

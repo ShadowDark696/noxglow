@@ -42,6 +42,8 @@
     return id && /^[\w-]{11}$/.test(id) ? id : null;
   };
 
+  let playStartedAt = 0;
+
   const readState = () => {
     const metadata = navigator.mediaSession && navigator.mediaSession.metadata;
     const element = mediaElement();
@@ -67,6 +69,8 @@
       },
       playing,
       positionMs: position,
+      sentAt: Date.now(),
+      startedAt: playStartedAt,
       repeat: readRepeat() || undefined,
       liked: readLiked(),
     };
@@ -100,6 +104,14 @@
   };
 
   setInterval(pushState, 500);
+
+  document.addEventListener(
+    "play",
+    () => {
+      playStartedAt = Date.now();
+    },
+    true,
+  );
 
   ["play", "pause", "seeked", "ratechange", "loadedmetadata"].forEach((name) => {
     document.addEventListener(name, pushState, true);

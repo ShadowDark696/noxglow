@@ -6,9 +6,11 @@
   import Switch from "@/lib/ui/Switch.svelte";
   import { settingsState } from "@/lib/stores/settings.svelte";
   import DesignPicker from "./DesignPicker.svelte";
+  import ClipCache from "./ClipCache.svelte";
   import EdgeColors from "./EdgeColors.svelte";
   import EdgeStylePicker from "./EdgeStylePicker.svelte";
   import LookPicker from "./LookPicker.svelte";
+  import MainDisplay from "./MainDisplay.svelte";
   import MusicMeter from "./MusicMeter.svelte";
   import VideoPicker from "./VideoPicker.svelte";
   import type { Field } from "./schema";
@@ -37,6 +39,19 @@
 {#if field.kind === "meter" && settingsState.current}
   <div class="block" style:--k={order}>
     <MusicMeter edge={settingsState.current.edge} label={title} />
+  </div>
+{:else if field.kind === "cache"}
+  <div class="block" style:--k={order}>
+    <ClipCache label={title} hint={field.hint} />
+  </div>
+{:else if field.kind === "display"}
+  <div class="block" style:--k={order}>
+    <MainDisplay
+      label={title}
+      hint={field.hint}
+      value={typeof value === "string" ? value : null}
+      onchange={(next) => onchange(next)}
+    />
   </div>
 {:else if field.kind === "colors"}
   <div class="block" style:--k={order}>

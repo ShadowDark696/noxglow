@@ -230,6 +230,8 @@
   "cutStickerFailed": "Could not cut that image",
   "play": "Play",
   "openIn": "Open in {app}",
+  "playNext": "Play next",
+  "addToQueue": "Add to queue",
   "copyLink": "Copy link",
   "linkCopied": "Link copied",
   "browser": "browser",
@@ -262,5 +264,9 @@
   "bridgeStepPaste": "In the window that opens, paste the path with Ctrl+V in the top bar, press Enter and “Select folder”. It is already copied.",
   "bridgeStepDone": "Done: this card switches to Connected by itself.",
   "bridgeCopy": "Copy path",
-  "bridgeCopied": "Copied"
+  "bridgeCopied": "Copied",
+  "lyricFont": "Font",
+  "clipCache": "Saved clips",
+  "clearCache": "Clear",
+  "mainDisplay": "Main screen"
 }

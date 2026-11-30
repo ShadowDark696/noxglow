@@ -51,3 +51,21 @@ pub fn queue_remove(
     events::emit(&app, Event::UpNext(items.clone()));
     Ok(items)
 }
+
+#[tauri::command]
+pub async fn queue_add(
+    app: AppHandle,
+    state: State<'_, Arc<AppState>>,
+    track: Track,
+    next: bool,
+) -> Result<Vec<Track>> {
+    let state = state.inner().clone();
+    let track = crate::commands::search::with_video_id(&state, track).await;
+    let items = {
+        let mut slot = lock(&state)?;
+        slot.add(track, next);
+        slot.snapshot()
+    };
+    events::emit(&app, Event::UpNext(items.clone()));
+    Ok(items)
+}

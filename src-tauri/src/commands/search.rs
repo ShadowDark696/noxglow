@@ -62,7 +62,7 @@ fn is_video_id(id: &str) -> bool {
             .all(|ch| ch.is_ascii_alphanumeric() || ch == '-' || ch == '_')
 }
 
-async fn with_video_id(state: &AppState, mut track: Track) -> Track {
+pub async fn with_video_id(state: &AppState, mut track: Track) -> Track {
     if matches!(track.source, SourceId::Apple | SourceId::Auto) {
         if let Some(id) = sources::youtube_video::search_id(&state.http, &track).await {
             track.id = format!("ytmusic:{id}");

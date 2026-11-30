@@ -11,7 +11,7 @@ pub fn toggle(app: &AppHandle) -> Result<bool> {
         window.close()?;
         return Ok(false);
     }
-    let (x, y, width, height) = monitors::primary_geometry(app);
+    let (x, y, width, height) = monitors::main_geometry(app);
     crate::windows::awake(WebviewWindowBuilder::new(
         app,
         LABEL,

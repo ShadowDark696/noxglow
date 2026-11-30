@@ -309,3 +309,30 @@ pub async fn download(client: &reqwest::Client, master: &str, folder: &Path) -> 
     prune(folder);
     Some(target)
 }
+
+pub fn cache_size() -> u64 {
+    let Some(folder) = super::proxy::file_dir() else {
+        return 0;
+    };
+    std::fs::read_dir(folder)
+        .map(|entries| {
+            entries
+                .filter_map(Result::ok)
+                .filter_map(|entry| entry.metadata().ok())
+                .map(|metadata| metadata.len())
+                .sum()
+        })
+        .unwrap_or(0)
+}
+
+pub fn cache_clear() {
+    let Some(folder) = super::proxy::file_dir() else {
+        return;
+    };
+    let Ok(entries) = std::fs::read_dir(folder) else {
+        return;
+    };
+    for entry in entries.filter_map(Result::ok) {
+        let _ = std::fs::remove_file(entry.path());
+    }
+}

@@ -144,11 +144,25 @@ fn track_key(playing: &NowPlaying) -> String {
     }
 }
 
+pub fn same_song(first: &crate::contract::Track, second: &crate::contract::Track) -> bool {
+    let clean = |text: &str| text.trim().to_lowercase();
+    clean(&first.title) == clean(&second.title) && clean(&first.artist) == clean(&second.artist)
+}
+
 fn handle_change(app: &AppHandle, playing: &mut NowPlaying, artwork: Option<Vec<u8>>) {
     let state = app.state::<Arc<AppState>>().inner().clone();
     state
         .browser_active_until
         .store(0, std::sync::atomic::Ordering::SeqCst);
+    let is_same_song = state
+        .now_playing()
+        .track
+        .as_ref()
+        .zip(playing.track.as_ref())
+        .is_some_and(|(active, incoming)| same_song(active, incoming));
+    if is_same_song {
+        return;
+    }
     let (generation, token) = state.begin_song();
     if let Some(track) = playing.track.clone() {
         tracing::info!(title = %track.title, artist = %track.artist, source = track.source.as_str(), "track changed");
