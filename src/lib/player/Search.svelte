@@ -11,6 +11,7 @@
   import { scaled } from "@/lib/stores/viewport.svelte";
   import Cover from "@/lib/ui/Cover.svelte";
   import Icon from "@/lib/ui/Icon.svelte";
+  import { sideScroll } from "@/lib/ui/sideScroll";
   import { albumSubtitle } from "./coverFlowLayout";
   import { sourceName } from "./sources";
 
@@ -120,7 +121,7 @@
       </div>
       {#if filter === "all" && topMix.length > 0}
         <h4>{t("topResults")}</h4>
-        <div class="row">
+        <div class="row" use:sideScroll>
           {#each topMix as entry, index (index)}
             {#if entry.kind === "artist"}
               <button
@@ -164,7 +165,7 @@
       {/if}
       {#if (filter === "all" || filter === "artists") && result.artists.length > 0}
         <h4>{t("artists")}</h4>
-        <div class="row">
+        <div class="row" use:sideScroll>
           {#each result.artists.slice(0, filter === "artists" ? 12 : 8) as artist, index (artist.id)}
             <button
               class="card artist nx-item"
@@ -201,7 +202,7 @@
       {/if}
       {#if (filter === "all" || filter === "albums") && result.albums.length > 0}
         <h4>{t("albums")}</h4>
-        <div class="row">
+        <div class="row" use:sideScroll>
           {#each result.albums.slice(0, 12) as album, index (album.id)}
             <button
               class="card nx-item"

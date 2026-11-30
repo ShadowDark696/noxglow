@@ -78,7 +78,8 @@ export class SvgGlassSurface {
   private buildFilter(): LiquidFilter {
     return createLiquidFilter({
       scale: effectiveScale(this.options),
-      chromatic: this.options.chromatic && this.options.variant !== "tiny",
+      chromatic:
+        this.options.chromatic && (this.options.variant === "panel" || this.options.variant === "pill"),
     });
   }
 

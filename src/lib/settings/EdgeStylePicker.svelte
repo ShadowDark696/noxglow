@@ -12,10 +12,13 @@
 
   let { options, value, onchange }: Props = $props();
 
-  const LIVE_LIMIT = 12;
   let grid = $state<HTMLDivElement>();
   let seen = $state<string[]>([]);
-  const live = $derived(new Set([value, ...seen.filter((style) => style !== value)].slice(0, LIVE_LIMIT)));
+  let hovered = $state<string | null>(null);
+
+  function isLive(style: string): boolean {
+    return style === hovered || (style === value && seen.includes(style));
+  }
 
   onMount(() => {
     if (!grid) return;
@@ -101,6 +104,8 @@
       data-value={option.value}
       style:--i={index}
       onclick={() => onchange(option.value)}
+      onpointerenter={() => (hovered = option.value)}
+      onpointerleave={() => (hovered = null)}
       onkeydown={(event) => onKey(event, index)}
     >
       <span
@@ -109,10 +114,10 @@
         class:slow={slow.has(option.value)}
         class:double={option.value === "double-neon"}
         class:twin={option.value === "twin"}
-        class:live={live.has(option.value) && settingsState.current}
+        class:live={isLive(option.value) && settingsState.current}
         aria-hidden="true"
       >
-        {#if live.has(option.value) && settingsState.current}
+        {#if isLive(option.value) && settingsState.current}
           <EdgeTileLight settings={settingsState.current.edge} style={option.value as EdgeStyle} />
         {:else if kind === "travel"}
           <i class="dot"></i>

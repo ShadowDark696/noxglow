@@ -27,7 +27,7 @@
   {/if}
 </div>
 {#if isReady}
-  <Backdrop />
+  <Backdrop still />
   <main><SettingsPanel fill /></main>
 {/if}
 

@@ -7,11 +7,20 @@
   import { palette } from "@/lib/stores/palette.svelte";
   import { settingsState } from "@/lib/stores/settings.svelte";
   import { wallpaperState } from "@/lib/stores/wallpaper.svelte";
+  import ArtworkScene from "./ArtworkScene.svelte";
   import { Aurora } from "./aurora";
   import YoutubeFrame from "./YoutubeFrame.svelte";
   import { MediaSurface } from "./mediaSurface";
   import { syncVideo } from "./videoSync";
   import { mountCanvas } from "./mountCanvas";
+
+  interface Props {
+    still?: boolean;
+    scene?: boolean;
+    dim?: number;
+  }
+
+  let { still = false, scene = false, dim = 0 }: Props = $props();
 
   const aurora = new Aurora();
   const surface = new MediaSurface();
@@ -26,10 +35,13 @@
 
   let failedUrl = $state<string | null>(null);
 
-  const wanted = $derived(settingsState.current?.wallpaper.enabled ? wallpaperState.media : null);
+  const wanted = $derived(!still && settingsState.current?.wallpaper.enabled ? wallpaperState.media : null);
   const media = $derived(wanted && wanted.url !== failedUrl ? wanted : null);
   const fallback = $derived(settingsState.current?.wallpaper.fallback ?? "system");
-  const art = $derived(!media && fallback === "artwork-blur" ? (nowPlaying.track?.artworkUrl ?? null) : null);
+  const sceneArt = $derived(scene && !media ? (nowPlaying.track?.artworkUrl ?? null) : null);
+  const art = $derived(
+    !media && !sceneArt && fallback === "artwork-blur" ? (nowPlaying.track?.artworkUrl ?? null) : null,
+  );
   const isDirect = $derived(glassContext.mode !== "webgl");
 
   function drawFrame(): void {
@@ -84,6 +96,11 @@
 </script>
 
 <div class="backdrop">
+  {#if sceneArt}
+    {#key sceneArt}
+      <ArtworkScene artwork={sceneArt} {dim} />
+    {/key}
+  {/if}
   {#if glassCanvas}
     <div use:mountCanvas={glassCanvas}></div>
   {/if}

@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import { fade } from "svelte/transition";
   import Aurora from "@/lib/gl/Backdrop.svelte";
-  import { hiResArtwork } from "@/lib/gl/artwork";
+  import ArtworkScene from "@/lib/gl/ArtworkScene.svelte";
   import YoutubeFrame from "@/lib/gl/YoutubeFrame.svelte";
   import { syncVideo } from "@/lib/gl/videoSync";
   import { startStores } from "@/lib/stores/bootstrap";
@@ -27,8 +27,6 @@
   const isVideoAllowed = $derived(!powerState.onBattery && !powerState.fullscreenApp);
   const fallback = $derived(settings?.fallback ?? "aurora");
   const artwork = $derived(nowPlaying.track?.artworkUrl ?? null);
-  const sharpArtwork = $derived(artwork ? hiResArtwork(artwork) : null);
-  let sharpFailed = $state<string | null>(null);
 
   $effect(() => {
     if (!video) return;
@@ -64,23 +62,14 @@
           <video bind:this={video} src={media.url} autoplay muted loop playsinline></video>
         {:else if media?.kind === "image"}
           <img src={media.url} alt="" />
-        {:else if artwork && sharpArtwork}
-          {#key artwork}
-            <div class="scene">
-              <img class="blurred" src={artwork} alt="" />
-              <img
-                class="drift"
-                src={sharpFailed === sharpArtwork ? artwork : sharpArtwork}
-                alt=""
-                onerror={() => (sharpFailed = sharpArtwork)}
-              />
-              <div class="shade"></div>
-            </div>
-          {/key}
+        {:else if artwork}
+          {#if !isCovered}
+            {#key artwork}
+              <ArtworkScene {artwork} />
+            {/key}
+          {/if}
         {:else if fallback === "aurora"}
           <Aurora />
-        {:else if fallback === "artwork-blur" && artwork}
-          <img class="blurred" src={artwork} alt="" />
         {/if}
       </div>
     {/key}
@@ -126,40 +115,6 @@
   .blurred {
     transform: scale(1.2);
     filter: blur(60px) saturate(1.3);
-  }
-
-  .scene {
-    position: fixed;
-    inset: 0;
-    animation: fade-in 900ms var(--ease-out);
-  }
-
-  .scene img {
-    position: absolute;
-    inset: 0;
-  }
-
-  .drift {
-    animation:
-      fade-in 900ms var(--ease-out),
-      drift 38s ease-in-out infinite alternate;
-  }
-
-  .shade {
-    position: absolute;
-    inset: 0;
-    background:
-      radial-gradient(ellipse at center, transparent 45%, rgba(0, 0, 0, 0.45) 100%),
-      linear-gradient(to bottom, rgba(0, 0, 0, 0.15), rgba(0, 0, 0, 0.35));
-  }
-
-  @keyframes drift {
-    from {
-      transform: scale(1.04) translate(-1%, -1%);
-    }
-    to {
-      transform: scale(1.14) translate(1.5%, 1%);
-    }
   }
 
   @keyframes fade-in {

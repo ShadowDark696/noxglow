@@ -20,6 +20,8 @@
 
   const showClock = $derived(settingsState.current?.clock.enabled ?? true);
   const showPlayer = $derived(settingsState.current?.player.enabled ?? true);
+  const wallpaper = $derived(settingsState.current?.wallpaper);
+  const isCovered = $derived((settingsState.current?.performance.singleVideo ?? true) && showPlayer);
   const stickerSpots = $derived<StickerSpot[]>([
     ...(showPlayer ? (["player"] as const) : []),
     ...(showClock ? (["clock"] as const) : []),
@@ -59,7 +61,7 @@
 </script>
 
 {#if isReady}
-  <Backdrop />
+  <Backdrop scene={wallpaper?.enabled && isCovered} dim={0.8 * (wallpaper?.darkness ?? 0.5)} />
   <main class="desktop" style:--player={viewport.player}>
     {#if showClock}
       <div class="clock"><Clock /></div>

@@ -95,13 +95,12 @@
     z-index: 81;
     display: grid;
     padding: 6px;
-    animation: menu-in 180ms var(--ease-out);
+    animation: menu-in 140ms var(--ease-out);
   }
 
   @keyframes menu-in {
     from {
       opacity: 0;
-      transform: scale(0.96) translateY(-4px);
     }
   }
 
