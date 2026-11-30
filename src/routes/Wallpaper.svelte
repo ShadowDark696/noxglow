@@ -8,7 +8,8 @@
   import { startStores } from "@/lib/stores/bootstrap";
   import { nowPlaying } from "@/lib/stores/nowPlaying.svelte";
   import { settingsState } from "@/lib/stores/settings.svelte";
-  import { powerState, wallpaperState } from "@/lib/stores/wallpaper.svelte";
+  import { powerState } from "@/lib/stores/power.svelte";
+  import { wallpaperState } from "@/lib/stores/wallpaper.svelte";
 
   let video = $state<HTMLVideoElement>();
 
@@ -41,7 +42,7 @@
   });
 
   onMount(() => {
-    const stopping = startStores(["settings", "nowPlaying", "palette", "beat", "wallpaper"]);
+    const stopping = startStores(["settings", "nowPlaying", "palette", "beat", "wallpaper", "power"]);
     return () => {
       stopping.then((stop) => stop());
     };
@@ -83,6 +84,7 @@
         {/if}
       </div>
     {/key}
+    <div class="dim" style:opacity={0.8 * (settings.darkness ?? 0.5)}></div>
   </div>
 {/if}
 
@@ -96,6 +98,13 @@
   .layer {
     position: fixed;
     inset: 0;
+  }
+
+  .dim {
+    position: fixed;
+    inset: 0;
+    background: #000;
+    pointer-events: none;
   }
 
   .base {

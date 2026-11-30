@@ -5,7 +5,7 @@
   import { lyricsState } from "@/lib/stores/lyrics.svelte";
   import { settingsState } from "@/lib/stores/settings.svelte";
   import { toggleCompact, toggleLyricsOnly, togglePanel, ui } from "@/lib/stores/ui.svelte";
-  import { scaled } from "@/lib/stores/viewport.svelte";
+  import { scaled, viewport } from "@/lib/stores/viewport.svelte";
   import IconButton from "@/lib/ui/IconButton.svelte";
   import CoverFlow from "../CoverFlow.svelte";
   import NowCard from "../NowCard.svelte";
@@ -29,6 +29,9 @@
   );
   const isSearching = $derived(ui.panel === "search");
   const edge = $derived(settingsState.current?.edge);
+  const list = $derived(settingsState.current?.playlist);
+  const listSign = $derived(list?.side === "right" ? -1 : 1);
+  const listScale = $derived((0.7 + 0.75 * (list?.size ?? 0.4)) / (0.7 + 0.75 * 0.4));
 
   function toggleEdge(): void {
     if (edge) setSettings({ edge: { ...edge, enabled: !edge.enabled } });
@@ -54,8 +57,18 @@
 {/snippet}
 
 <div class="design" class:dark={isDark} class:stage-layout={isStage}>
-  {#if !ui.isCompact}
-    <div class="list" transition:fade={{ duration: 200 }}><UpNext /></div>
+  {#if !ui.isCompact && (list?.enabled ?? true)}
+    <div class="list" class:right={list?.side === "right"} transition:fade={{ duration: 200 }}>
+      <div
+        style:--u={`${viewport.unit * viewport.player * listScale}px`}
+        style:--list-turn={`${17 * (list?.tilt ?? 1) * listSign}deg`}
+        style:--list-roll={`${-1.5 * listSign}deg`}
+        style:--list-origin={listSign > 0 ? "left" : "right"}
+        style:--list-height={`calc(${(list?.rows ?? 8) * 52} * var(--u))`}
+      >
+        <UpNext />
+      </div>
+    </div>
   {/if}
   <div class="column">
     {#if ui.isCompact}
@@ -175,5 +188,10 @@
     top: calc(50% - 190 * var(--u, 1px));
     left: calc(50% - 501 * var(--u, 1px));
     pointer-events: auto;
+  }
+
+  .list.right {
+    right: calc(50% - 501 * var(--u, 1px));
+    left: auto;
   }
 </style>

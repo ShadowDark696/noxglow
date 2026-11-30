@@ -9,7 +9,7 @@ pub fn spawn(app: AppHandle) {
     tokio::spawn(async move {
         let mut last: Option<PowerState> = None;
         let mut pending: Option<PowerState> = None;
-        let mut interval = tokio::time::interval(Duration::from_millis(2000));
+        let mut interval = tokio::time::interval(Duration::from_millis(1000));
         loop {
             interval.tick().await;
             let current = snapshot();
@@ -24,6 +24,9 @@ pub fn spawn(app: AppHandle) {
                 continue;
             }
             pending = None;
+            let windows_changed = last.is_none_or(|previous| {
+                previous.fullscreen_app != current.fullscreen_app || previous.away != current.away
+            });
             last = Some(current);
             tracing::debug!(
                 on_battery = current.on_battery,
@@ -31,19 +34,24 @@ pub fn spawn(app: AppHandle) {
                 "power state change"
             );
             events::emit(&app, Event::Power(current));
-            events::on_main(&app, move |main| apply(main, current));
+            if windows_changed {
+                events::on_main(&app, move |main| apply(main, current));
+            }
         }
     });
 }
 
 fn apply(app: &AppHandle, state: PowerState) {
     let settings = app.state::<Arc<AppState>>().settings();
-    if settings.performance.hide_on_fullscreen {
-        if state.fullscreen_app {
-            crate::windows::edge::hide_all(app);
-        } else {
-            let _ = crate::windows::edge::sync(app);
-        }
+    let performance = &settings.performance;
+    let is_hidden = performance.hide_on_fullscreen && state.fullscreen_app;
+    let is_resting = performance.rest_when_away && state.away;
+    if is_hidden || is_resting {
+        crate::windows::edge::hide_all(app);
+    } else if performance.hide_on_fullscreen || performance.rest_when_away {
+        let _ = crate::windows::edge::sync(app);
+    }
+    if performance.hide_on_fullscreen {
         if let Some(window) = app.get_webview_window(crate::windows::desktop::LABEL) {
             if state.fullscreen_app {
                 let _ = window.hide();
@@ -76,7 +84,9 @@ fn snapshot() -> PowerState {
 
     unsafe {
         let mut status = SYSTEM_POWER_STATUS::default();
-        let on_battery = GetSystemPowerStatus(&mut status).is_ok() && status.ACLineStatus == 0;
+        let has_status = GetSystemPowerStatus(&mut status).is_ok();
+        let on_battery = has_status && status.ACLineStatus == 0;
+        let energy_saver = has_status && status.SystemStatusFlag == 1;
         let foreground = GetForegroundWindow();
         let mut fullscreen = false;
         let mut owner = 0u32;
@@ -84,6 +94,7 @@ fn snapshot() -> PowerState {
             GetWindowThreadProcessId(foreground, Some(&mut owner));
         }
         let is_own = owner == GetCurrentProcessId();
+        let desktop_front = foreground.0.is_null() || is_own || is_shell_window(foreground);
         if !foreground.0.is_null() && !is_own && !is_shell_window(foreground) {
             let style = GetWindowLongW(foreground, GWL_STYLE) as u32;
             let has_caption = style & WS_CAPTION.0 == WS_CAPTION.0;
@@ -107,7 +118,30 @@ fn snapshot() -> PowerState {
         PowerState {
             on_battery,
             fullscreen_app: fullscreen,
+            energy_saver,
+            away: is_locked(),
+            desktop_front,
         }
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn is_locked() -> bool {
+    use windows::Win32::System::StationsAndDesktops::{
+        CloseDesktop, OpenInputDesktop, SwitchDesktop, DESKTOP_CONTROL_FLAGS, DESKTOP_SWITCHDESKTOP,
+    };
+
+    unsafe {
+        let Ok(desktop) = OpenInputDesktop(
+            DESKTOP_CONTROL_FLAGS::default(),
+            false,
+            DESKTOP_SWITCHDESKTOP,
+        ) else {
+            return true;
+        };
+        let is_locked = SwitchDesktop(desktop).is_err();
+        let _ = CloseDesktop(desktop);
+        is_locked
     }
 }
 

@@ -101,6 +101,7 @@ export const mockSettings: Settings = {
     tailLength: 1,
     particles: 0.4,
     twoColors: true,
+    onlyOnDesktop: false,
   },
   clock: {
     enabled: true,
@@ -128,6 +129,7 @@ export const mockSettings: Settings = {
     useMusicVideo: true,
     fallback: "aurora",
     customVideo: null,
+    darkness: 0.5,
   },
   lyrics: {
     enabled: true,
@@ -144,10 +146,13 @@ export const mockSettings: Settings = {
     singleVideo: true,
     edgeHalfRes: false,
     lazyTray: true,
+    stillInLowPower: true,
+    restWhenAway: true,
   },
   source: "auto",
   integrations: { lastfm: false, listenbrainz: false, discord: false },
   effects: { preset: "original", gains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
+  playlist: { enabled: true, side: "left", tilt: 1, size: 0.4, rows: 8 },
   tray: {
     artworkIcon: true,
     shape: "rounded",

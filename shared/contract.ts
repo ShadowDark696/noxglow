@@ -181,6 +181,7 @@ export interface EdgeSettings {
   tailLength: number;
   particles: number;
   twoColors: boolean;
+  onlyOnDesktop: boolean;
 }
 
 export interface ClockSettings {
@@ -211,6 +212,7 @@ export interface WallpaperSettings {
   useMusicVideo: boolean;
   fallback: WallpaperFallback;
   customVideo: string | null;
+  darkness: number;
 }
 
 export interface LyricsSettings {
@@ -235,6 +237,8 @@ export interface PerformanceSettings {
   singleVideo: boolean;
   edgeHalfRes: boolean;
   lazyTray: boolean;
+  stillInLowPower: boolean;
+  restWhenAway: boolean;
 }
 
 export interface IntegrationSettings {
@@ -265,6 +269,14 @@ export type EffectPreset =
 export interface EffectsSettings {
   preset: EffectPreset;
   gains: number[];
+}
+
+export interface PlaylistSettings {
+  enabled: boolean;
+  side: "left" | "right";
+  tilt: number;
+  size: number;
+  rows: number;
 }
 
 export type TrayShape = "rounded" | "circle";
@@ -305,6 +317,7 @@ export interface Settings {
   shortcuts?: ShortcutSettings;
   translation?: TranslationSettings;
   tray: TraySettings;
+  playlist: PlaylistSettings;
 }
 
 export interface WallpaperMedia {
@@ -315,6 +328,9 @@ export interface WallpaperMedia {
 export interface PowerState {
   onBattery: boolean;
   fullscreenApp: boolean;
+  energySaver: boolean;
+  away: boolean;
+  desktopFront: boolean;
 }
 
 export type BridgeBrowser = "chrome" | "edge" | "brave";

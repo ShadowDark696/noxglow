@@ -123,7 +123,13 @@ function publishSnapshot(): void {
   emit("up-next", upNextMock);
   emit("wallpaper-media", { kind: "image", url: mockWallpaperUrl });
   emit("settings", settings);
-  emit("power", { onBattery: false, fullscreenApp: false });
+  emit("power", {
+    onBattery: false,
+    fullscreenApp: false,
+    energySaver: false,
+    away: false,
+    desktopFront: true,
+  });
   if (new URLSearchParams(location.search).has("conflict")) {
     setTimeout(
       () => emit("conflict", { here: nowPlaying.track?.source ?? "ytmusic", there: "Spotify" }),

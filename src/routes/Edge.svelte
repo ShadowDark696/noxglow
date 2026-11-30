@@ -8,6 +8,7 @@
   import { startStores } from "@/lib/stores/bootstrap";
   import { nowPlaying } from "@/lib/stores/nowPlaying.svelte";
   import { palette } from "@/lib/stores/palette.svelte";
+  import { powerState } from "@/lib/stores/power.svelte";
   import { settingsState } from "@/lib/stores/settings.svelte";
 
   const edgeLight = new EdgeLight(() => beat);
@@ -22,7 +23,14 @@
     const edge = settingsState.current?.edge;
     if (!edge) return;
     const isMonitorOn = edge.perMonitor[monitorId] !== false;
-    edgeLight.setSettings({ ...edge, enabled: edge.enabled && isMonitorOn });
+    const performance = settingsState.current?.performance;
+    const isAllowed = !edge.onlyOnDesktop || powerState.desktopFront;
+    const isHeld = (performance?.stillInLowPower ?? true) && powerState.energySaver;
+    edgeLight.setSettings({
+      ...edge,
+      enabled: edge.enabled && isMonitorOn && isAllowed,
+      motion: isHeld ? "still" : edge.motion,
+    });
     edgeLight.setPalette(palette);
   });
 
@@ -38,7 +46,15 @@
     const resize = () => edgeLight.resize(innerWidth, innerHeight);
     resize();
     addEventListener("resize", resize);
-    const stopping = startStores(["settings", "nowPlaying", "palette", "beat", "lyrics", "progress"]);
+    const stopping = startStores([
+      "settings",
+      "nowPlaying",
+      "palette",
+      "beat",
+      "lyrics",
+      "progress",
+      "power",
+    ]);
     return () => {
       removeEventListener("resize", resize);
       edgeLight.destroy();

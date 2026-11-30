@@ -355,6 +355,36 @@ impl Default for EffectsSettings {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "kebab-case")]
+pub enum ListSide {
+    #[default]
+    Left,
+    Right,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct PlaylistSettings {
+    pub enabled: bool,
+    pub side: ListSide,
+    pub tilt: f64,
+    pub size: f64,
+    pub rows: u8,
+}
+
+impl Default for PlaylistSettings {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            side: ListSide::Left,
+            tilt: 1.0,
+            size: 0.4,
+            rows: 8,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "kebab-case")]
 pub enum TrayShape {
     #[default]
     Rounded,
@@ -475,6 +505,8 @@ pub struct EdgeSettings {
     pub tail_length: f64,
     pub particles: f64,
     pub two_colors: bool,
+    #[serde(default)]
+    pub only_on_desktop: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -513,6 +545,12 @@ pub struct WallpaperSettings {
     pub fallback: WallpaperFallback,
     #[serde(default)]
     pub custom_video: Option<String>,
+    #[serde(default = "half")]
+    pub darkness: f64,
+}
+
+fn half() -> f64 {
+    0.5
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -566,6 +604,10 @@ pub struct PerformanceSettings {
     pub edge_half_res: bool,
     #[serde(default = "enabled")]
     pub lazy_tray: bool,
+    #[serde(default = "enabled")]
+    pub still_in_low_power: bool,
+    #[serde(default = "enabled")]
+    pub rest_when_away: bool,
 }
 
 fn enabled() -> bool {
@@ -637,6 +679,8 @@ pub struct Settings {
     pub translation: TranslationSettings,
     #[serde(default)]
     pub tray: TraySettings,
+    #[serde(default)]
+    pub playlist: PlaylistSettings,
 }
 
 impl Default for Settings {
@@ -660,6 +704,7 @@ impl Default for Settings {
                 tail_length: 1.0,
                 particles: 0.4,
                 two_colors: true,
+                only_on_desktop: false,
             },
             clock: ClockSettings {
                 enabled: true,
@@ -687,6 +732,7 @@ impl Default for Settings {
                 use_music_video: true,
                 fallback: WallpaperFallback::System,
                 custom_video: None,
+                darkness: 0.5,
             },
             lyrics: LyricsSettings {
                 enabled: true,
@@ -708,6 +754,8 @@ impl Default for Settings {
                 single_video: true,
                 edge_half_res: false,
                 lazy_tray: true,
+                still_in_low_power: true,
+                rest_when_away: true,
             },
             source: SourceId::Auto,
             integrations: IntegrationSettings {
@@ -719,6 +767,7 @@ impl Default for Settings {
             shortcuts: ShortcutSettings::default(),
             translation: TranslationSettings::default(),
             tray: TraySettings::default(),
+            playlist: PlaylistSettings::default(),
         }
     }
 }
@@ -742,6 +791,9 @@ pub struct WallpaperMedia {
 pub struct PowerState {
     pub on_battery: bool,
     pub fullscreen_app: bool,
+    pub energy_saver: bool,
+    pub away: bool,
+    pub desktop_front: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

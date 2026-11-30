@@ -156,8 +156,9 @@
     display: grid;
     gap: calc(10 * var(--u, 1px));
     width: calc(222 * var(--u, 1px));
-    transform: perspective(calc(700 * var(--u, 1px))) rotateY(17deg) rotateZ(-1.5deg);
-    transform-origin: left center;
+    transform: perspective(calc(700 * var(--u, 1px))) rotateY(var(--list-turn, 17deg))
+      rotateZ(var(--list-roll, -1.5deg));
+    transform-origin: var(--list-origin, left) center;
     -webkit-mask-image: linear-gradient(to bottom, #000 62%, transparent 100%);
     mask-image: linear-gradient(to bottom, #000 62%, transparent 100%);
     text-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
@@ -285,7 +286,7 @@
   ul {
     display: grid;
     gap: calc(4 * var(--u, 1px));
-    max-height: calc(560 * var(--u, 1px));
+    max-height: var(--list-height, calc(560 * var(--u, 1px)));
     margin: 0;
     padding: 0;
     overflow-y: auto;
