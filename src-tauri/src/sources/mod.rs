@@ -30,7 +30,7 @@ pub async fn search(state: &AppState, query: &str, source: SourceId) -> Result<S
     if trimmed.is_empty() {
         return Ok(SearchResult::default());
     }
-    match effective_source(state, source) {
+    let mut found = match effective_source(state, source) {
         SourceId::Apple | SourceId::Auto => itunes_search::search(&state.http, trimmed).await,
         SourceId::Spotify => spotify::search(state, trimmed).await,
         SourceId::Ytmusic => ytmusic::search(&state.http, trimmed).await,
@@ -39,7 +39,37 @@ pub async fn search(state: &AppState, query: &str, source: SourceId) -> Result<S
         SourceId::SpotifyWeb | SourceId::Amazon => Err(crate::error::AppError::NotConfigured(
             "this source is driven by the browser extension".into(),
         )),
+    }?;
+    studio_first(&mut found.top, trimmed);
+    Ok(found)
+}
+
+const LIVE_WORDS: [&str; 7] = [
+    "en vivo",
+    "live",
+    "directo",
+    "ao vivo",
+    "en concierto",
+    "concert",
+    "unplugged",
+];
+
+fn is_live(text: &str) -> bool {
+    let lower = text.to_lowercase();
+    LIVE_WORDS.iter().any(|word| {
+        lower.match_indices(word).any(|(at, _)| {
+            let before = lower[..at].chars().next_back();
+            let after = lower[at + word.len()..].chars().next();
+            !before.is_some_and(char::is_alphanumeric) && !after.is_some_and(char::is_alphanumeric)
+        })
+    })
+}
+
+fn studio_first(tracks: &mut [Track], query: &str) {
+    if is_live(query) {
+        return;
     }
+    tracks.sort_by_key(|track| is_live(&track.title) || is_live(&track.album));
 }
 
 pub async fn artist_albums(state: &AppState, track: &Track) -> Vec<Album> {
@@ -134,4 +164,50 @@ async fn ytmusic_related(state: &AppState, track: &Track) -> Result<Vec<Track>> 
         .filter(|song| song.title != track.title)
         .take(12)
         .collect())
+}
+
+#[cfg(test)]
+mod studio_tests {
+    use super::*;
+
+    fn track(title: &str, album: &str) -> Track {
+        Track {
+            id: title.into(),
+            source: SourceId::Ytmusic,
+            title: title.into(),
+            artist: "Silvestre Dangond".into(),
+            album: album.into(),
+            artwork_url: None,
+            duration_ms: 0,
+            explicit: false,
+        }
+    }
+
+    #[test]
+    fn live_versions_go_after_studio_ones() {
+        let mut tracks = vec![
+            track("Niegame Tres Veces (En Vivo)", "Mucho"),
+            track("Niegame Tres Veces", "Mucho"),
+            track("Otra", "Gira (Live)"),
+        ];
+        studio_first(&mut tracks, "niegame tres veces");
+        assert_eq!(tracks[0].title, "Niegame Tres Veces");
+    }
+
+    #[test]
+    fn asking_for_live_keeps_the_order() {
+        let mut tracks = vec![
+            track("Niegame Tres Veces (En Vivo)", ""),
+            track("Niegame Tres Veces", ""),
+        ];
+        studio_first(&mut tracks, "niegame tres veces en vivo");
+        assert_eq!(tracks[0].title, "Niegame Tres Veces (En Vivo)");
+    }
+
+    #[test]
+    fn words_inside_other_words_do_not_count() {
+        assert!(!is_live("Oliver"));
+        assert!(!is_live("Delivery"));
+        assert!(is_live("Song - Live at Wembley"));
+    }
 }
