@@ -348,6 +348,7 @@
 
   .card {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     align-content: start;
     gap: calc(3 * var(--u, 1px));
     min-width: 0;
@@ -453,6 +454,11 @@
   .artist {
     justify-items: center;
     text-align: center;
+  }
+
+  .artist b,
+  .artist i {
+    justify-self: stretch;
   }
 
   b,

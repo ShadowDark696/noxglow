@@ -1,4 +1,9 @@
 <script lang="ts">
+  import type { EdgeStyle } from "@shared/contract";
+  import { onMount } from "svelte";
+  import { settingsState } from "@/lib/stores/settings.svelte";
+  import EdgeTileLight from "./EdgeTileLight.svelte";
+
   interface Props {
     options: { value: string; label: string }[];
     value: string;
@@ -6,6 +11,29 @@
   }
 
   let { options, value, onchange }: Props = $props();
+
+  const LIVE_LIMIT = 12;
+  let grid = $state<HTMLDivElement>();
+  let seen = $state<string[]>([]);
+  const live = $derived(new Set([value, ...seen.filter((style) => style !== value)].slice(0, LIVE_LIMIT)));
+
+  onMount(() => {
+    if (!grid) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const changed = entries.map((entry) => ({
+          style: (entry.target as HTMLElement).dataset.value ?? "",
+          isShown: entry.isIntersecting,
+        }));
+        const isShown = (style: string) =>
+          changed.find((entry) => entry.style === style)?.isShown ?? seen.includes(style);
+        seen = options.map((option) => option.value).filter(isShown);
+      },
+      { threshold: 0.4 },
+    );
+    for (const tile of grid.querySelectorAll<HTMLElement>("[data-value]")) observer.observe(tile);
+    return () => observer.disconnect();
+  });
 
   type Kind = "glow" | "travel" | "corners" | "rise" | "fall" | "flash" | "bars" | "ticker";
 
@@ -61,7 +89,7 @@
   }
 </script>
 
-<div class="grid" role="radiogroup" aria-label="Edge light style">
+<div class="grid" role="radiogroup" aria-label="Edge light style" bind:this={grid}>
   {#each options as option, index (option.value)}
     {@const kind = kindOf(option.value)}
     <button
@@ -81,9 +109,12 @@
         class:slow={slow.has(option.value)}
         class:double={option.value === "double-neon"}
         class:twin={option.value === "twin"}
+        class:live={live.has(option.value) && settingsState.current}
         aria-hidden="true"
       >
-        {#if kind === "travel"}
+        {#if live.has(option.value) && settingsState.current}
+          <EdgeTileLight settings={settingsState.current.edge} style={option.value as EdgeStyle} />
+        {:else if kind === "travel"}
           <i class="dot"></i>
           {#if option.value !== "comet"}<i class="dot late"></i>{/if}
         {:else if kind === "rise" || kind === "fall"}
@@ -178,6 +209,15 @@
     border-radius: 10px;
     background: radial-gradient(120% 90% at 50% 120%, #1a1a22, #08080b);
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+  }
+
+  .screen.live,
+  .screen.live.glow,
+  .screen.live.corners,
+  .screen.live.flash {
+    background: radial-gradient(120% 90% at 50% 120%, #1a1a22, #08080b);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+    animation: none;
   }
 
   .screen.rainbow {

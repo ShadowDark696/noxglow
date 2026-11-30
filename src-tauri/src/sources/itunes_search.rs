@@ -103,6 +103,26 @@ pub async fn artist_songs(
     Ok(songs)
 }
 
+pub async fn album_term(client: &reqwest::Client, album_id: &str) -> Option<String> {
+    let id = album_id.trim_start_matches("itunes:");
+    let response = client
+        .get(format!("{BASE}/lookup"))
+        .query(&[("id", id), ("country", "US")])
+        .send()
+        .await
+        .ok()?
+        .error_for_status()
+        .ok()?;
+    let payload: Response = response.json().await.ok()?;
+    let item = payload.results.into_iter().next()?;
+    let title = item.collection_name?;
+    Some(
+        format!("{title} {}", item.artist_name.unwrap_or_default())
+            .trim()
+            .to_string(),
+    )
+}
+
 pub async fn artwork_url(client: &reqwest::Client, track: &Track) -> Option<String> {
     let term = format!("{} {}", track.artist, track.title);
     let items = request(client, &term, "song", 1).await.ok()?;

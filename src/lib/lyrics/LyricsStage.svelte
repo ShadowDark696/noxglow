@@ -27,6 +27,7 @@
   import "./looks-video.css";
 
   const LEAD_MS = 220;
+  const STALE_START_MS = 3000;
 
   let positionMs = $state(0);
 
@@ -179,12 +180,21 @@
   onMount(() => {
     const clock = createClock();
     let trackId: string | null = null;
+    let staleUpdate = -1;
     let frame = requestAnimationFrame(function tick(now) {
       const id = nowPlaying.track?.id ?? null;
       if (id !== trackId) {
+        const isSongChange = trackId !== null;
         trackId = id;
         resetClock(clock);
+        staleUpdate = isSongChange && interpolatedPositionMs() > STALE_START_MS ? nowPlaying.updatedAt : -1;
       }
+      if (staleUpdate >= 0 && nowPlaying.updatedAt === staleUpdate) {
+        positionMs = 0;
+        frame = requestAnimationFrame(tick);
+        return;
+      }
+      staleUpdate = -1;
       clock.durationMs = nowPlaying.track?.durationMs ?? 0;
       const playing = nowPlaying.isPlaying;
       const ms = stepClock(clock, interpolatedPositionMs(), !playing, now);

@@ -1,9 +1,9 @@
 <script lang="ts">
-  import type { BeatFrame, EdgeSettings } from "@shared/contract";
+  import type { EdgeSettings } from "@shared/contract";
   import { onMount } from "svelte";
+  import { createDemoBeat } from "@/lib/gl/demoBeat";
   import { EdgeLight } from "@/lib/gl/edgeLight";
   import { mountCanvas } from "@/lib/gl/mountCanvas";
-  import { beat } from "@/lib/stores/beat";
   import { palette } from "@/lib/stores/palette.svelte";
 
   interface Props {
@@ -13,25 +13,9 @@
   let { settings }: Props = $props();
 
   const SCREEN_WIDTH = 1920;
-  const demo: BeatFrame = { energy: 0, bass: 0, mid: 0, high: 0, onset: false, bpm: 120 };
-  let lastKick = -1;
   let frame = $state<HTMLDivElement>();
 
-  function demoBeat(): BeatFrame {
-    if (beat.energy > 0.02) return beat;
-    const time = performance.now() / 1000;
-    const kick = (1 - ((time * 2) % 1)) ** 3;
-    demo.bass = 0.12 + kick * 0.5;
-    demo.mid = 0.05 + 0.04 * Math.abs(Math.sin(time * 2.6));
-    demo.high = 0.02 + 0.02 * Math.abs(Math.sin(time * 4.3));
-    demo.energy = 0.3 + kick * 0.3;
-    const index = Math.floor(time * 2);
-    demo.onset = index !== lastKick;
-    lastKick = index;
-    return demo;
-  }
-
-  const light = new EdgeLight(demoBeat);
+  const light = new EdgeLight(createDemoBeat());
 
   $effect(() => {
     light.setSettings({ ...settings, enabled: true });

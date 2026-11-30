@@ -48,6 +48,15 @@ pub fn play(app: &AppHandle, state: &AppState, track: &Track) -> Result<()> {
             let id = track.id.trim_start_matches("itunes:");
             open_source(&format!("https://music.apple.com/song/{id}"), track)
         }
+        SourceId::Ytmusic if track.id.starts_with("itunes:") => {
+            let term = format!("{} {}", track.title, track.artist);
+            let url = reqwest::Url::parse_with_params(
+                "https://music.youtube.com/search",
+                &[("q", term.trim())],
+            )
+            .map_err(|error| AppError::Message(error.to_string()))?;
+            open_in_browser(app, state, url.as_str(), track)
+        }
         SourceId::Ytmusic => {
             let id = track
                 .id

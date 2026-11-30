@@ -63,9 +63,15 @@ fn is_video_id(id: &str) -> bool {
 }
 
 async fn with_video_id(state: &AppState, mut track: Track) -> Track {
-    if track.source != crate::contract::SourceId::Ytmusic
-        || is_video_id(track.id.trim_start_matches("ytmusic:"))
-    {
+    if matches!(track.source, SourceId::Apple | SourceId::Auto) {
+        if let Some(id) = sources::youtube_video::search_id(&state.http, &track).await {
+            track.id = format!("ytmusic:{id}");
+            track.source = SourceId::Ytmusic;
+            return track;
+        }
+        track.source = SourceId::Ytmusic;
+    }
+    if track.source != SourceId::Ytmusic || is_video_id(track.id.trim_start_matches("ytmusic:")) {
         return track;
     }
     let query = format!("{} {}", track.title, track.artist);
@@ -91,5 +97,17 @@ pub async fn play_album(
     album_id: String,
     source: SourceId,
 ) -> Result<()> {
-    sources::play::play_album(&app, state.inner(), &album_id, source)
+    let state = state.inner().clone();
+    if matches!(source, SourceId::Apple | SourceId::Auto) {
+        if let Some(found) = youtube_album(&state, &album_id).await {
+            return sources::play::play_album(&app, &state, &found, SourceId::Ytmusic);
+        }
+    }
+    sources::play::play_album(&app, &state, &album_id, source)
+}
+
+async fn youtube_album(state: &AppState, album_id: &str) -> Option<String> {
+    let term = sources::itunes_search::album_term(&state.http, album_id).await?;
+    let found = sources::ytmusic::search(&state.http, &term).await.ok()?;
+    found.albums.into_iter().next().map(|album| album.id)
 }

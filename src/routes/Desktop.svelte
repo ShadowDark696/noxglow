@@ -60,9 +60,9 @@
 
 {#if isReady}
   <Backdrop />
-  <main class="desktop">
+  <main class="desktop" style:--player={viewport.player}>
     {#if showClock}
-      <div class="clock" class:aside={ui.panel === "lyrics"}><Clock /></div>
+      <div class="clock"><Clock /></div>
     {/if}
     {#if showPlayer}
       <DesignHost />
@@ -84,16 +84,11 @@
 
   .clock {
     position: absolute;
-    top: calc(50% - 392 * var(--u, 1px));
     right: 0;
+    bottom: calc(50% + (176 * var(--player, 1) + 22) * var(--u, 1px));
     left: 0;
     display: grid;
     justify-items: center;
     pointer-events: none;
-    transition: translate 420ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-
-  .clock.aside {
-    translate: calc(90 * var(--u, 1px)) 0;
   }
 </style>
