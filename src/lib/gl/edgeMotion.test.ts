@@ -105,10 +105,11 @@ describe("edge motion", () => {
     expect((motion.frame.headA + motion.frame.headB) % 1).toBeCloseTo(0.5, 5);
   });
 
-  it("falls back to the resting colors for grey artwork", () => {
+  it("glows silver for grey artwork", () => {
     const [first, second] = artworkPair("#808080", "#202020");
-    expect(first.hue).toBeCloseTo(0.74);
-    expect(second.hue).toBeCloseTo(0.54);
+    expect(first.saturation).toBeLessThan(0.1);
+    expect(second.saturation).toBeLessThan(0.1);
+    expect(first.brightness).toBe(1);
   });
 
   it("keeps one color when the artwork has only one", () => {
