@@ -29,7 +29,8 @@
   });
 
   $effect(() => {
-    edgeLight.setScale((settingsState.current?.performance.edgeHalfRes ?? false) ? 0.5 : 1);
+    const half = (settingsState.current?.performance.edgeHalfRes ?? false) ? 0.5 : 1;
+    edgeLight.setScale(devicePixelRatio * half);
   });
 
   $effect(() => {
