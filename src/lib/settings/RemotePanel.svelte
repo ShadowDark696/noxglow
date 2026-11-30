@@ -31,6 +31,7 @@
 <style>
   .block {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 10px;
     justify-items: start;
     padding: 14px 16px;
@@ -87,6 +88,7 @@
   }
 
   .url {
+    max-width: 100%;
     margin: 0;
     font-size: 12px;
     color: rgba(255, 255, 255, 0.78);

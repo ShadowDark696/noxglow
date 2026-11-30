@@ -103,6 +103,15 @@
       <button type="button" aria-label="+" disabled={limit >= MAX_LIMIT} onclick={() => step(1)}>+</button>
     </div>
   </div>
+  {#if link.url}
+    <div class="link">
+      <span class="dot" aria-hidden="true"></span>
+      <span class="url" title={link.url}>{link.url}</span>
+      <button type="button" class="copy" class:done={copied} onclick={copy}>
+        {copied ? t("linkCopied") : t("copyLink")}
+      </button>
+    </div>
+  {/if}
   <button
     type="button"
     class="primary"
@@ -116,12 +125,6 @@
         ? t("partyStarting")
         : t("partyStart")}
   </button>
-  {#if link.url}
-    <div class="link">
-      <span class="url">{link.url}</span>
-      <button type="button" onclick={copy}>{copied ? t("linkCopied") : t("copyLink")}</button>
-    </div>
-  {/if}
   {#if link.state === "failed" && link.message}
     <p class="error">{link.message}</p>
   {/if}
@@ -131,6 +134,7 @@
 <style>
   .block {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 10px;
     margin-top: 12px;
     padding: 14px 16px;
@@ -225,41 +229,93 @@
   }
 
   .primary {
-    height: 38px;
-    border-radius: 12px;
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.95), rgba(232, 236, 244, 0.85));
+    justify-self: start;
+    height: 36px;
+    padding: 0 22px;
+    border-radius: 999px;
+    background: #fff;
     color: #111116;
     font-size: 13px;
     font-weight: 700;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+    transition:
+      transform 360ms cubic-bezier(0.34, 1.6, 0.5, 1),
+      background 220ms var(--ease-out),
+      color 220ms var(--ease-out);
+  }
+
+  .primary:not(:disabled):hover {
+    transform: translateY(-1px) scale(1.03);
+  }
+
+  .primary:not(:disabled):active {
+    transform: scale(0.96);
   }
 
   .primary.stop {
-    background: rgba(255, 80, 90, 0.22);
-    color: #fff;
+    background: rgba(255, 255, 255, 0.08);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+    color: rgba(255, 255, 255, 0.82);
+  }
+
+  .primary.stop:hover {
+    background: rgba(255, 90, 100, 0.16);
+    box-shadow: inset 0 0 0 1px rgba(255, 120, 130, 0.4);
+    color: #ffb3b9;
   }
 
   .link {
-    padding: 8px 10px;
-    border-radius: 12px;
-    background: rgba(0, 0, 0, 0.25);
+    min-width: 0;
+    padding: 6px 6px 6px 14px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.28);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  }
+
+  .dot {
+    flex: none;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: oklch(from var(--np-accent) 0.82 max(c, 0.16) h);
+    box-shadow: 0 0 10px oklch(from var(--np-accent) 0.82 max(c, 0.16) h);
+    animation: pulse 1.8s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    50% {
+      opacity: 0.35;
+    }
   }
 
   .url {
+    flex: 1;
     min-width: 0;
     overflow: hidden;
     font-size: 12px;
-    color: rgba(255, 255, 255, 0.8);
+    color: rgba(255, 255, 255, 0.82);
     white-space: nowrap;
     text-overflow: ellipsis;
     user-select: all;
   }
 
-  .link button {
+  .copy {
     flex: none;
-    padding: 6px 10px;
+    height: 28px;
+    padding: 0 14px;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.12);
+    background: #fff;
+    color: #111116;
     font-size: 12px;
-    font-weight: 600;
+    font-weight: 700;
+    transition: transform 360ms cubic-bezier(0.34, 1.6, 0.5, 1);
+  }
+
+  .copy:active {
+    transform: scale(0.92);
+  }
+
+  .copy.done {
+    background: oklch(from var(--np-accent) 0.82 max(c, 0.14) h);
   }
 </style>
