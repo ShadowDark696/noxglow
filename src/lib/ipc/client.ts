@@ -12,6 +12,7 @@ import { invoke as tauriInvoke, isTauri } from "@tauri-apps/api/core";
 import { listen as tauriListen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { mockInvoke, mockListen } from "./mock";
+import { netInvoke, netListen, tvToken } from "./net";
 
 export type Unlisten = () => void;
 
@@ -19,9 +20,11 @@ type CommandArgs<K extends keyof CommandMap> = CommandMap[K]["args"] extends voi
   ? []
   : [args: CommandMap[K]["args"]];
 
-const useMock = import.meta.env.VITE_MOCK === "1" || !isTauri();
+const useNet = tvToken !== null;
+const useMock = !useNet && (import.meta.env.VITE_MOCK === "1" || !isTauri());
 
 export function windowLabel(): string {
+  if (useNet) return "tv";
   if (useMock) return new URLSearchParams(location.search).get("window") ?? "desktop";
   return getCurrentWindow().label;
 }
@@ -30,6 +33,7 @@ export async function listen<K extends keyof EventMap>(
   event: K,
   handler: (payload: EventMap[K]) => void,
 ): Promise<Unlisten> {
+  if (useNet) return netListen(event, handler);
   if (useMock) return mockListen(event, handler);
   return tauriListen<EventMap[K]>(event, (message) => handler(message.payload));
 }
@@ -38,6 +42,7 @@ export async function invoke<K extends keyof CommandMap>(
   command: K,
   ...args: CommandArgs<K>
 ): Promise<CommandMap[K]["result"]> {
+  if (useNet) return netInvoke(command);
   if (useMock) return mockInvoke(command, args[0]);
   return tauriInvoke<CommandMap[K]["result"]>(command, args[0] as Record<string, unknown> | undefined);
 }

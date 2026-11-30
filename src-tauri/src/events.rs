@@ -44,23 +44,35 @@ pub fn emit(app: &AppHandle, event: Event) {
 }
 
 fn deliver(app: &AppHandle, event: Event) {
-    let result = match event {
-        Event::NowPlaying(payload) => app.emit("now-playing", payload),
-        Event::Palette(payload) => app.emit("palette", payload),
-        Event::Beat(payload) => app.emit("beat", payload),
-        Event::Lyrics(payload) => app.emit("lyrics", payload),
-        Event::ArtistAlbums(payload) => app.emit("artist-albums", payload),
-        Event::UpNext(payload) => app.emit("up-next", payload),
-        Event::WallpaperMedia(payload) => app.emit("wallpaper-media", payload),
-        Event::Settings(payload) => app.emit("settings", payload),
-        Event::Power(payload) => app.emit("power", payload),
-        Event::Conflict(payload) => app.emit("conflict", payload),
-        Event::LyricSync(payload) => app.emit("lyric-sync", payload),
-        Event::GuestRequests(payload) => app.emit("guest-requests", payload),
-        Event::GuestLink(payload) => app.emit("guest-link", payload),
-        Event::ToggleLyrics => app.emit("toggle-lyrics", ()),
-    };
-    if let Err(error) = result {
+    let (name, payload) = event.into_parts();
+    crate::tv::publish(name, &payload);
+    if let Err(error) = app.emit(name, payload) {
         tracing::warn!(%error, "event delivery failed");
+    }
+}
+
+impl Event {
+    fn into_parts(self) -> (&'static str, serde_json::Value) {
+        let (name, payload) = match self {
+            Event::NowPlaying(payload) => ("now-playing", serde_json::to_value(payload)),
+            Event::Palette(payload) => ("palette", serde_json::to_value(payload)),
+            Event::Beat(payload) => ("beat", serde_json::to_value(payload)),
+            Event::Lyrics(payload) => ("lyrics", serde_json::to_value(payload)),
+            Event::ArtistAlbums(payload) => ("artist-albums", serde_json::to_value(payload)),
+            Event::UpNext(payload) => ("up-next", serde_json::to_value(payload)),
+            Event::WallpaperMedia(payload) => ("wallpaper-media", serde_json::to_value(payload)),
+            Event::Settings(payload) => ("settings", serde_json::to_value(payload)),
+            Event::Power(payload) => ("power", serde_json::to_value(payload)),
+            Event::Conflict(payload) => ("conflict", serde_json::to_value(payload)),
+            Event::LyricSync(payload) => ("lyric-sync", serde_json::to_value(payload)),
+            Event::GuestRequests(payload) => ("guest-requests", serde_json::to_value(payload)),
+            Event::GuestLink(payload) => ("guest-link", serde_json::to_value(payload)),
+            Event::ToggleLyrics => ("toggle-lyrics", Ok(serde_json::Value::Null)),
+        };
+        let payload = payload.unwrap_or_else(|error| {
+            tracing::warn!(%error, event = name, "event payload could not be serialized");
+            serde_json::Value::Null
+        });
+        (name, payload)
     }
 }

@@ -19,6 +19,7 @@ const routes: Record<string, RouteLoader> = {
   curtain: () => import("@/routes/Curtain.svelte"),
   settings: () => import("@/routes/Settings.svelte"),
   tray: () => import("@/routes/Tray.svelte"),
+  tv: () => import("@/routes/Tv.svelte"),
 };
 
 function routeKey(label: string): string {

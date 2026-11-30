@@ -18,6 +18,7 @@ pub mod settings;
 pub mod sources;
 pub mod state;
 pub mod stickers;
+pub mod tv;
 pub mod wallpaper;
 pub mod windows;
 

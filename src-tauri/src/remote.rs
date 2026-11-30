@@ -45,7 +45,8 @@ pub fn spawn(app: AppHandle) {
             .route("/state", get(state_json))
             .route("/command", post(command))
             .route("/qr.svg", get(qr))
-            .with_state(remote);
+            .with_state(remote)
+            .merge(crate::tv::router(app.clone(), token.clone()));
         let Ok(listener) = tokio::net::TcpListener::bind(("0.0.0.0", PORT)).await else {
             tracing::warn!("remote control port unavailable");
             return;

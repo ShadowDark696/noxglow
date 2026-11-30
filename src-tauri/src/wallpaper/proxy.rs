@@ -19,6 +19,10 @@ const ALLOWED_SUFFIX: &str = ".googlevideo.com";
 static PORT: AtomicU16 = AtomicU16::new(0);
 static FILE_DIR: OnceLock<PathBuf> = OnceLock::new();
 
+pub fn port() -> u16 {
+    PORT.load(Ordering::SeqCst)
+}
+
 pub fn file_dir() -> Option<&'static Path> {
     FILE_DIR.get().map(PathBuf::as_path)
 }
@@ -147,7 +151,7 @@ pub fn spawn(app: AppHandle) {
     });
 }
 
-fn requested_range(headers: &HeaderMap) -> (u64, Option<u64>) {
+pub(crate) fn requested_range(headers: &HeaderMap) -> (u64, Option<u64>) {
     let value = headers
         .get(header::RANGE)
         .and_then(|value| value.to_str().ok())
