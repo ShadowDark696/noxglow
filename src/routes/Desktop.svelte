@@ -5,6 +5,8 @@
   import { applyGlassSettings } from "@/lib/glass/glassContext";
   import ConflictPrompt from "@/lib/player/ConflictPrompt.svelte";
   import DesignHost from "@/lib/player/DesignHost.svelte";
+  import GuestInbox from "@/lib/player/GuestInbox.svelte";
+  import QueueRescue from "@/lib/player/QueueRescue.svelte";
   import LibraryToast from "@/lib/player/LibraryToast.svelte";
   import SongMenu from "@/lib/player/SongMenu.svelte";
   import Stickers from "@/lib/player/Stickers.svelte";
@@ -73,6 +75,8 @@
     <SongMenu />
     <LibraryToast />
     <ConflictPrompt />
+    <GuestInbox />
+    <QueueRescue />
     <WelcomeTour />
   </main>
 {/if}

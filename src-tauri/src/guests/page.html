@@ -1,0 +1,1037 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#0b0b0f" />
+    <title>Noxglow</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --ink: #0b0b0f;
+        --soft: rgba(255, 255, 255, 0.62);
+        --faint: rgba(255, 255, 255, 0.42);
+        --chip: rgba(255, 255, 255, 0.1);
+        --ease: cubic-bezier(0.16, 1, 0.3, 1);
+        --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        -webkit-tap-highlight-color: transparent;
+      }
+      html {
+        background: var(--ink);
+      }
+      body {
+        min-height: 100vh;
+        color: #fff;
+        font:
+          500 14px/1.35 "Inter",
+          system-ui,
+          -apple-system,
+          "Segoe UI",
+          Roboto,
+          sans-serif;
+        overflow-x: hidden;
+      }
+      button,
+      input {
+        color: inherit;
+        font: inherit;
+      }
+      button {
+        border: 0;
+        background: none;
+        cursor: pointer;
+      }
+      svg {
+        display: block;
+        flex: none;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .backdrop {
+        position: fixed;
+        inset: -12%;
+        z-index: -2;
+        animation: drift 28s ease-in-out infinite alternate;
+        will-change: transform;
+      }
+      .backdrop img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        filter: blur(56px) saturate(1.6);
+        opacity: 0;
+        transition: opacity 1.4s var(--ease);
+      }
+      .backdrop img.on {
+        opacity: 0.95;
+      }
+      .shade {
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        background:
+          radial-gradient(120% 60% at 50% 0%, rgba(11, 11, 15, 0.1), rgba(11, 11, 15, 0.5) 62%),
+          linear-gradient(180deg, rgba(11, 11, 15, 0.2), rgba(11, 11, 15, 0.82));
+      }
+      @keyframes drift {
+        to {
+          transform: scale(1.08) translate3d(2%, -2%, 0);
+        }
+      }
+      .glass {
+        position: relative;
+        border-radius: 26px;
+        background:
+          linear-gradient(150deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.03) 45%, rgba(255, 255, 255, 0.07)),
+          rgba(14, 14, 20, 0.38);
+        backdrop-filter: url(#lens) saturate(1.5) brightness(0.92);
+        box-shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.32),
+          inset 0 -1px 0 rgba(255, 255, 255, 0.06),
+          0 20px 44px rgba(0, 0, 0, 0.32);
+      }
+      .glass::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        padding: 1px;
+        border-radius: inherit;
+        background: linear-gradient(
+          160deg,
+          rgba(255, 255, 255, 0.6),
+          rgba(255, 255, 255, 0.08) 34%,
+          rgba(255, 255, 255, 0.02) 62%,
+          rgba(255, 255, 255, 0.34)
+        );
+        -webkit-mask:
+          linear-gradient(#000 0 0) content-box,
+          linear-gradient(#000 0 0);
+        -webkit-mask-composite: xor;
+        mask-composite: exclude;
+        pointer-events: none;
+      }
+      main {
+        display: grid;
+        gap: 18px;
+        width: min(100%, 560px);
+        margin: 0 auto;
+        padding: max(18px, env(safe-area-inset-top)) 16px max(110px, env(safe-area-inset-bottom));
+      }
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .brand {
+        font-size: 13px;
+        font-weight: 800;
+        letter-spacing: 0.34em;
+      }
+      .pill {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 7px 13px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 700;
+      }
+      .dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #fff;
+        box-shadow: 0 0 10px #fff;
+        animation: pulse 1.8s ease-in-out infinite;
+      }
+      .pill.off .dot {
+        background: var(--faint);
+        box-shadow: none;
+        animation: none;
+      }
+      @keyframes pulse {
+        50% {
+          opacity: 0.35;
+        }
+      }
+      .hero {
+        display: grid;
+        justify-items: center;
+        gap: 16px;
+        padding: 10px 0 4px;
+        text-align: center;
+      }
+      .art {
+        position: relative;
+        display: block;
+        flex: none;
+        overflow: hidden;
+        border-radius: 12px;
+        background:
+          radial-gradient(80% 80% at 30% 20%, rgba(255, 255, 255, 0.22), transparent),
+          linear-gradient(145deg, #2a2c31, #121216);
+      }
+      .art img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transition: opacity 0.5s var(--ease);
+      }
+      .art.big {
+        width: min(66vw, 268px);
+        aspect-ratio: 1;
+        border-radius: 22px;
+        box-shadow:
+          0 28px 60px rgba(0, 0, 0, 0.55),
+          0 0 0 1px rgba(255, 255, 255, 0.08);
+        animation: breathe 6s ease-in-out infinite;
+      }
+      @keyframes breathe {
+        50% {
+          transform: scale(1.015);
+        }
+      }
+      .now {
+        display: grid;
+        gap: 4px;
+        width: 100%;
+        min-width: 0;
+      }
+      .live {
+        display: inline-flex;
+        align-items: center;
+        justify-self: center;
+        gap: 7px;
+        color: var(--soft);
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+      }
+      .bars {
+        display: flex;
+        align-items: flex-end;
+        gap: 2px;
+        height: 11px;
+      }
+      .bars i {
+        width: 3px;
+        height: 100%;
+        border-radius: 2px;
+        background: #fff;
+        transform-origin: bottom;
+        animation: bar 0.9s ease-in-out infinite alternate;
+      }
+      .bars i:nth-child(2) {
+        animation-delay: -0.3s;
+      }
+      .bars i:nth-child(3) {
+        animation-delay: -0.6s;
+      }
+      .idle .bars i {
+        animation: none;
+        transform: scaleY(0.3);
+      }
+      @keyframes bar {
+        from {
+          transform: scaleY(0.25);
+        }
+      }
+      h1 {
+        overflow: hidden;
+        font-size: 24px;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+      .now p {
+        overflow: hidden;
+        color: var(--soft);
+        font-size: 15px;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+      .controls {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+      }
+      .control {
+        display: grid;
+        place-items: center;
+        width: 50px;
+        height: 50px;
+        border-radius: 50%;
+        transition: transform 0.4s var(--spring);
+      }
+      .control.main {
+        width: 62px;
+        height: 62px;
+        background: #fff;
+        color: var(--ink);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+      }
+      .control:active {
+        transform: scale(0.88);
+      }
+      .search {
+        position: sticky;
+        top: 10px;
+        z-index: 5;
+        margin-bottom: -8px;
+      }
+      .field {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        height: 48px;
+        padding: 0 18px;
+        border-radius: 999px;
+        color: rgba(255, 255, 255, 0.85);
+      }
+      .field input {
+        flex: 1;
+        min-width: 0;
+        border: 0;
+        outline: none;
+        background: transparent;
+        color: #fff;
+        font-size: 15px;
+      }
+      .field input::placeholder {
+        color: rgba(255, 255, 255, 0.58);
+      }
+      .field input::-webkit-search-cancel-button {
+        display: none;
+      }
+      .who {
+        justify-self: start;
+        height: 34px;
+        padding: 0 14px;
+        font-size: 13px;
+      }
+      .who input {
+        width: 150px;
+        font-size: 13px;
+        font-weight: 700;
+      }
+      .spinner {
+        width: 16px;
+        height: 16px;
+        border: 2px solid rgba(255, 255, 255, 0.25);
+        border-top-color: #fff;
+        border-radius: 50%;
+        animation: spin 0.7s linear infinite;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      .panel {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 10px;
+        padding: 16px 16px 14px;
+        animation: rise 0.5s var(--ease) both;
+      }
+      @keyframes rise {
+        from {
+          opacity: 0;
+          transform: translateY(14px) scale(0.98);
+        }
+      }
+      .head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        padding: 0 2px;
+      }
+      h4 {
+        font-size: 15px;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+      }
+      .count {
+        color: var(--faint);
+        font-size: 12px;
+        font-weight: 700;
+      }
+      .strip {
+        display: grid;
+        grid-auto-columns: 124px;
+        grid-auto-flow: column;
+        gap: 14px;
+        margin: 0 -16px;
+        padding: 2px 16px 6px;
+        overflow-x: auto;
+        scroll-snap-type: x mandatory;
+        scrollbar-width: none;
+      }
+      .strip::-webkit-scrollbar {
+        display: none;
+      }
+      .rail {
+        position: relative;
+      }
+      .nudge {
+        position: absolute;
+        top: 46px;
+        z-index: 2;
+        display: none;
+        place-items: center;
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        color: #fff;
+        opacity: 0;
+        transform: scale(0.8);
+        transition:
+          opacity 0.25s var(--ease),
+          transform 0.4s var(--spring);
+      }
+      .nudge.back {
+        left: -6px;
+      }
+      .nudge.ahead {
+        right: -6px;
+      }
+      @media (hover: hover) {
+        .nudge {
+          display: grid;
+        }
+        .rail:hover .nudge.can {
+          opacity: 1;
+          transform: none;
+        }
+      }
+      .card {
+        display: grid;
+        gap: 3px;
+        min-width: 0;
+        padding: 0;
+        text-align: left;
+        scroll-snap-align: start;
+        animation: pop 0.5s var(--ease) both;
+        animation-delay: calc(var(--k, 0) * 40ms);
+      }
+      .card .art {
+        width: 100%;
+        aspect-ratio: 1;
+        margin-bottom: 5px;
+        border-radius: 14px;
+        transition:
+          transform 0.5s var(--spring),
+          box-shadow 0.3s var(--ease);
+      }
+      .card:active .art {
+        transform: scale(0.95);
+      }
+      @media (hover: hover) {
+        .card:hover .art {
+          transform: scale(1.04) rotate(-1deg);
+          box-shadow: 0 12px 24px rgba(0, 0, 0, 0.5);
+        }
+      }
+      .card b,
+      .card i,
+      .song b,
+      .song small {
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+      .card b {
+        font-size: 13px;
+        font-weight: 700;
+      }
+      .card i {
+        color: var(--soft);
+        font-size: 12px;
+        font-style: normal;
+      }
+      .card .add {
+        position: absolute;
+        right: 8px;
+        bottom: 8px;
+      }
+      .add {
+        display: grid;
+        place-items: center;
+        flex: none;
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        background: #fff;
+        color: var(--ink);
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+        transition:
+          transform 0.45s var(--spring),
+          background 0.25s var(--ease),
+          color 0.25s var(--ease);
+      }
+      .add:active {
+        transform: scale(0.82);
+      }
+      .sent .add {
+        background: rgba(255, 255, 255, 0.16);
+        color: #fff;
+        box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.7);
+        animation: done 0.5s var(--spring);
+      }
+      @keyframes done {
+        40% {
+          transform: scale(1.25);
+        }
+      }
+      .waiting .add {
+        opacity: 0.5;
+      }
+      .songs {
+        display: grid;
+        gap: 2px;
+      }
+      .song {
+        display: grid;
+        grid-template-columns: 44px minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 12px;
+        width: 100%;
+        padding: 6px;
+        border-radius: 12px;
+        text-align: left;
+        animation: pop 0.45s var(--ease) both;
+        animation-delay: calc(var(--k, 0) * 30ms);
+        transition: background 0.2s var(--ease);
+      }
+      .song.numbered {
+        grid-template-columns: 18px 44px minmax(0, 1fr);
+      }
+      @media (hover: hover) {
+        .song:hover {
+          background: rgba(255, 255, 255, 0.08);
+        }
+      }
+      .song .art {
+        width: 44px;
+        height: 44px;
+        border-radius: 9px;
+      }
+      .song span:not(.art) {
+        display: grid;
+        min-width: 0;
+      }
+      .song b {
+        font-size: 14px;
+        font-weight: 650;
+      }
+      .song small {
+        color: var(--soft);
+        font-size: 12.5px;
+      }
+      .index {
+        color: var(--faint);
+        font-size: 12px;
+        font-weight: 700;
+        text-align: center;
+      }
+      @keyframes pop {
+        from {
+          opacity: 0;
+          transform: translateY(8px);
+        }
+      }
+      .empty {
+        padding: 14px 8px;
+        color: var(--soft);
+        font-size: 13px;
+        text-align: center;
+      }
+      .toast {
+        position: fixed;
+        bottom: max(22px, env(safe-area-inset-bottom));
+        left: 50%;
+        z-index: 10;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        max-width: calc(100vw - 32px);
+        padding: 12px 18px;
+        border-radius: 999px;
+        font-size: 13.5px;
+        font-weight: 650;
+        opacity: 0;
+        transform: translate(-50%, 24px) scale(0.94);
+        transition:
+          opacity 0.3s var(--ease),
+          transform 0.5s var(--spring);
+        pointer-events: none;
+      }
+      .toast.show {
+        opacity: 1;
+        transform: translate(-50%, 0) scale(1);
+      }
+      @media (min-width: 900px) {
+        main {
+          grid-template-columns: 340px minmax(0, 1fr);
+          align-items: start;
+          gap: 22px 36px;
+          width: min(100%, 1040px);
+          padding-top: 28px;
+        }
+        header {
+          grid-column: 1 / -1;
+        }
+        .hero {
+          position: sticky;
+          top: 28px;
+          grid-row: 2 / span 5;
+          padding-top: 24px;
+        }
+        .art.big {
+          width: 320px;
+          border-radius: 26px;
+        }
+        h1 {
+          font-size: 28px;
+          white-space: normal;
+          display: -webkit-box;
+          -webkit-line-clamp: 2;
+          -webkit-box-orient: vertical;
+        }
+        .strip {
+          grid-auto-columns: 148px;
+          gap: 16px;
+        }
+        .nudge {
+          top: 57px;
+        }
+        .panel {
+          padding: 18px 20px 16px;
+        }
+        .strip {
+          margin: 0 -20px;
+          padding: 2px 20px 6px;
+        }
+        .songs#songs,
+        .songs#upcoming {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          column-gap: 10px;
+        }
+        .field,
+        .panel {
+          grid-column: 2;
+        }
+        .search {
+          top: 20px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation-duration: 1ms !important;
+          animation-iteration-count: 1 !important;
+          transition-duration: 1ms !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <svg width="0" height="0" aria-hidden="true" style="position: absolute">
+      <filter id="lens" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="0.006 0.01" numOctaves="2" seed="11" result="noise" />
+        <feGaussianBlur in="noise" stdDeviation="3" result="smooth" />
+        <feDisplacementMap in="SourceGraphic" in2="smooth" scale="46" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+    </svg>
+    <div class="backdrop" aria-hidden="true"><img id="bgA" alt="" /><img id="bgB" alt="" /></div>
+    <div class="shade" aria-hidden="true"></div>
+    <main>
+      <header>
+        <span class="brand">NOXGLOW</span>
+        <span class="pill glass" id="partyPill"><span class="dot"></span><span id="partyText"></span></span>
+      </header>
+      <section class="hero idle" id="hero">
+        <span class="art big"><img id="nowArt" alt="" hidden /></span>
+        <div class="now">
+          <span class="live"><span class="bars"><i></i><i></i><i></i></span><span id="nowLabel"></span></span>
+          <h1 id="nowTitle"></h1>
+          <p id="nowArtist"></p>
+        </div>
+        <div class="controls" id="controls" hidden>
+          <button class="control glass" data-action="previous" aria-label="previous">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M6 5h2v14H6zM20 5.5v13a1 1 0 0 1-1.5.86L9.5 13.7a2 2 0 0 1 0-3.4l9-5.66A1 1 0 0 1 20 5.5Z" />
+            </svg>
+          </button>
+          <button class="control main" data-action="play_pause" aria-label="play">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M7 4.8v14.4a1 1 0 0 0 1.52.86l11.5-7.2a1 1 0 0 0 0-1.72L8.52 3.94A1 1 0 0 0 7 4.8Z" />
+            </svg>
+          </button>
+          <button class="control glass" data-action="next" aria-label="next">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M16 5h2v14h-2zM4 5.5v13a1 1 0 0 0 1.5.86l9-5.66a2 2 0 0 0 0-3.4l-9-5.66A1 1 0 0 0 4 5.5Z" />
+            </svg>
+          </button>
+        </div>
+      </section>
+      <label class="field search glass">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-3.6-3.6" />
+        </svg>
+        <input id="query" type="search" autocomplete="off" enterkeyhint="search" />
+        <span class="spinner" id="spinner" hidden></span>
+      </label>
+      <label class="field who glass">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+          <circle cx="12" cy="8" r="4" />
+          <path d="M4 21a8 8 0 0 1 16 0" />
+        </svg>
+        <input id="name" maxlength="24" autocomplete="nickname" />
+      </label>
+      <section class="panel glass" id="found" hidden>
+        <h4 id="topLabel"></h4>
+        <div class="rail">
+          <button class="nudge back glass" id="back" aria-label="back">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7" /></svg>
+          </button>
+          <div class="strip" id="top"></div>
+          <button class="nudge ahead glass" id="ahead" aria-label="next">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7" /></svg>
+          </button>
+        </div>
+        <h4 id="songsLabel"></h4>
+        <div class="songs" id="songs"></div>
+        <div class="empty" id="noResults" hidden></div>
+      </section>
+      <section class="panel glass">
+        <div class="head"><h4 id="upLabel"></h4><span class="count" id="upCount"></span></div>
+        <div class="songs" id="upcoming"></div>
+      </section>
+    </main>
+    <div class="toast glass" id="toast" role="status"></div>
+    <script>
+      const key = new URLSearchParams(location.search).get("key") || "";
+      const spanish = (navigator.language || "").toLowerCase().startsWith("es");
+      const words = spanish
+        ? {
+            live: "Fiesta en vivo",
+            closedPill: "Link cerrado",
+            now: "Sonando ahora",
+            nothing: "No hay nada sonando",
+            name: "Tu nombre",
+            search: "Busca una canción o artista",
+            top: "Mejores resultados",
+            songs: "Canciones",
+            up: "Lo que viene",
+            count: (n) => (n === 1 ? "1 canción" : n + " canciones"),
+            none: "La cola está vacía, pide la primera",
+            noResults: "Sin resultados",
+            queued: "Agregada a la cola",
+            pending: "Enviada, el anfitrión la va a revisar",
+            again: "Ya la pediste",
+            limit: "Llegaste al límite, espera un rato",
+            closed: "Este link ya no está activo",
+            failed: "No se pudo pedir, intenta otra vez",
+          }
+        : {
+            live: "Live party",
+            closedPill: "Link closed",
+            now: "Now playing",
+            nothing: "Nothing playing",
+            name: "Your name",
+            search: "Search a song or artist",
+            top: "Top results",
+            songs: "Songs",
+            up: "Up next",
+            count: (n) => (n === 1 ? "1 song" : n + " songs"),
+            none: "The queue is empty, request the first one",
+            noResults: "No results",
+            queued: "Added to the queue",
+            pending: "Sent, the host will review it",
+            again: "You already asked for it",
+            limit: "You hit the limit, wait a bit",
+            closed: "This link is no longer active",
+            failed: "Could not request it, try again",
+          };
+      const plusIcon =
+        '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
+      const checkIcon =
+        '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+      const $ = (id) => document.getElementById(id);
+      const sent = new Set();
+      document.documentElement.lang = spanish ? "es" : "en";
+      $("partyText").textContent = words.live;
+      $("nowLabel").textContent = words.now;
+      $("upLabel").textContent = words.up;
+      $("topLabel").textContent = words.top;
+      $("songsLabel").textContent = words.songs;
+      $("noResults").textContent = words.noResults;
+      $("name").placeholder = words.name;
+      $("query").placeholder = words.search;
+      $("name").value = localStorage.getItem("noxglow-name") || "";
+      $("name").addEventListener("change", () => localStorage.setItem("noxglow-name", $("name").value.trim()));
+
+      let toastTimer = 0;
+      function toast(text) {
+        const box = $("toast");
+        box.textContent = text;
+        box.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => box.classList.remove("show"), 2600);
+      }
+
+      function api(path, body) {
+        const url = path + (path.includes("?") ? "&" : "?") + "key=" + encodeURIComponent(key);
+        const options = body
+          ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }
+          : undefined;
+        return fetch(url, options).catch(() => null);
+      }
+
+      function art(url, extra) {
+        const frame = document.createElement("span");
+        frame.className = extra ? "art " + extra : "art";
+        if (!url) return frame;
+        const image = document.createElement("img");
+        image.alt = "";
+        image.loading = "lazy";
+        image.referrerPolicy = "no-referrer";
+        image.addEventListener("error", () => image.remove());
+        image.src = url;
+        frame.append(image);
+        return frame;
+      }
+
+      function text(tag, value) {
+        const node = document.createElement(tag);
+        node.textContent = value;
+        return node;
+      }
+
+      function addButton(track, owner) {
+        const button = document.createElement("span");
+        button.className = "add";
+        button.innerHTML = sent.has(track.id) ? checkIcon : plusIcon;
+        owner.dataset.id = track.id;
+        owner.classList.toggle("sent", sent.has(track.id));
+        owner.addEventListener("click", () => request(track));
+        return button;
+      }
+
+      function card(track, index) {
+        const item = document.createElement("button");
+        item.className = "card";
+        item.style.setProperty("--k", index);
+        const frame = art(track.artworkUrl);
+        frame.append(addButton(track, item));
+        item.append(frame, text("b", track.title), text("i", track.artist));
+        return item;
+      }
+
+      function song(track, index) {
+        const item = document.createElement("button");
+        item.className = "song";
+        item.style.setProperty("--k", index);
+        const meta = document.createElement("span");
+        meta.append(text("b", track.title), text("small", track.artist));
+        item.append(art(track.artworkUrl), meta, addButton(track, item));
+        return item;
+      }
+
+      function upcoming(track, index) {
+        const item = document.createElement("div");
+        item.className = "song numbered";
+        item.style.setProperty("--k", index);
+        const meta = document.createElement("span");
+        meta.append(text("b", track.title), text("small", track.artist));
+        item.append(text("span", String(index + 1)), art(track.artworkUrl), meta);
+        item.firstChild.className = "index";
+        return item;
+      }
+
+      function mark(id, state) {
+        document.querySelectorAll("[data-id]").forEach((owner) => {
+          if (owner.dataset.id !== id) return;
+          owner.classList.toggle("waiting", state === "waiting");
+          owner.classList.toggle("sent", state === "sent");
+          const button = owner.querySelector(".add");
+          if (button) button.innerHTML = state === "sent" ? checkIcon : plusIcon;
+        });
+      }
+
+      function problem(response) {
+        if (response && response.status === 429) return words.limit;
+        if (response && response.status === 404) return words.closed;
+        return words.failed;
+      }
+
+      async function request(track) {
+        if (sent.has(track.id)) {
+          toast(words.again);
+          return;
+        }
+        mark(track.id, "waiting");
+        const response = await api("/party/request", { id: track.id, name: $("name").value.trim() });
+        if (response && response.ok) {
+          const reply = await response.json().catch(() => ({}));
+          sent.add(track.id);
+          mark(track.id, "sent");
+          toast(reply.status === "pending" ? words.pending : words.queued);
+          refresh();
+          return;
+        }
+        mark(track.id, "idle");
+        toast(problem(response));
+      }
+
+      function showResults(tracks) {
+        $("found").hidden = false;
+        $("noResults").hidden = tracks.length > 0;
+        $("topLabel").hidden = tracks.length === 0;
+        $("songsLabel").hidden = tracks.length <= 6;
+        $("top").replaceChildren(...tracks.slice(0, 6).map(card));
+        $("songs").replaceChildren(...tracks.slice(6).map(song));
+        $("top").scrollLeft = 0;
+        requestAnimationFrame(edges);
+      }
+
+      function edges() {
+        const strip = $("top");
+        const end = strip.scrollWidth - strip.clientWidth - 2;
+        $("back").classList.toggle("can", strip.scrollLeft > 2);
+        $("ahead").classList.toggle("can", strip.scrollLeft < end);
+      }
+      $("top").addEventListener("scroll", edges, { passive: true });
+      $("top").addEventListener(
+        "wheel",
+        (event) => {
+          if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+          const strip = $("top");
+          if (strip.scrollWidth <= strip.clientWidth) return;
+          event.preventDefault();
+          strip.scrollBy({ left: event.deltaY, behavior: "smooth" });
+        },
+        { passive: false },
+      );
+      $("back").addEventListener("click", () => $("top").scrollBy({ left: -$("top").clientWidth * 0.8, behavior: "smooth" }));
+      $("ahead").addEventListener("click", () => $("top").scrollBy({ left: $("top").clientWidth * 0.8, behavior: "smooth" }));
+
+      let searchTimer = 0;
+      let ticket = 0;
+      $("query").addEventListener("input", () => {
+        clearTimeout(searchTimer);
+        const mine = ++ticket;
+        const query = $("query").value.trim();
+        if (query.length < 2) {
+          $("spinner").hidden = true;
+          $("found").hidden = true;
+          return;
+        }
+        $("spinner").hidden = false;
+        searchTimer = setTimeout(async () => {
+          const response = await api("/party/search?q=" + encodeURIComponent(query));
+          if (mine !== ticket) return;
+          $("spinner").hidden = true;
+          if (!response || !response.ok) {
+            toast(problem(response));
+            return;
+          }
+          const { tracks } = await response.json();
+          if (mine === ticket) showResults(tracks);
+        }, 320);
+      });
+      $("query").addEventListener("keydown", (event) => {
+        if (event.key === "Enter") event.target.blur();
+      });
+
+      document.querySelectorAll("[data-action]").forEach((button) =>
+        button.addEventListener("click", async () => {
+          const response = await api("/party/command", { action: button.dataset.action });
+          if (!response || !response.ok) toast(problem(response));
+          refresh();
+        }),
+      );
+
+      let backdropUrl = "";
+      function paintBackdrop(url) {
+        if (url === backdropUrl) return;
+        backdropUrl = url;
+        const [shown, hiddenLayer] = $("bgA").classList.contains("on") ? [$("bgA"), $("bgB")] : [$("bgB"), $("bgA")];
+        if (!url) {
+          shown.classList.remove("on");
+          return;
+        }
+        hiddenLayer.onload = () => {
+          hiddenLayer.classList.add("on");
+          shown.classList.remove("on");
+        };
+        hiddenLayer.referrerPolicy = "no-referrer";
+        hiddenLayer.src = url;
+      }
+
+      function paintNow(playing) {
+        const image = $("nowArt");
+        const url = playing && playing.artworkUrl ? playing.artworkUrl : "";
+        if (image.dataset.url !== url) {
+          image.dataset.url = url;
+          image.hidden = !url;
+          image.referrerPolicy = "no-referrer";
+          if (url) image.src = url;
+          else image.removeAttribute("src");
+        }
+        $("hero").classList.toggle("idle", !playing);
+        $("nowTitle").textContent = playing ? playing.title : words.nothing;
+        $("nowArtist").textContent = playing ? playing.artist : "";
+        paintBackdrop(url);
+      }
+
+      function closedLink() {
+        $("partyPill").classList.add("off");
+        $("partyText").textContent = words.closedPill;
+        $("hero").classList.add("idle");
+        $("nowTitle").textContent = words.closed;
+        $("nowArtist").textContent = "";
+      }
+
+      let lastQueue = "";
+      async function refresh() {
+        const response = await api("/party/state");
+        if (!response) return;
+        if (!response.ok) {
+          if (response.status === 404) closedLink();
+          return;
+        }
+        const state = await response.json();
+        $("partyPill").classList.remove("off");
+        $("partyText").textContent = words.live;
+        paintNow(state.playing);
+        $("controls").hidden = state.mode !== "control";
+        const signature = JSON.stringify(state.upcoming);
+        if (signature === lastQueue) return;
+        lastQueue = signature;
+        $("upCount").textContent = state.upcoming.length > 0 ? words.count(state.upcoming.length) : "";
+        const rows = state.upcoming.map(upcoming);
+        if (rows.length === 0) rows.push(text("div", words.none));
+        if (state.upcoming.length === 0) rows[0].className = "empty";
+        $("upcoming").replaceChildren(...rows);
+      }
+
+      refresh();
+      setInterval(refresh, 4000);
+    </script>
+  </body>
+</html>

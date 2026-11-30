@@ -324,6 +324,7 @@ export interface Settings {
   tray: TraySettings;
   playlist: PlaylistSettings;
   display: DisplaySettings;
+  guests?: GuestSettings;
 }
 
 export interface WallpaperMedia {
@@ -417,6 +418,28 @@ export interface RemoteInfo {
   online: boolean;
 }
 
+export type GuestMode = "queue" | "approve" | "control";
+
+export interface GuestSettings {
+  mode: GuestMode;
+  perGuestLimit: number;
+}
+
+export interface GuestRequest {
+  id: string;
+  track: Track;
+  from: string;
+  at: number;
+}
+
+export type GuestLinkState = "off" | "starting" | "online" | "failed";
+
+export interface GuestLink {
+  state: GuestLinkState;
+  url: string | null;
+  message: string | null;
+}
+
 export interface UpdateInfo {
   current: string;
   latest: string;
@@ -444,6 +467,8 @@ export interface EventMap {
   power: PowerState;
   conflict: Conflict;
   "lyric-sync": LyricSyncStatus;
+  "guest-requests": GuestRequest[];
+  "guest-link": GuestLink;
   "toggle-lyrics": void;
 }
 
@@ -517,6 +542,11 @@ export interface CommandMap {
   install_update: { args: void; result: boolean };
   curtain_toggle: { args: void; result: boolean };
   remote_info: { args: void; result: RemoteInfo };
+  guest_link_start: { args: void; result: GuestLink };
+  guest_link_stop: { args: void; result: GuestLink };
+  guest_link_status: { args: void; result: GuestLink };
+  guest_requests: { args: void; result: GuestRequest[] };
+  guest_resolve: { args: { id: string; accept: boolean }; result: GuestRequest[] };
   integrations_ready: { args: void; result: IntegrationsReady };
   integration_save: { args: { service: string; values: Record<string, string> }; result: IntegrationsReady };
   integration_forget: { args: { service: string }; result: IntegrationsReady };

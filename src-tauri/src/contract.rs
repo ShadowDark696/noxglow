@@ -695,6 +695,8 @@ pub struct Settings {
     pub playlist: PlaylistSettings,
     #[serde(default)]
     pub display: DisplaySettings,
+    #[serde(default)]
+    pub guests: GuestSettings,
 }
 
 impl Default for Settings {
@@ -784,6 +786,7 @@ impl Default for Settings {
             tray: TraySettings::default(),
             playlist: PlaylistSettings::default(),
             display: DisplaySettings::default(),
+            guests: GuestSettings::default(),
         }
     }
 }
@@ -903,6 +906,57 @@ pub struct RemoteInfo {
     pub url: String,
     pub qr: String,
     pub online: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "kebab-case")]
+pub enum GuestMode {
+    #[default]
+    Queue,
+    Approve,
+    Control,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct GuestSettings {
+    pub mode: GuestMode,
+    pub per_guest_limit: u8,
+}
+
+impl Default for GuestSettings {
+    fn default() -> Self {
+        Self {
+            mode: GuestMode::Queue,
+            per_guest_limit: 5,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GuestRequest {
+    pub id: String,
+    pub track: Track,
+    pub from: String,
+    pub at: i64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum GuestLinkState {
+    Off,
+    Starting,
+    Online,
+    Failed,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GuestLink {
+    pub state: GuestLinkState,
+    pub url: Option<String>,
+    pub message: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

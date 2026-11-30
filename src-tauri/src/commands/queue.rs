@@ -60,12 +60,21 @@ pub async fn queue_add(
     next: bool,
 ) -> Result<Vec<Track>> {
     let state = state.inner().clone();
-    let track = crate::commands::search::with_video_id(&state, track).await;
+    enqueue(&app, &state, track, next).await
+}
+
+pub async fn enqueue(
+    app: &AppHandle,
+    state: &AppState,
+    track: Track,
+    next: bool,
+) -> Result<Vec<Track>> {
+    let track = crate::commands::search::with_video_id(state, track).await;
     let items = {
-        let mut slot = lock(&state)?;
+        let mut slot = lock(state)?;
         slot.add(track, next);
         slot.snapshot()
     };
-    events::emit(&app, Event::UpNext(items.clone()));
+    events::emit(app, Event::UpNext(items.clone()));
     Ok(items)
 }

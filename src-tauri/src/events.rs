@@ -19,6 +19,8 @@ pub enum Event {
     Power(PowerState),
     Conflict(Conflict),
     LyricSync(LyricSyncStatus),
+    GuestRequests(Vec<crate::contract::GuestRequest>),
+    GuestLink(crate::contract::GuestLink),
     ToggleLyrics,
 }
 
@@ -54,6 +56,8 @@ fn deliver(app: &AppHandle, event: Event) {
         Event::Power(payload) => app.emit("power", payload),
         Event::Conflict(payload) => app.emit("conflict", payload),
         Event::LyricSync(payload) => app.emit("lyric-sync", payload),
+        Event::GuestRequests(payload) => app.emit("guest-requests", payload),
+        Event::GuestLink(payload) => app.emit("guest-link", payload),
         Event::ToggleLyrics => app.emit("toggle-lyrics", ()),
     };
     if let Err(error) = result {

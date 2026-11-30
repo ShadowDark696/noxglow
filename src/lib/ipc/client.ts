@@ -106,6 +106,11 @@ export const installUpdate = () => invoke("update_install");
 export const toggleCurtain = () => invoke("curtain_toggle");
 export const localPickFolder = () => invoke("local_pick_folder");
 export const remoteInfo = () => invoke("remote_info");
+export const guestLinkStart = () => invoke("guest_link_start");
+export const guestLinkStop = () => invoke("guest_link_stop");
+export const guestLinkStatus = () => invoke("guest_link_status");
+export const guestRequests = () => invoke("guest_requests");
+export const guestResolve = (id: string, accept: boolean) => invoke("guest_resolve", { id, accept });
 export const integrationsReady = () => invoke("integrations_ready");
 export const integrationSave = (service: string, values: Record<string, string>) =>
   invoke("integration_save", { service, values });

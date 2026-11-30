@@ -3,6 +3,7 @@ pub mod artist;
 pub mod audio;
 pub mod curtain;
 pub mod extension;
+pub mod guests;
 pub mod local;
 pub mod lyrics;
 pub mod media;

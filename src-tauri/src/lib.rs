@@ -4,6 +4,7 @@ pub mod commands;
 pub mod contract;
 pub mod error;
 pub mod events;
+pub mod guests;
 pub mod hotkeys;
 pub mod integrations;
 pub mod lyrics;
@@ -11,6 +12,7 @@ pub mod media;
 pub mod playlists;
 pub mod power;
 pub mod queue;
+pub mod queue_store;
 pub mod remote;
 pub mod settings;
 pub mod sources;
@@ -63,6 +65,7 @@ pub fn run() {
             let state = Arc::new(AppState::create(app.handle())?);
             app.manage(state);
             crate::events::install(app.handle());
+            crate::queue_store::spawn(app.handle().clone());
             crate::windows::bootstrap(app.handle())?;
             crate::media::spawn(app.handle().clone());
             crate::audio::spawn(app.handle().clone());
@@ -166,10 +169,23 @@ pub fn run() {
             commands::remote::lastfm_login_start,
             commands::remote::lastfm_login_finish,
             commands::remote::open_web,
+            commands::guests::guest_link_start,
+            commands::guests::guest_link_stop,
+            commands::guests::guest_link_status,
+            commands::guests::guest_requests,
+            commands::guests::guest_resolve,
         ])
-        .run(tauri::generate_context!());
-    if let Err(error) = started {
-        tracing::error!(%error, "noxglow failed to start");
-        std::process::exit(1);
+        .build(tauri::generate_context!());
+    match started {
+        Ok(app) => app.run(|handle, event| {
+            if let tauri::RunEvent::Exit = event {
+                crate::guests::tunnel::shutdown();
+                crate::queue_store::flush(handle);
+            }
+        }),
+        Err(error) => {
+            tracing::error!(%error, "noxglow failed to start");
+            std::process::exit(1);
+        }
     }
 }

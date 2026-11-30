@@ -28,8 +28,8 @@ struct Auth {
 }
 
 #[derive(Deserialize)]
-struct Command {
-    action: String,
+pub(crate) struct Command {
+    pub(crate) action: String,
     value: Option<f64>,
 }
 
@@ -114,7 +114,7 @@ async fn command(
     }
 }
 
-fn apply(app: &AppHandle, payload: &Command) -> crate::error::Result<()> {
+pub(crate) fn apply(app: &AppHandle, payload: &Command) -> crate::error::Result<()> {
     match payload.action.as_str() {
         "play_pause" => crate::commands::media::toggle_from(app),
         "pause" => crate::commands::media::pause_from(app),

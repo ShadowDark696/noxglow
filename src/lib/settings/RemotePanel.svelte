@@ -3,6 +3,7 @@
   import { onMount } from "svelte";
   import { t } from "@/lib/i18n/index.svelte";
   import { remoteInfo } from "@/lib/ipc/client";
+  import PartyPanel from "./PartyPanel.svelte";
 
   let info = $state<RemoteInfo | null>(null);
 
@@ -25,6 +26,7 @@
     <p class="warning">{t("remoteWarning")}</p>
   </div>
 {/if}
+<PartyPanel />
 
 <style>
   .block {

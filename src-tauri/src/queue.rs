@@ -163,6 +163,20 @@ impl Queue {
     pub fn snapshot(&self) -> Vec<Track> {
         self.items.clone()
     }
+
+    pub fn pinned_in_order(&self) -> Vec<Track> {
+        self.items
+            .iter()
+            .filter(|track| self.pinned.iter().any(|pinned| pinned.id == track.id))
+            .cloned()
+            .collect()
+    }
+
+    pub fn restore_pinned(&mut self, tracks: Vec<Track>) {
+        for track in tracks {
+            self.add(track, false);
+        }
+    }
 }
 
 #[cfg(test)]

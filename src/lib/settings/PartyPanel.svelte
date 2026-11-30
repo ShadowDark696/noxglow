@@ -1,0 +1,265 @@
+<script lang="ts">
+  import type { GuestLink, GuestMode } from "@shared/contract";
+  import { onMount } from "svelte";
+  import { t } from "@/lib/i18n/index.svelte";
+  import { guestLinkStart, guestLinkStatus, guestLinkStop, listen } from "@/lib/ipc/client";
+  import { patchSettings, settingsState } from "@/lib/stores/settings.svelte";
+  import Segmented from "@/lib/ui/Segmented.svelte";
+
+  const OFF: GuestLink = { state: "off", url: null, message: null };
+  const MIN_LIMIT = 1;
+  const MAX_LIMIT = 20;
+
+  let link = $state<GuestLink>(OFF);
+  let copied = $state(false);
+
+  const mode = $derived<GuestMode>(settingsState.current?.guests?.mode ?? "queue");
+  const limit = $derived(settingsState.current?.guests?.perGuestLimit ?? 5);
+  const modes = $derived([
+    { value: "queue", label: t("partyModeQueue") },
+    { value: "approve", label: t("partyModeApprove") },
+    { value: "control", label: t("partyModeControl") },
+  ]);
+  const modeHint = $derived(
+    mode === "approve"
+      ? t("partyHintApprove")
+      : mode === "control"
+        ? t("partyHintControl")
+        : t("partyHintQueue"),
+  );
+  const stateLabel = $derived(
+    link.state === "online"
+      ? t("partyOnline")
+      : link.state === "starting"
+        ? t("partyStarting")
+        : link.state === "failed"
+          ? t("partyFailed")
+          : t("partyOff"),
+  );
+  const isOpen = $derived(link.state === "online" || link.state === "starting");
+
+  onMount(() => {
+    guestLinkStatus()
+      .then((value) => (link = value))
+      .catch(() => undefined);
+    const stopping = listen("guest-link", (value) => (link = value));
+    return () => {
+      stopping.then((stop) => stop());
+    };
+  });
+
+  function messageOf(error: unknown): string {
+    if (error && typeof error === "object" && "message" in error) return String(error.message);
+    return String(error);
+  }
+
+  async function toggle(): Promise<void> {
+    if (isOpen) {
+      link = await guestLinkStop().catch(() => OFF);
+      return;
+    }
+    link = { state: "starting", url: null, message: null };
+    link = await guestLinkStart().catch((error: unknown): GuestLink => ({
+      state: "failed",
+      url: null,
+      message: messageOf(error),
+    }));
+  }
+
+  async function copy(): Promise<void> {
+    if (!link.url) return;
+    await navigator.clipboard.writeText(link.url).catch(() => undefined);
+    copied = true;
+    setTimeout(() => (copied = false), 1600);
+  }
+
+  function save(next: { mode?: GuestMode; perGuestLimit?: number }): void {
+    patchSettings("guests", { mode, perGuestLimit: limit, ...next });
+  }
+
+  function step(by: number): void {
+    save({ perGuestLimit: Math.min(MAX_LIMIT, Math.max(MIN_LIMIT, limit + by)) });
+  }
+</script>
+
+<div class="block">
+  <div class="head">
+    <span class="caption">{t("party")}</span>
+    <span class="state" class:on={link.state === "online"}>{stateLabel}</span>
+  </div>
+  <p class="hint">{t("partyHint")}</p>
+  <Segmented
+    options={modes}
+    value={mode}
+    label={t("party")}
+    onchange={(value) => save({ mode: value as GuestMode })}
+  />
+  <p class="hint">{modeHint}</p>
+  <div class="limit">
+    <span>{t("partyLimit")}</span>
+    <div class="stepper">
+      <button type="button" aria-label="-" disabled={limit <= MIN_LIMIT} onclick={() => step(-1)}>−</button>
+      <b>{limit}</b>
+      <button type="button" aria-label="+" disabled={limit >= MAX_LIMIT} onclick={() => step(1)}>+</button>
+    </div>
+  </div>
+  <button
+    type="button"
+    class="primary"
+    class:stop={isOpen}
+    disabled={link.state === "starting"}
+    onclick={toggle}
+  >
+    {link.state === "online"
+      ? t("partyStop")
+      : link.state === "starting"
+        ? t("partyStarting")
+        : t("partyStart")}
+  </button>
+  {#if link.url}
+    <div class="link">
+      <span class="url">{link.url}</span>
+      <button type="button" onclick={copy}>{copied ? t("linkCopied") : t("copyLink")}</button>
+    </div>
+  {/if}
+  {#if link.state === "failed" && link.message}
+    <p class="error">{link.message}</p>
+  {/if}
+  <p class="warning">{t("partyWarning")}</p>
+</div>
+
+<style>
+  .block {
+    display: grid;
+    gap: 10px;
+    margin-top: 12px;
+    padding: 14px 16px;
+    border-radius: 18px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.035));
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.08),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+  }
+
+  .head,
+  .limit,
+  .link {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .caption {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.5);
+  }
+
+  .state {
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.1);
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .state.on {
+    background: oklch(from var(--np-accent) 0.7 max(c, 0.14) h / 0.5);
+    color: #fff;
+  }
+
+  .hint,
+  .warning,
+  .error {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.5;
+    color: rgba(255, 255, 255, 0.62);
+  }
+
+  .warning {
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.48);
+  }
+
+  .error {
+    color: #ff8a94;
+  }
+
+  .limit {
+    font-size: 12.5px;
+    color: rgba(255, 255, 255, 0.78);
+  }
+
+  .stepper {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+
+  .stepper b {
+    min-width: 18px;
+    text-align: center;
+  }
+
+  button {
+    border: 0;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .stepper button {
+    width: 28px;
+    height: 28px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.1);
+  }
+
+  button:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+
+  .primary {
+    height: 38px;
+    border-radius: 12px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.95), rgba(232, 236, 244, 0.85));
+    color: #111116;
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  .primary.stop {
+    background: rgba(255, 80, 90, 0.22);
+    color: #fff;
+  }
+
+  .link {
+    padding: 8px 10px;
+    border-radius: 12px;
+    background: rgba(0, 0, 0, 0.25);
+  }
+
+  .url {
+    min-width: 0;
+    overflow: hidden;
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.8);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    user-select: all;
+  }
+
+  .link button {
+    flex: none;
+    padding: 6px 10px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+    font-size: 12px;
+    font-weight: 600;
+  }
+</style>
