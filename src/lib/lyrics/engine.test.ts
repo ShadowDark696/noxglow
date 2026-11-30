@@ -117,12 +117,20 @@ describe("interludeAt", () => {
     ).toBe("none");
   });
 
-  it("opens a 5 second silence after a short line-synced line", () => {
+  it("keeps a held line-synced line open for backing vocals", () => {
     const lines = [
-      { startMs: 0, endMs: 7000, text: "será tu sonrisa" },
-      { startMs: 7000, endMs: 9000, text: "c" },
+      { startMs: 54730, endMs: 63710, text: "Ay cariño ay mi vida" },
+      { startMs: 63710, endMs: 67530, text: "Nunca pero nunca" },
     ];
-    expect(interludeAt(lines, 0, 4000, playing).kind).toBe("gap");
+    expect(interludeAt(lines, 0, 61000, playing).kind).toBe("none");
+  });
+
+  it("opens a long instrumental after a line-synced line", () => {
+    const lines = [
+      { startMs: 84250, endMs: 118310, text: "Suéltala pa' que baile sola" },
+      { startMs: 118310, endMs: 122360, text: "Lloro por quererte" },
+    ];
+    expect(interludeAt(lines, 0, 100000, playing).kind).toBe("gap");
   });
 
   it("keeps short gaps closed while playing and open while paused", () => {
