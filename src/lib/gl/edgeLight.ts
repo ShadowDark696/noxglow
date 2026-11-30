@@ -62,10 +62,11 @@ void main() {
   float ripple = isWhole ? 1.0 : 1.0 + 0.28 * sin(along * waves * 2.0 * PI - uWiggle);
   vec3 tint = uColorA * lit.x + uColorB * lit.y;
   float reach = thick * ripple * mix(0.55, 1.0, saturate(strength)) * mix(0.15, 1.0, saturate(uIntensity)) * uSwell;
-  float core = exp(-depth / (reach * 0.16));
-  float halo = exp(-(depth / reach) * (depth / reach));
-  float glow = core + halo * uGlow;
-  float white = (lit.x + lit.y) * core * 0.3;
+  float core = exp(-depth / (reach * 0.12));
+  float spread = reach * 0.6;
+  float halo = exp(-(depth / spread) * (depth / spread));
+  float glow = core + halo * uGlow * 0.65;
+  float white = (lit.x + lit.y) * core * 0.15;
   if (style == 1) {
     float wide = reach * 2.2;
     glow = exp(-(depth / wide) * (depth / wide)) * (0.55 + 0.45 * uGlow) + core * 0.25;
@@ -118,7 +119,8 @@ void main() {
   float grain = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
   rgb = max(rgb + (grain - 0.5) / 255.0, 0.0);
   rgb *= uPulse * placeMask(p) * pow(saturate(uIntensity), 1.6);
-  rgb = min(rgb, 1.0);
+  float peak = max(rgb.r, max(rgb.g, rgb.b));
+  rgb *= peak > 0.0 ? (1.0 - exp(-peak * 1.4)) / peak : 0.0;
   outColor = vec4(rgb, saturate(max(rgb.r, max(rgb.g, rgb.b))));
 }
 `;
@@ -214,6 +216,7 @@ export class EdgeLight {
       fragment: sparkFragment,
       transparent: true,
       depthTest: false,
+      cullFace: false,
       uniforms: this.uniforms,
     });
     sparkProgram.setBlendFunc(gl.ONE, gl.ONE);

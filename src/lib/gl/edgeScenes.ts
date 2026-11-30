@@ -254,11 +254,12 @@ vec4 rimFragment() {
   float waves = max(round(total / 440.0), 1.0);
   float ripple = 1.0 + 0.28 * (1.0 - uStill) * sin(along * waves * 2.0 * PI - uWiggle);
   float reach = thick * ripple * mix(0.55, 1.0, saturate(strength)) * mix(0.15, 1.0, uIntensity) * uSwell;
-  float core = exp(-depth / (reach * 0.16));
-  float halo = exp(-(depth / reach) * (depth / reach));
+  float core = exp(-depth / (reach * 0.12));
+  float spread = reach * 0.6;
+  float halo = exp(-(depth / spread) * (depth / spread));
   float fade = sstep(band, band * 0.75, depth);
-  vec3 rgb = (uColorA * a + uColorB * b) * (core + halo * uGlow) * fade;
-  rgb += (a + b) * core * 0.3;
+  vec3 rgb = (uColorA * a + uColorB * b) * (core + halo * uGlow * 0.65) * fade;
+  rgb += (a + b) * core * 0.15;
   if (int(uLook + 0.5) == LOOK_TWIN) {
     rgb += (uColorA + uColorB + 1.0) * min(a, b) * (core + halo) * 0.6 * fade;
   }
