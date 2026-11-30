@@ -15,7 +15,7 @@
     const main = document.querySelector("video.html5-main-video");
     if (main && main.src) return main;
     const elements = Array.from(document.querySelectorAll("video, audio")).filter(
-      (element) => element.currentSrc || element.src,
+      (element) => (element.currentSrc || element.src) && !(source === "spotify-web" && element.loop),
     );
     elements.sort(
       (left, right) =>
@@ -43,19 +43,48 @@
   };
 
   let playStartedAt = 0;
+  let wasPlaying = false;
+
+  const clockMs = (selector) => {
+    const node = document.querySelector(selector);
+    const text = node ? node.textContent.trim() : "";
+    if (!/^-?\d+(:\d{1,2})+$/.test(text)) return null;
+    const ms =
+      text
+        .replace("-", "")
+        .split(":")
+        .map(Number)
+        .reduce((total, part) => total * 60 + part, 0) * 1000;
+    return text.startsWith("-") ? -ms : ms;
+  };
+
+  const spotifyTiming = () => {
+    const position = clockMs('[data-testid="playback-position"]');
+    const shown = clockMs('[data-testid="playback-duration"]');
+    if (position === null || shown === null) return null;
+    const button = document.querySelector('[data-testid="control-button-playpause"]');
+    const label = button ? (button.getAttribute("aria-label") || "").toLowerCase() : "";
+    const playing = label ? label.includes("paus") : navigator.mediaSession.playbackState === "playing";
+    return { position, duration: shown < 0 ? position - shown : shown, playing };
+  };
+
+  const elementTiming = (element) => ({
+    position: element && Number.isFinite(element.currentTime) ? Math.round(element.currentTime * 1000) : 0,
+    duration: element && Number.isFinite(element.duration) ? Math.round(element.duration * 1000) : 0,
+    playing: element
+      ? !element.paused && (element.readyState >= 3 || element.currentTime > 0)
+      : navigator.mediaSession.playbackState === "playing",
+  });
 
   const readState = () => {
     const metadata = navigator.mediaSession && navigator.mediaSession.metadata;
-    const element = mediaElement();
     if (!metadata || !metadata.title) return null;
     const artwork =
       metadata.artwork && metadata.artwork.length ? metadata.artwork[metadata.artwork.length - 1].src : null;
-    const duration = element && Number.isFinite(element.duration) ? Math.round(element.duration * 1000) : 0;
-    const position =
-      element && Number.isFinite(element.currentTime) ? Math.round(element.currentTime * 1000) : 0;
-    const playing = element
-      ? !element.paused && (element.readyState >= 3 || element.currentTime > 0)
-      : navigator.mediaSession.playbackState === "playing";
+    const timing = (source === "spotify-web" && spotifyTiming()) || elementTiming(mediaElement());
+    const { position, duration, playing } = timing;
+    if (source === "spotify-web" && playing && !wasPlaying) playStartedAt = Date.now();
+    wasPlaying = playing;
     return {
       track: {
         id: `${source}:${videoId() || `${metadata.title}|${metadata.artist || ""}`}`,
@@ -108,7 +137,7 @@
   document.addEventListener(
     "play",
     () => {
-      playStartedAt = Date.now();
+      if (source !== "spotify-web") playStartedAt = Date.now();
     },
     true,
   );
