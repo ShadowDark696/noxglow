@@ -36,7 +36,7 @@ describe("lyric clock", () => {
     expect(stepClock(clock, 2_000, false, 16)).toBe(2_000);
   });
 
-  it("sheds small backward drift without stepping back", () => {
+  it("never pulls back toward a lagging sample", () => {
     const clock = createClock();
     stepClock(clock, 10_000, false, 0);
     let previous = 10_000;
@@ -46,6 +46,6 @@ describe("lyric clock", () => {
       expect(value).toBeGreaterThanOrEqual(previous);
       previous = value;
     }
-    expect(value - (10_000 + 8_000 - 900)).toBeLessThanOrEqual(180);
+    expect(value).toBe(10_000 + 8_000);
   });
 });

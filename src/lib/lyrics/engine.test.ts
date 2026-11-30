@@ -64,9 +64,9 @@ describe("syllables and backing vocals", () => {
     ],
   };
 
-  it("follows syllable timing instead of a straight line", () => {
-    expect(wordProgress(word, 200)).toBeCloseTo(0.6);
-    expect(wordProgress(word, 400)).toBeCloseTo(0.6);
+  it("sweeps the whole word in a straight line", () => {
+    expect(wordProgress(word, 200)).toBeCloseTo(0.2);
+    expect(wordProgress(word, 400)).toBeCloseTo(0.4);
     expect(wordProgress(word, 800)).toBeCloseTo(0.8);
     expect(wordProgress(word, 1000)).toBe(1);
   });
@@ -186,10 +186,10 @@ describe("estimateWords", () => {
 });
 
 describe("sweep timing", () => {
-  it("never sweeps a word faster than the minimum", () => {
+  it("sweeps a short word in its real time", () => {
     const word = { text: "go", startMs: 1000, endMs: 1020 };
-    expect(wordProgress(word, 1080)).toBeCloseTo(0.5, 2);
-    expect(wordProgress(word, 1200)).toBe(1);
+    expect(wordProgress(word, 1010)).toBeCloseTo(0.5, 2);
+    expect(wordProgress(word, 1020)).toBe(1);
   });
 
   it("ends the sung part at the last word, not at the next line", () => {

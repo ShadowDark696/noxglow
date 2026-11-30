@@ -1,16 +1,9 @@
 <script lang="ts">
   import { nowPlaying } from "@/lib/stores/nowPlaying.svelte";
-  import type { LyricLine, LyricWord } from "@shared/contract";
-  import {
-    clamp01,
-    estimateWords,
-    interludeAt,
-    INTRO_MIN_MS,
-    splitVocals,
-    sungEndMs,
-    wordProgress,
-  } from "./engine";
+  import type { LyricLine } from "@shared/contract";
+  import { clamp01, interludeAt, INTRO_MIN_MS, splitVocals, sungEndMs, wordProgress } from "./engine";
   import InterludeDots from "./InterludeDots.svelte";
+  import { backingWords, karaokeWords, type KaraokeWord } from "./timeline";
 
   interface Props {
     lines: LyricLine[];
@@ -34,8 +27,10 @@
   const focus = $derived(Math.max(0, activeIndex));
   const activeLine = $derived(activeIndex >= 0 ? lines[activeIndex] : undefined);
   const activeVocal = $derived(activeIndex >= 0 ? vocals[activeIndex] : undefined);
-  const leadWords = $derived(activeVocal ? estimateWords(activeVocal.lead) : []);
-  const backgroundWords = $derived(activeVocal?.background ? estimateWords(activeVocal.background) : []);
+  const leadWords = $derived(
+    activeVocal ? karaokeWords(activeVocal.lead, lines[activeIndex + 1]?.startMs) : [],
+  );
+  const backgroundWords = $derived(activeVocal?.background ? backingWords(activeVocal.background) : []);
   const gapStart = $derived(activeLine ? sungEndMs(activeLine) : 0);
   const firstStart = $derived(lines[0]?.startMs ?? 0);
   const pause = $derived(
@@ -57,21 +52,13 @@
     return t * t * (3 - 2 * t);
   }
 
-  function letterCount(text: string): number {
-    return Math.max(1, Array.from(text.replace(/\s/g, "")).length);
-  }
-
-  function isLetterWord(word: LyricWord): boolean {
-    return Array.from(word.text.trim()).length >= 2 && /[\p{L}\p{N}]/u.test(word.text);
-  }
-
   function fill(progress: number): number {
     return Math.round(-20 + 120 * progress);
   }
 
   function wordStyle(progress: number): string {
     const lift = progress > 0 && progress < 1 ? Math.sin(progress * Math.PI) : 0;
-    return `--syl-progress:${fill(progress)};transform:translate3d(0,${(-0.14 * lift).toFixed(3)}em,0) scale(${(1 + 0.018 * lift).toFixed(4)})`;
+    return `--syl-progress:${fill(progress)};transform:translate3d(0,${(-0.12 * lift).toFixed(3)}em,0) scale(${(1 + 0.018 * lift).toFixed(4)})`;
   }
 
   function letterStyle(progress: number, index: number, count: number): string {
@@ -79,7 +66,7 @@
     const head = progress + width * smooth(0.7, 1, progress);
     const near = 1 - clamp01(Math.abs(head - (index + 0.5) / count) / width);
     const lift = progress > 0 && progress < 1 && near > 0 ? smooth(0, 1, near) : 0;
-    return `--letter-progress:${fill(clamp01(progress * count - index))};transform:translate3d(0,${(-0.15 * lift).toFixed(3)}em,0) scale(${(1 + 0.02 * lift).toFixed(4)})`;
+    return `--letter-progress:${fill(clamp01(progress * count - index))};transform:translate3d(0,${(-0.13 * lift).toFixed(3)}em,0)`;
   }
 
   function wordState(progress: number): string {
@@ -105,15 +92,14 @@
   });
 </script>
 
-{#snippet words(items: LyricWord[], extra: string)}
+{#snippet words(items: KaraokeWord[], extra: string)}
   {#each items as word, wordIndex (wordIndex)}
     {@const progress = wordProgress(word, positionMs)}
-    {#if isLetterWord(word)}
+    {#if word.letters}
       {@const letters = Array.from(word.text)}
-      {@const count = letterCount(word.text)}
       <span class="word long {extra} {wordState(progress)}">
         {#each letters as letter, letterIndex (letterIndex)}
-          <span class="letter" style={letterStyle(progress, letterIndex, count)}>{letter}</span>
+          <span class="letter" style={letterStyle(progress, letterIndex, letters.length)}>{letter}</span>
         {/each}
       </span>
     {:else}
@@ -308,15 +294,13 @@
     background: linear-gradient(
       to right,
       var(--bright) calc(var(--syl-progress) * 1%),
-      var(--dim) calc(var(--syl-progress) * 1% + 6%),
+      var(--dim) calc(var(--syl-progress) * 1% + 20%),
       var(--dim) 100%
     );
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
-    transition:
-      --syl-progress 360ms linear,
-      transform 300ms var(--ease);
+    transition: none;
   }
 
   .word:last-child {
@@ -325,7 +309,6 @@
 
   .word.singing {
     will-change: transform;
-    transition: transform 120ms linear;
   }
 
   .word.long {
@@ -342,19 +325,16 @@
     background: linear-gradient(
       to right,
       var(--bright) calc(var(--letter-progress) * 1%),
-      var(--dim) calc(var(--letter-progress) * 1% + 6%),
+      var(--dim) calc(var(--letter-progress) * 1% + 20%),
       var(--dim) 100%
     );
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
-    transition:
-      --letter-progress 360ms linear,
-      transform 420ms cubic-bezier(0.22, 0.61, 0.36, 1);
+    transition: none;
   }
 
   .word.singing .letter {
     will-change: transform;
-    transition: transform 280ms var(--ease);
   }
 </style>

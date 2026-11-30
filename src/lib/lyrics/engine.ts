@@ -20,30 +20,16 @@ export function lineProgress(line: LyricLine, positionMs: number): number {
   return Math.min(1, Math.max(0, (positionMs - line.startMs) / span));
 }
 
-const MIN_SWEEP_MS = 160;
-
-function spanProgress(startMs: number, endMs: number, positionMs: number): number {
-  const span = Math.max(MIN_SWEEP_MS, endMs - startMs);
-  return Math.min(1, Math.max(0, (positionMs - startMs) / span));
-}
-
 export function wordProgress(word: LyricWord, positionMs: number): number {
-  const parts = word.syllables;
-  if (!parts || parts.length < 2) return spanProgress(word.startMs, word.endMs, positionMs);
-  const sizes = parts.map((part) => Math.max(1, Array.from(part.text).length));
-  const total = sizes.reduce((sum, size) => sum + size, 0);
-  let done = 0;
-  for (const [index, part] of parts.entries()) {
-    const size = sizes[index]!;
-    if (positionMs < part.endMs)
-      return (done + size * spanProgress(part.startMs, part.endMs, positionMs)) / total;
-    done += size;
-  }
-  return 1;
+  if (!(word.endMs > word.startMs)) return positionMs >= word.startMs ? 1 : 0;
+  return clamp01((positionMs - word.startMs) / (word.endMs - word.startMs));
 }
 
 const MIN_WORD_MS = 120;
 const MAX_MS_PER_WEIGHT = 650;
+const LEADING_SHARE = 0.9;
+const PHRASE_PACE_SHARE = 0.85;
+const PHRASE_HOLD = 1.15;
 const FUNCTION_WORDS =
   /^(a|an|the|in|on|at|to|of|for|and|but|or|so|if|is|it|as|my|by|he|she|we|me|i|you|y|o|e|u|el|la|los|las|un|una|de|del|al|en|con|por|que|mi|tu|su|se|te|lo|le|no|ni)$/i;
 const VOWEL_RUNS = /[aeiouyáéíóúüäöAEIOUYÁÉÍÓÚÜÄÖ]+/gi;
@@ -58,34 +44,64 @@ function wordWeight(word: string): number {
   return weight;
 }
 
-function timeGroup(
+function sum(values: number[]): number {
+  return values.reduce((total, value) => total + value, 0);
+}
+
+function phrasedWords(
   tokens: string[],
   weights: number[],
+  breaks: boolean[],
   start: number,
-  end: number,
-  isLast: boolean,
+  span: number,
 ): LyricWord[] {
-  const span = Math.max(1, end - start);
-  const total = weights.reduce((sum, value) => sum + value, 0) || 1;
-  const pace = Math.min(MAX_MS_PER_WEIGHT, (span * 0.9) / total);
+  const phrases: number[][] = [[]];
+  tokens.forEach((_, index) => {
+    phrases[phrases.length - 1]!.push(index);
+    if (breaks[index]) phrases.push([]);
+  });
+  const total = sum(weights) || 1;
   const words: LyricWord[] = [];
-  let cursor = start;
-  tokens.forEach((text, index) => {
-    const isGroupEnd = index === tokens.length - 1;
-    const natural = Math.max(MIN_WORD_MS, weights[index]! * pace);
-    const wordEnd = isGroupEnd
-      ? isLast
-        ? end
-        : Math.min(end, Math.max(cursor + natural * 1.15, cursor + MIN_WORD_MS))
-      : cursor + natural;
-    words.push({
-      text,
-      startMs: Math.round(cursor),
-      endMs: Math.round(Math.min(end, Math.max(wordEnd, cursor + MIN_WORD_MS))),
+  let windowStart = start;
+  phrases.forEach((phrase, phraseIndex) => {
+    const phraseWeight = sum(phrase.map((index) => weights[index]!));
+    const isLastPhrase = phraseIndex === phrases.length - 1;
+    const windowSpan = isLastPhrase ? start + span - windowStart : (span * phraseWeight) / total;
+    const pace = Math.min(MAX_MS_PER_WEIGHT, (windowSpan * PHRASE_PACE_SHARE) / phraseWeight);
+    let cursor = windowStart;
+    phrase.forEach((index, position) => {
+      const isPhraseEnd = position === phrase.length - 1;
+      const natural = Math.max(MIN_WORD_MS, weights[index]! * pace);
+      const holdEnd = isLastPhrase
+        ? windowStart + windowSpan
+        : Math.min(windowStart + windowSpan, cursor + natural * PHRASE_HOLD);
+      const end = isPhraseEnd ? Math.max(cursor + MIN_WORD_MS, holdEnd) : cursor + natural;
+      words.push({ text: tokens[index]!, startMs: Math.round(cursor), endMs: Math.round(end) });
+      cursor = end;
     });
-    cursor = wordEnd;
+    windowStart += windowSpan;
   });
   return words;
+}
+
+function evenWords(tokens: string[], weights: number[], start: number, end: number): LyricWord[] {
+  const span = end - start;
+  const leading = weights.slice(0, -1);
+  const sumLeading = sum(leading) || 1;
+  let leadingTime = 0;
+  if (tokens.length > 1) {
+    const sumAll = sumLeading + weights[weights.length - 1]!;
+    leadingTime = Math.min((span * LEADING_SHARE * sumLeading) / sumAll, sumLeading * MAX_MS_PER_WEIGHT);
+  }
+  let cursor = start;
+  return tokens.map((text, index) => {
+    const isLast = index === tokens.length - 1;
+    const from = cursor;
+    cursor = isLast
+      ? end
+      : from + Math.max(MIN_WORD_MS, Math.round((leadingTime * weights[index]!) / sumLeading));
+    return { text, startMs: from, endMs: cursor };
+  });
 }
 
 const HOLD_GAP_MS = 5000;
@@ -108,35 +124,13 @@ export function sungEndMs(line: LyricLine): number {
 
 export function estimateWords(line: LyricLine): LyricWord[] {
   if (line.words && line.words.length > 0) return line.words;
-  line = { ...line, endMs: sungEndMs(line) };
   const tokens = line.text.split(/\s+/).filter(Boolean);
   if (tokens.length === 0) return [];
+  const span = Math.max(1, sungEndMs(line) - line.startMs);
   const weights = tokens.map(wordWeight);
-  const groups: number[][] = [[]];
-  tokens.forEach((token, index) => {
-    groups[groups.length - 1]!.push(index);
-    if (index < tokens.length - 1 && PHRASE_END.test(token)) groups.push([]);
-  });
-  const total = weights.reduce((sum, value) => sum + value, 0) || 1;
-  const span = Math.max(1, line.endMs - line.startMs);
-  const words: LyricWord[] = [];
-  let windowStart = line.startMs;
-  groups.forEach((group, groupIndex) => {
-    const isLast = groupIndex === groups.length - 1;
-    const share = group.reduce((sum, index) => sum + weights[index]!, 0);
-    const windowEnd = isLast ? line.endMs : windowStart + (span * share) / total;
-    words.push(
-      ...timeGroup(
-        group.map((index) => tokens[index]!),
-        group.map((index) => weights[index]!),
-        windowStart,
-        windowEnd,
-        isLast,
-      ),
-    );
-    windowStart = windowEnd;
-  });
-  return words;
+  const breaks = tokens.map((token, index) => index < tokens.length - 1 && PHRASE_END.test(token));
+  if (breaks.some(Boolean)) return phrasedWords(tokens, weights, breaks, line.startMs, span);
+  return evenWords(tokens, weights, line.startMs, line.startMs + span);
 }
 
 export interface VocalSplit {

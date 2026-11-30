@@ -20,13 +20,15 @@
   import { pickAutoLook, readMood } from "./looks/autoLook";
   import { AUTO_LOOK, findLook, letterLooks } from "./looks/catalog";
   import { createClock, resetClock, stepClock } from "./clock";
+  import { backingWords, karaokeWords, stableLineIndex } from "./timeline";
   import LiquidLyrics from "./LiquidLyrics.svelte";
   import LyricFxLayer from "./LyricFxLayer.svelte";
   import type { LyricFxMode } from "@/lib/gl/lyricFx";
   import "./looks.css";
   import "./looks-video.css";
 
-  const LEAD_MS = 220;
+  const LEAD_MS = 200;
+  const HOLD_LINE_MS = 100;
   const STALE_START_MS = 3000;
 
   let positionMs = $state(0);
@@ -42,11 +44,11 @@
   const size = $derived(settingsState.current?.lyrics.size ?? 1);
   const font = $derived(settingsState.current?.lyrics.font ?? "auto");
   const film = $derived(findFilm(chosenLook));
-  const activeIndex = $derived(findActiveLineIndex(lines, positionMs));
+  let activeIndex = $state(-1);
   const activeLine = $derived(activeIndex >= 0 ? lines[activeIndex] : undefined);
   const vocal = $derived(activeLine ? splitVocals(activeLine) : null);
-  const words = $derived(vocal ? estimateWords(vocal.lead) : []);
-  const backing = $derived(vocal?.background ? estimateWords(vocal.background) : []);
+  const words = $derived(vocal ? karaokeWords(vocal.lead, lines[activeIndex + 1]?.startMs) : []);
+  const backing = $derived(vocal?.background ? backingWords(vocal.background) : []);
   const isSingleWord = $derived(look.id === "word-pop");
   const isLiquid = $derived(look.id === "liquid");
   const fxMode = $derived(look.renderer === "webgl" ? (look.id as LyricFxMode) : undefined);
@@ -194,6 +196,7 @@
       }
       if (staleUpdate >= 0 && nowPlaying.updatedAt === staleUpdate) {
         positionMs = 0;
+        activeIndex = -1;
         frame = requestAnimationFrame(tick);
         return;
       }
@@ -202,6 +205,13 @@
       const playing = nowPlaying.isPlaying;
       const ms = stepClock(clock, interpolatedPositionMs(), !playing, now);
       positionMs = ms + (playing ? LEAD_MS : 0);
+      activeIndex = stableLineIndex(
+        lines,
+        findActiveLineIndex(lines, positionMs),
+        activeIndex,
+        positionMs,
+        HOLD_LINE_MS,
+      );
       frame = requestAnimationFrame(tick);
     });
     return () => cancelAnimationFrame(frame);

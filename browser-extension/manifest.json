@@ -3,12 +3,7 @@
   "name": "Noxglow Bridge",
   "version": "0.5.12",
   "description": "Sends now playing from browser players to Noxglow.",
-  "permissions": [
-    "storage",
-    "tabs",
-    "alarms",
-    "scripting"
-  ],
+  "permissions": ["storage", "tabs", "alarms", "scripting"],
   "host_permissions": [
     "*://music.youtube.com/*",
     "*://www.youtube.com/*",
@@ -32,19 +27,12 @@
         "*://music.amazon.es/*",
         "*://music.amazon.co.uk/*"
       ],
-      "js": [
-        "lib/webplaylists.js",
-        "content.js"
-      ],
+      "js": ["lib/webplaylists.js", "content.js"],
       "run_at": "document_idle"
     },
     {
-      "matches": [
-        "*://open.spotify.com/*"
-      ],
-      "js": [
-        "spotify-clock.js"
-      ],
+      "matches": ["*://open.spotify.com/*"],
+      "js": ["spotify-clock.js"],
       "run_at": "document_idle",
       "world": "MAIN"
     }
