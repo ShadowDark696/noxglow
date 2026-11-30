@@ -133,6 +133,11 @@ function keepPlaying() {
 }
 
 async function startPlayback(tabId) {
+  const tab = await chrome.tabs.get(tabId).catch(() => null);
+  if (tab && hostOf(tab.url || "") === "open.spotify.com") {
+    chrome.tabs.sendMessage(tabId, { type: "command", action: "play-first-result" }).catch(() => {});
+    return;
+  }
   wakeIfStuck(tabId);
   try {
     const [injection] = await chrome.scripting.executeScript({
@@ -295,7 +300,8 @@ async function openInNewTab(url) {
 
 async function openInPlayerTab(url, newTab) {
   try {
-    ack("open", newTab ? await openInNewTab(url) : await openUrl(url));
+    const spotify = hostOf(url) === "open.spotify.com";
+    ack("open", newTab && !spotify ? await openInNewTab(url) : await openUrl(url));
   } catch (error) {
     ack("open", `failed: ${String((error && error.message) || error)}`);
     const host = hostOf(url);

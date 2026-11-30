@@ -42,7 +42,8 @@
       "../browser-extension/manifest.json": "browser-extension/manifest.json",
       "../browser-extension/*.js": "browser-extension/",
       "../browser-extension/popup.html": "browser-extension/popup.html",
-      "../browser-extension/lib/*": "browser-extension/lib/"
+      "../browser-extension/lib/*": "browser-extension/lib/",
+      "../browser-extension/icons/*": "browser-extension/icons/"
     }
   },
   "plugins": {

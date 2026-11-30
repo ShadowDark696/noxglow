@@ -1,9 +1,14 @@
 {
   "manifest_version": 3,
   "name": "Noxglow Bridge",
-  "version": "0.5.9",
+  "version": "0.5.12",
   "description": "Sends now playing from browser players to Noxglow.",
-  "permissions": ["storage", "tabs", "alarms", "scripting"],
+  "permissions": [
+    "storage",
+    "tabs",
+    "alarms",
+    "scripting"
+  ],
   "host_permissions": [
     "*://music.youtube.com/*",
     "*://www.youtube.com/*",
@@ -27,12 +32,36 @@
         "*://music.amazon.es/*",
         "*://music.amazon.co.uk/*"
       ],
-      "js": ["lib/webplaylists.js", "content.js"],
+      "js": [
+        "lib/webplaylists.js",
+        "content.js"
+      ],
       "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "*://open.spotify.com/*"
+      ],
+      "js": [
+        "spotify-clock.js"
+      ],
+      "run_at": "document_idle",
+      "world": "MAIN"
     }
   ],
   "action": {
     "default_popup": "popup.html",
-    "default_title": "Noxglow Bridge"
+    "default_title": "Noxglow Bridge",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
   }
 }

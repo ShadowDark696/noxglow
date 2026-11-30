@@ -58,13 +58,27 @@
     return text.startsWith("-") ? -ms : ms;
   };
 
+  const ENGINE_FRESH_MS = 1000;
+
+  const spotifyEngineMs = () => {
+    document.dispatchEvent(new CustomEvent("noxglow-clock"));
+    const data = document.documentElement.dataset;
+    if (data.noxglowClockMs === undefined) return null;
+    const ms = Number(data.noxglowClockMs);
+    const isFresh = Date.now() - Number(data.noxglowClockAt) < ENGINE_FRESH_MS;
+    return isFresh && Number.isFinite(ms) && ms >= 0 ? ms : null;
+  };
+
   const spotifyTiming = () => {
-    const position = clockMs('[data-testid="playback-position"]');
+    const shownPosition = clockMs('[data-testid="playback-position"]');
     const shown = clockMs('[data-testid="playback-duration"]');
-    if (position === null || shown === null) return null;
+    if (shownPosition === null || shown === null) return null;
+    const position = spotifyEngineMs() ?? shownPosition;
     const button = document.querySelector('[data-testid="control-button-playpause"]');
     const label = button ? (button.getAttribute("aria-label") || "").toLowerCase() : "";
-    const playing = label ? label.includes("paus") : navigator.mediaSession.playbackState === "playing";
+    const session = navigator.mediaSession.playbackState;
+    const playing =
+      session === "playing" || session === "paused" ? session === "playing" : label.includes("paus");
     return { position, duration: shown < 0 ? position - shown : shown, playing };
   };
 
@@ -148,9 +162,9 @@
 
   const clickButton = (kind) => {
     const selector = {
-      "play-pause": "#play-pause-button",
-      next: ".next-button",
-      previous: ".previous-button",
+      "play-pause": '#play-pause-button, [data-testid="control-button-playpause"]',
+      next: '.next-button, [data-testid="control-button-skip-forward"]',
+      previous: '.previous-button, [data-testid="control-button-skip-back"]',
     }[kind];
     const direct = selector && document.querySelector(selector);
     if (direct) {
@@ -226,6 +240,21 @@
       element.play().catch(() => {});
     }
     if (tries > 0) setTimeout(() => ensurePlay(tries - 1), 700);
+  };
+
+  const isPlayingNow = () => {
+    const state = readState();
+    return Boolean(state && state.playing);
+  };
+
+  const playFirstResult = (tries) => {
+    const row = document.querySelector('[data-testid="tracklist-row"]');
+    const button = row && row.querySelector("button");
+    if (button) {
+      button.click();
+      return;
+    }
+    if (tries > 0) setTimeout(() => playFirstResult(tries - 1), 500);
   };
 
   const BANDS = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
@@ -448,8 +477,18 @@
       case "ensure-play":
         ensurePlay(15);
         break;
+      case "play":
+        if (source === "spotify-web") {
+          if (!isPlayingNow()) clickButton("play-pause");
+        } else if (element && element.paused) element.play().catch(() => {});
+        break;
       case "pause":
-        if (element) element.pause();
+        if (source === "spotify-web") {
+          if (isPlayingNow()) clickButton("play-pause");
+        } else if (element) element.pause();
+        break;
+      case "play-first-result":
+        playFirstResult(40);
         break;
       case "next":
         clickButton("next");

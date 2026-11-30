@@ -8,6 +8,10 @@ use std::time::Duration;
 use tauri::{AppHandle, Manager};
 
 pub fn play(app: &AppHandle, state: &AppState, track: &Track) -> Result<()> {
+    if track.source == SourceId::Ytmusic && spotify_is_playing_here(state) {
+        let url = spotify_search_url(track)?;
+        return open_in_browser(app, state, &url, track);
+    }
     match track.source {
         SourceId::Local => {
             let path = local::path_for(state, &track.id)
@@ -118,6 +122,26 @@ pub fn play_album(
     crate::sources::open_external(&url)
 }
 
+fn spotify_is_playing_here(state: &AppState) -> bool {
+    state.browser_is_active()
+        && state
+            .now_playing()
+            .track
+            .is_some_and(|track| track.source == SourceId::SpotifyWeb)
+}
+
+fn spotify_search_url(track: &Track) -> Result<String> {
+    let term = format!("{} {}", track.title, track.artist);
+    let mut url = reqwest::Url::parse("https://open.spotify.com/search/")
+        .map_err(|error| AppError::Message(error.to_string()))?;
+    url.path_segments_mut()
+        .map_err(|_| AppError::Message("spotify search url has no path".into()))?
+        .pop_if_empty()
+        .push(term.trim())
+        .push("tracks");
+    Ok(url.to_string())
+}
+
 fn open_in_browser(app: &AppHandle, state: &AppState, url: &str, track: &Track) -> Result<()> {
     if crate::media::browser_bridge::send_open(state, url).is_ok() {
         tracing::info!(title = %track.title, url, "sent to the browser player tab");
@@ -191,4 +215,28 @@ pub fn spawn_monitor(app: AppHandle) {
             }
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn spotify_search_keeps_the_song_in_one_path_segment() {
+        let track = Track {
+            id: "ytmusic:abc".into(),
+            source: SourceId::Ytmusic,
+            title: "California Dreamin'".into(),
+            artist: "The Mamas & The Papas".into(),
+            album: String::new(),
+            artwork_url: None,
+            duration_ms: 0,
+            explicit: false,
+        };
+        let url = spotify_search_url(&track).unwrap();
+        assert_eq!(
+            url,
+            "https://open.spotify.com/search/California%20Dreamin'%20The%20Mamas%20&%20The%20Papas/tracks"
+        );
+    }
 }
