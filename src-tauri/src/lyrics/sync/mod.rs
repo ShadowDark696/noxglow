@@ -47,13 +47,7 @@ pub async fn run(app: &AppHandle, state: &AppState, lyrics: &Lyrics) -> Result<L
     }
     let result = steps(app, state, lyrics)
         .await
-        .map(|(aligned, is_trusted)| {
-            if is_trusted {
-                aligned
-            } else {
-                anchor::keep_lines(lyrics, aligned)
-            }
-        });
+        .map(|(aligned, _is_trusted)| anchor::keep_lines(lyrics, aligned));
     BUSY.store(false, Ordering::SeqCst);
     match &result {
         Ok(_) => report(app, LyricSyncStage::Done, 1.0, None),
