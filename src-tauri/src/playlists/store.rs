@@ -41,7 +41,20 @@ fn init_schema(connection: &Connection) -> Result<()> {
              path TEXT NOT NULL,
              payload TEXT NOT NULL,
              added_at INTEGER NOT NULL
-         );",
+         );
+         CREATE TABLE IF NOT EXISTS play_history (
+             id INTEGER PRIMARY KEY AUTOINCREMENT,
+             track_id TEXT NOT NULL,
+             title TEXT NOT NULL,
+             artist TEXT NOT NULL,
+             album TEXT NOT NULL,
+             source TEXT NOT NULL,
+             duration_ms INTEGER NOT NULL,
+             listened_ms INTEGER NOT NULL,
+             started_at INTEGER NOT NULL
+         );
+         CREATE INDEX IF NOT EXISTS play_history_started ON play_history(started_at);
+         CREATE INDEX IF NOT EXISTS play_history_track ON play_history(track_id);",
     )?;
     let has_payload = connection
         .prepare("SELECT payload FROM likes LIMIT 0")

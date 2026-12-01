@@ -99,6 +99,7 @@ pub fn run() {
             commands::media::liked_tracks,
             commands::media::history_list,
             commands::media::history_clear,
+            commands::media::history_stats,
             commands::art::cover_palette,
             commands::audio::analyze_track,
             sources::library::scan_library,

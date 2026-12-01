@@ -31,11 +31,20 @@ pub fn record(state: &AppState, track: &Track) -> Result<()> {
     Ok(())
 }
 
-pub fn list(state: &AppState, limit: u32) -> Result<Vec<HistoryEntry>> {
+pub fn list(
+    state: &AppState,
+    limit: u32,
+    page: u32,
+    filter: Option<&str>,
+) -> Result<Vec<HistoryEntry>> {
     let connection = state.db()?;
-    let mut statement =
-        connection.prepare("SELECT payload, played_at FROM history ORDER BY id DESC LIMIT ?1")?;
-    let rows = statement.query_map([limit], |row| {
+    let mut statement = connection.prepare(
+        "SELECT payload, played_at FROM history
+         WHERE (?1 = '' OR payload LIKE '%' || ?1 || '%')
+         ORDER BY id DESC LIMIT ?2 OFFSET ?3",
+    )?;
+    let needle = filter.unwrap_or_default().to_lowercase();
+    let rows = statement.query_map(rusqlite::params![needle, limit, page * limit], |row| {
         Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
     })?;
     let mut entries = Vec::new();

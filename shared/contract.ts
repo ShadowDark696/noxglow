@@ -359,6 +359,30 @@ export interface HistoryEntry {
   playedAt: number;
 }
 
+export type HistoryRange = "week" | "month" | "all";
+
+export interface TrackCount {
+  id: string;
+  title: string;
+  artist: string;
+  listens: number;
+  minutes: number;
+}
+
+export interface SourceCount {
+  source: string;
+  listens: number;
+  minutes: number;
+}
+
+export interface HistoryStats {
+  listens: number;
+  minutes: number;
+  topTracks: TrackCount[];
+  topArtists: TrackCount[];
+  topSources: SourceCount[];
+}
+
 export interface Conflict {
   here: string;
   there: string;
@@ -500,8 +524,12 @@ export interface CommandMap {
   set_repeat: { args: { value: RepeatMode }; result: void };
   like: { args: { track: Track }; result: boolean };
   liked_tracks: { args: void; result: Track[] };
-  history_list: { args: { limit: number }; result: HistoryEntry[] };
-  history_clear: { args: void; result: void };
+  history_list: {
+    args: { limit?: number; page?: number; filter?: string };
+    result: HistoryEntry[];
+  };
+  history_clear: { args: { before?: number | null }; result: number };
+  history_stats: { args: { range: HistoryRange }; result: HistoryStats };
   search: { args: { query: string; source: SourceId }; result: SearchResult };
   cover_palette: { args: { imagePath: string }; result: CoverPalette };
   analyze_track: { args: { path: string }; result: TrackAnalysis };

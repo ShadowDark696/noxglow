@@ -3,7 +3,7 @@ use crate::contract::{
     Track, WallpaperMedia,
 };
 use std::sync::OnceLock;
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 
 static MAIN: OnceLock<AppHandle> = OnceLock::new();
 
@@ -44,6 +44,11 @@ pub fn emit(app: &AppHandle, event: Event) {
 }
 
 fn deliver(app: &AppHandle, event: Event) {
+    if let Event::NowPlaying(playing) = &event {
+        if let Some(state) = app.try_state::<std::sync::Arc<crate::state::AppState>>() {
+            crate::playlists::plays::observe_now_playing(state.inner(), playing.clone());
+        }
+    }
     let (name, payload) = event.into_parts();
     crate::tv::publish(name, &payload);
     if let Err(error) = app.emit(name, payload) {
