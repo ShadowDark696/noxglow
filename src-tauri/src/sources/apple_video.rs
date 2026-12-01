@@ -252,3 +252,31 @@ pub async fn artwork(client: &reqwest::Client, track: &Track) -> Option<String> 
     }
     None
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn primary_artist_cuts_collaborators() {
+        assert_eq!(primary_artist("Tove Lo y Grand Theft Auto VI"), "Tove Lo");
+        assert_eq!(primary_artist("A & B"), "A");
+        assert_eq!(primary_artist("Solo Artist"), "Solo Artist");
+    }
+
+    #[test]
+    fn song_parts_split_artist_from_title() {
+        let track = Track {
+            id: "x".into(),
+            source: crate::contract::SourceId::Ytmusic,
+            title: "Artist - Song".into(),
+            artist: "Artist".into(),
+            album: String::new(),
+            artwork_url: None,
+            duration_ms: 0,
+            explicit: false,
+        };
+        let parts = song_parts(&track);
+        assert!(parts.contains(&("artist".into(), "song".into())));
+    }
+}

@@ -30,3 +30,27 @@ pub fn clear() {
         raised.clear();
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn same_conflict_is_raised_once() {
+        clear();
+        if let Ok(mut kept) = KEPT.lock() {
+            kept.clear();
+        }
+        assert!(should_raise("spotify"));
+        assert!(!should_raise("spotify"));
+    }
+
+    #[test]
+    fn kept_source_never_raises_again() {
+        clear();
+        assert!(should_raise("apple"));
+        keep_both();
+        clear();
+        assert!(!should_raise("apple"));
+    }
+}
