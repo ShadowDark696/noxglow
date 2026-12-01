@@ -303,5 +303,21 @@
   "clearCache": "Limpiar",
   "mainDisplay": "Pantalla principal",
   "shareEdge": "Luces al transmitir",
-  "shareEdgeHint": "Dibuja las luces también dentro de la ventana de Noxglow para que se vean al compartirla en Discord. Usa un poco más de GPU."
+  "shareEdgeHint": "Dibuja las luces también dentro de la ventana de Noxglow para que se vean al compartirla en Discord. Usa un poco más de GPU.",
+  "historyRecent": "Recientes",
+  "historyStats": "Estadísticas",
+  "historyWeek": "Semana",
+  "historyMonth": "Mes",
+  "historyAll": "Todo",
+  "historyListens": "escuchas",
+  "historyMinutes": "minutos escuchados",
+  "historyTopTracks": "Canciones más escuchadas",
+  "historyTopArtists": "Artistas más escuchados",
+  "historyTopSources": "Dónde escuchas",
+  "historyNoStats": "Todavía no hay escuchas en este rango. Una escucha cuenta después de la mitad de la canción.",
+  "lyricOffset": "Desfase de la letra",
+  "lyricOffsetReset": "Reiniciar",
+  "lyricOffsetHint": "Arrastra a la derecha si la letra va adelantada, a la izquierda si va atrasada. Se guarda para esta canción.",
+  "lyricDoubtful": "Los tiempos de esta letra no parecen coincidir con esta versión de la canción.",
+  "lyricDoubtfulSync": "Sincronizar por voz"
 }

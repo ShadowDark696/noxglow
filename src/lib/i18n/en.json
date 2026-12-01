@@ -303,5 +303,21 @@
   "clearCache": "Clear",
   "mainDisplay": "Main screen",
   "shareEdge": "Lights when streaming",
-  "shareEdgeHint": "Also draws the lights inside the Noxglow window so they show when you share it on Discord. Uses a bit more GPU."
+  "shareEdgeHint": "Also draws the lights inside the Noxglow window so they show when you share it on Discord. Uses a bit more GPU.",
+  "historyRecent": "Recent",
+  "historyStats": "Stats",
+  "historyWeek": "Week",
+  "historyMonth": "Month",
+  "historyAll": "All",
+  "historyListens": "listens",
+  "historyMinutes": "minutes listened",
+  "historyTopTracks": "Top songs",
+  "historyTopArtists": "Top artists",
+  "historyTopSources": "Where you listen",
+  "historyNoStats": "Nothing counted in this range yet. A listen counts after half the song.",
+  "lyricOffset": "Lyrics timing",
+  "lyricOffsetReset": "Reset",
+  "lyricOffsetHint": "Drag right if the lyrics come too early, left if they come late. Saved for this song.",
+  "lyricDoubtful": "The timing of these lyrics looks off for this version of the song.",
+  "lyricDoubtfulSync": "Sync by voice"
 }

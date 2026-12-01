@@ -17,6 +17,7 @@
   import { nowPlaying } from "@/lib/stores/nowPlaying.svelte";
   import { closePanel } from "@/lib/stores/ui.svelte";
   import Icon from "@/lib/ui/Icon.svelte";
+  import OffsetNudge from "./OffsetNudge.svelte";
 
   let query = $state("");
   let results = $state<Lyrics[]>([]);
@@ -249,6 +250,18 @@
       </button>
     </div>
   {/if}
+  {#if lyricsState.current?.timingDoubtful && !working && !asking}
+    {@const doubtful = lyricsState.current}
+    <div class="share">
+      <p>{t("lyricDoubtful")}</p>
+      <button type="button" class="primary" onclick={() => requestSync($state.snapshot(doubtful))}>
+        {t("lyricDoubtfulSync")}
+      </button>
+    </div>
+  {/if}
+  {#if nowPlaying.track && lyricsState.current?.synced}
+    <OffsetNudge />
+  {/if}
   <ul>
     {#if loading}
       <li class="state">…</li>
@@ -367,9 +380,9 @@
   }
 
   .finder {
-    display: grid;
+    display: flex;
+    flex-direction: column;
     gap: 10px;
-    grid-template-rows: auto auto auto 1fr;
     width: min(560px, 92vw);
     max-height: min(520px, 80vh);
     padding: 14px;
@@ -394,6 +407,7 @@
 
   ul {
     display: grid;
+    flex: 1 1 auto;
     align-content: start;
     gap: 4px;
     min-height: 0;

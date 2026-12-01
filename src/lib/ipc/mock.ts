@@ -51,6 +51,7 @@ let mockIntegrations: IntegrationsReady = {
   discordAppId: "",
 };
 let upNextMock: Track[] = mockTracks.slice(1);
+let mockOffset = 0;
 
 const stickerArt = `data:image/svg+xml,${encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240"><circle cx="120" cy="120" r="112" fill="#ffcf6b"/><circle cx="86" cy="98" r="13" fill="#231f20"/><circle cx="154" cy="98" r="13" fill="#231f20"/><path d="M74 154c28 28 64 28 92 0" stroke="#231f20" stroke-width="12" fill="none" stroke-linecap="round"/></svg>',
@@ -226,6 +227,33 @@ export async function mockInvoke<K extends keyof CommandMap>(
     },
     history_list: () => mockTracks.map((track, index) => ({ track, playedAt: Date.now() - index * 240_000 })),
     history_clear: () => undefined,
+    history_stats: () => ({
+      listens: 42,
+      minutes: 151,
+      topTracks: mockTracks.slice(0, 5).map((track, index) => ({
+        id: track.id,
+        title: track.title,
+        artist: track.artist,
+        listens: 12 - index * 2,
+        minutes: 40 - index * 6,
+      })),
+      topArtists: mockTracks.slice(0, 4).map((track, index) => ({
+        id: track.artist,
+        title: track.artist,
+        artist: track.artist,
+        listens: 15 - index * 3,
+        minutes: 52 - index * 9,
+      })),
+      topSources: [
+        { source: "ytmusic", listens: 30, minutes: 104 },
+        { source: "spotify", listens: 9, minutes: 35 },
+        { source: "local", listens: 3, minutes: 12 },
+      ],
+    }),
+    lyrics_offset_get: () => mockOffset,
+    lyrics_offset_set: () => {
+      mockOffset = Number(input.ms ?? 0);
+    },
     lyrics_search: () => [mockLyrics, { ...mockLyrics, synced: false, source: "genius" }],
     lyrics_apply: () => emit("lyrics", input.lyrics ?? null),
     lyrics_sync: async () => {

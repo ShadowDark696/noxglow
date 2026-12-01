@@ -81,6 +81,11 @@ export const like = (track: CommandMap["like"]["args"]["track"]) => invoke("like
 export const likedTracks = () => invoke("liked_tracks");
 export const historyList = (limit = 100) => invoke("history_list", { limit });
 export const historyClear = (before: number | null = null) => invoke("history_clear", { before });
+export const historyStats = (range: CommandMap["history_stats"]["args"]["range"]) =>
+  invoke("history_stats", { range });
+export const lyricsOffsetGet = (trackKey: string) => invoke("lyrics_offset_get", { trackKey });
+export const lyricsOffsetSet = (trackKey: string, ms: number) =>
+  invoke("lyrics_offset_set", { trackKey, ms });
 export const sleepTimer = (minutes: number | null) => invoke("sleep_timer", { minutes });
 export const listPlaylists = () => invoke("playlists_list");
 export const savePlaylist = (playlist: CommandMap["playlist_save"]["args"]["playlist"]) =>
