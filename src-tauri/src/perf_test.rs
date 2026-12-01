@@ -96,3 +96,49 @@ fn perf_scan_library_and_analyze_track() {
     );
     std::fs::remove_dir_all(&root).ok();
 }
+
+#[test]
+#[ignore]
+fn perf_soak_thirty_minutes_accelerated() {
+    use crate::contract::Track;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Arc;
+    let songs = Arc::new(AtomicUsize::new(0));
+    let rounds = 1800;
+    for round in 0..rounds {
+        let track = Track {
+            id: format!("song-{}", round % 50),
+            source: crate::contract::SourceId::Local,
+            title: format!("Song {round}"),
+            artist: "Soak".into(),
+            album: String::new(),
+            artwork_url: None,
+            duration_ms: 180_000,
+            explicit: false,
+        };
+        songs.fetch_add(1, Ordering::Relaxed);
+        let key = crate::lyrics::cache::key_for(&track.artist, &track.title, track.duration_ms);
+        assert!(key.starts_with("v8|"));
+        let mut lyrics = crate::contract::Lyrics {
+            synced: true,
+            lines: vec![crate::contract::LyricLine {
+                start_ms: 0,
+                end_ms: 1000,
+                text: "la".into(),
+                words: None,
+                agent: None,
+                background: None,
+            }],
+            source: "soak".into(),
+            timing_doubtful: None,
+        };
+        crate::lyrics::cache::apply_offset(&mut lyrics, 100);
+        assert_eq!(lyrics.lines[0].start_ms, 100);
+        let mut queue = crate::queue::Queue::default();
+        queue.add(track.clone(), false);
+        queue.add(track.clone(), false);
+        assert!(queue.take_next().is_some());
+    }
+    assert_eq!(songs.load(Ordering::Relaxed), rounds);
+    println!("soak_rounds={rounds} songs=50");
+}
