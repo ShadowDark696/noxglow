@@ -4,6 +4,7 @@
   import Backdrop from "@/lib/gl/Backdrop.svelte";
   import ShareEdge from "@/lib/gl/ShareEdge.svelte";
   import { applyGlassSettings } from "@/lib/glass/glassContext";
+  import AutoVoiceSync from "@/lib/player/AutoVoiceSync.svelte";
   import ConflictPrompt from "@/lib/player/ConflictPrompt.svelte";
   import DesignHost from "@/lib/player/DesignHost.svelte";
   import GuestInbox from "@/lib/player/GuestInbox.svelte";
@@ -85,6 +86,7 @@
     <QueueRescue />
     <WelcomeTour />
   </main>
+  <AutoVoiceSync />
 {/if}
 
 <style>

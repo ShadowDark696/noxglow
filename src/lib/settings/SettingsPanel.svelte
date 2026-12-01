@@ -4,6 +4,7 @@
   import { openLogs } from "@/lib/ipc/client";
   import { t } from "@/lib/i18n/index.svelte";
   import PlaylistsPanel from "@/lib/player/PlaylistsPanel.svelte";
+  import { autoSync, setAutoSync } from "@/lib/stores/autoSync.svelte";
   import { patchSettings, settingsState } from "@/lib/stores/settings.svelte";
   import { ui } from "@/lib/stores/ui.svelte";
   import Icon, { type IconName } from "@/lib/ui/Icon.svelte";
@@ -17,6 +18,7 @@
   import ShareEdgeToggle from "./ShareEdgeToggle.svelte";
   import ShortcutsPanel from "./ShortcutsPanel.svelte";
   import StickersPanel from "./StickersPanel.svelte";
+  import SwitchBlock from "./SwitchBlock.svelte";
   import ProviderOrder from "./ProviderOrder.svelte";
   import TranslateNote from "./TranslateNote.svelte";
   import UpdateButton from "./UpdateButton.svelte";
@@ -183,6 +185,12 @@
             <button class="logs" onclick={() => openLogs()}>{t("openLogs")}</button>
           {/if}
           {#if section.id === "lyrics"}
+            <SwitchBlock
+              title={t("lyricAutoSync")}
+              hint={t("lyricAutoSyncHint")}
+              checked={autoSync.on}
+              onchange={setAutoSync}
+            />
             <TranslateNote />
             <ProviderOrder />
           {/if}

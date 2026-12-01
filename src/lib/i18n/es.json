@@ -319,5 +319,8 @@
   "lyricOffsetReset": "Reiniciar",
   "lyricOffsetHint": "Arrastra a la derecha si la letra va adelantada, a la izquierda si va atrasada. Se guarda para esta canción.",
   "lyricDoubtful": "Los tiempos de esta letra no parecen coincidir con esta versión de la canción.",
-  "lyricDoubtfulSync": "Sincronizar por voz"
+  "lyricDoubtfulSync": "Sincronizar por voz",
+  "lyricAutoSync": "Corregir tiempos de la letra por voz",
+  "lyricAutoSyncHint": "Cuando los tiempos de la letra no cuadran con la canción, Noxglow la escucha y los corrige solo. Usa algo de CPU unos segundos y solo funciona si el modelo de voz ya está descargado.",
+  "lyricAutoSyncBusy": "Corrigiendo los tiempos por voz…"
 }

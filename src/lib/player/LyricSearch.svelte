@@ -13,6 +13,7 @@
     searchLyrics,
     syncLyrics,
   } from "@/lib/ipc/client";
+  import { autoSync } from "@/lib/stores/autoSync.svelte";
   import { lyricsState } from "@/lib/stores/lyrics.svelte";
   import { nowPlaying } from "@/lib/stores/nowPlaying.svelte";
   import { closePanel } from "@/lib/stores/ui.svelte";
@@ -253,10 +254,12 @@
   {#if lyricsState.current?.timingDoubtful && !working && !asking}
     {@const doubtful = lyricsState.current}
     <div class="share">
-      <p>{t("lyricDoubtful")}</p>
-      <button type="button" class="primary" onclick={() => requestSync($state.snapshot(doubtful))}>
-        {t("lyricDoubtfulSync")}
-      </button>
+      <p>{autoSync.busy ? t("lyricAutoSyncBusy") : t("lyricDoubtful")}</p>
+      {#if !autoSync.busy}
+        <button type="button" class="primary" onclick={() => requestSync($state.snapshot(doubtful))}>
+          {t("lyricDoubtfulSync")}
+        </button>
+      {/if}
     </div>
   {/if}
   {#if nowPlaying.track && lyricsState.current?.synced}

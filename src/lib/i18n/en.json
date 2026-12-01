@@ -319,5 +319,8 @@
   "lyricOffsetReset": "Reset",
   "lyricOffsetHint": "Drag right if the lyrics come too early, left if they come late. Saved for this song.",
   "lyricDoubtful": "The timing of these lyrics looks off for this version of the song.",
-  "lyricDoubtfulSync": "Sync by voice"
+  "lyricDoubtfulSync": "Sync by voice",
+  "lyricAutoSync": "Fix lyrics timing by voice",
+  "lyricAutoSyncHint": "When the lyrics timing doesn't match the song, Noxglow listens to it and fixes it on its own. Uses some CPU for a few seconds and only runs if the voice model is already downloaded.",
+  "lyricAutoSyncBusy": "Fixing the timing by voice…"
 }
