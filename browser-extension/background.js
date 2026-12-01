@@ -89,9 +89,32 @@ async function likeTab(tabId, liked) {
 
 const DRIVEN = { volume: "volume", "play-pause": null, pause: null, seek: "positionMs" };
 
+async function keepTabPinned(tab) {
+  if (!tab || !tab.id) return;
+  chrome.tabs.update(tab.id, { autoDiscardable: false }).catch(() => {});
+}
+
+async function releaseTab(tabId) {
+  if (!tabId) return;
+  chrome.tabs.update(tabId, { autoDiscardable: true }).catch(() => {});
+}
+
+async function reloadDiscarded(tab) {
+  if (!tab || !tab.id || !tab.discarded) return false;
+  await chrome.tabs.reload(tab.id).catch(() => {});
+  for (let wait = 0; wait < 20; wait += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    const fresh = await chrome.tabs.get(tab.id).catch(() => null);
+    if (!fresh || !fresh.discarded) return true;
+  }
+  return false;
+}
+
 async function sendToPlayerTab(payload) {
   const target = await findPlayerTab((tabHost) => PLAYER_HOSTS.includes(tabHost));
   if (!target || !target.id) return;
+  await reloadDiscarded(target);
+  await keepTabPinned(target);
   if (payload.action === "like" && hostOf(target.url || "") === "music.youtube.com") {
     likeTab(target.id, payload.liked !== false);
     return;
@@ -582,6 +605,7 @@ function ownsSession(tabId, payload) {
   const isNewer = Boolean(owner) && startedAt > (owner.startedAt || 0);
   if (playing && (ownerIdle || isNewer)) {
     ownerTab = tabId;
+    keepTabPinned({ id: tabId });
     return true;
   }
   return false;
@@ -598,6 +622,7 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   }
   lastSessions.delete(tabId);
   tabStates.delete(tabId);
+  releaseTab(tabId);
   if (ownerTab === tabId) ownerTab = NoxglowCore.nextOwnerTab(tabStates, tabId);
 });
 
@@ -616,23 +641,19 @@ chrome.runtime.onInstalled.addListener(() => {
 chrome.runtime.onStartup.addListener(() => connect());
 chrome.alarms.create("noxglow-wake", { periodInMinutes: 0.5 });
 chrome.alarms.onAlarm.addListener((alarm) => {
-  if (alarm.name === "noxglow-wake") connect();
-});
-connect();
-setInterval(() => {
+  if (alarm.name !== "noxglow-wake") return;
   if (socket && socket.readyState === 1) {
-    if (NoxglowCore.isStale(lastSeen, Date.now(), NoxglowCore.HEARTBEAT_TIMEOUT_MS)) {
-      dropSocket();
-      connect();
-      return;
-    }
     try {
       socket.send(JSON.stringify({ type: "ping" }));
-    } catch {}
+    } catch {
+      dropSocket();
+      connect();
+    }
     return;
   }
   if (!socket) connect();
-}, NoxglowCore.HEARTBEAT_MS);
+});
+connect();
 
 async function sendWebPlaylists() {
   const send = (message) => {
