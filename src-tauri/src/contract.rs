@@ -925,6 +925,24 @@ pub struct RemoteInfo {
     pub online: bool,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TvDevice {
+    pub name: String,
+    pub host: String,
+    pub has_debugging: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum TvCastStatus {
+    Playing,
+    NeedsApproval,
+    NoAdb,
+    Unreachable,
+    Failed,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "kebab-case")]
 pub enum GuestMode {

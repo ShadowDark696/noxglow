@@ -419,6 +419,14 @@ export interface RemoteInfo {
   online: boolean;
 }
 
+export interface TvDevice {
+  name: string;
+  host: string;
+  hasDebugging: boolean;
+}
+
+export type TvCastStatus = "playing" | "needs-approval" | "no-adb" | "unreachable" | "failed";
+
 export type GuestMode = "queue" | "approve" | "control";
 
 export interface GuestSettings {
@@ -545,6 +553,9 @@ export interface CommandMap {
   install_update: { args: void; result: boolean };
   curtain_toggle: { args: void; result: boolean };
   remote_info: { args: void; result: RemoteInfo };
+  tv_scan: { args: void; result: TvDevice[] };
+  tv_cast: { args: { host: string }; result: TvCastStatus };
+  tv_stop: { args: { host: string }; result: void };
   guest_link_start: { args: void; result: GuestLink };
   guest_link_stop: { args: void; result: GuestLink };
   guest_link_status: { args: void; result: GuestLink };

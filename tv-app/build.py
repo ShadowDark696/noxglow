@@ -9,7 +9,10 @@ from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "build"
-SDK = Path(os.environ.get("ANDROID_HOME") or Path(os.environ["LOCALAPPDATA"]) / "Android" / "Sdk")
+SDK = Path(
+    os.environ.get("ANDROID_HOME")
+    or Path(os.environ["LOCALAPPDATA"]) / "Android" / "Sdk"
+)
 TOOLS = SDK / "build-tools" / "36.0.0"
 PLATFORM = SDK / "platforms" / "android-34" / "android.jar"
 ICON = ROOT.parent / "src-tauri" / "icons" / "app-icon-1024.png"
@@ -31,7 +34,9 @@ def draw_images(drawables: Path) -> None:
     mark = icon.resize((96, 96), Image.LANCZOS)
     banner.alpha_composite(mark, (24, 42))
     font = ImageFont.truetype(str(FONT), 34)
-    ImageDraw.Draw(banner).text((132, 66), "Noxglow", font=font, fill=(244, 241, 255, 255))
+    ImageDraw.Draw(banner).text(
+        (132, 66), "Noxglow", font=font, fill=(244, 241, 255, 255)
+    )
     banner.save(drawables / "banner.png")
 
 
@@ -90,11 +95,31 @@ def build() -> Path:
     )
     classes = work / "classes"
     sources = sorted(str(path) for path in (ROOT / "src").rglob("*.java"))
-    run("javac", "-source", "8", "-target", "8", "-bootclasspath", PLATFORM, "-d", classes, *sources)
+    run(
+        "javac",
+        "-source",
+        "8",
+        "-target",
+        "8",
+        "-bootclasspath",
+        PLATFORM,
+        "-d",
+        classes,
+        *sources,
+    )
     dex = work / "dex"
     dex.mkdir()
     compiled = sorted(str(path) for path in classes.rglob("*.class"))
-    run(TOOLS / "d8.bat", "--lib", PLATFORM, "--min-api", "21", "--output", dex, *compiled)
+    run(
+        TOOLS / "d8.bat",
+        "--lib",
+        PLATFORM,
+        "--min-api",
+        "21",
+        "--output",
+        dex,
+        *compiled,
+    )
     unaligned = work / "unaligned.apk"
     shutil.copy(work / "base.apk", unaligned)
     with zipfile.ZipFile(unaligned, "a", zipfile.ZIP_DEFLATED) as apk:
@@ -115,6 +140,7 @@ def build() -> Path:
         final,
         aligned,
     )
+    shutil.copy(final, ROOT.parent / "src-tauri" / "resources" / "NoxglowTV.apk")
     return final
 
 

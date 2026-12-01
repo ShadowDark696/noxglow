@@ -184,6 +184,10 @@ async fn qr(State(remote): State<Remote>, Query(auth): Query<Auth>) -> impl Into
     }
 }
 
+pub fn tv_url(app: &AppHandle) -> String {
+    format!("http://{}:{PORT}/tv?token={}", lan_ip(), read_token(app))
+}
+
 pub fn info(app: &AppHandle) -> RemoteInfo {
     let url = format!("http://{}:{PORT}/?token={}", lan_ip(), read_token(app));
     let qr = qrcode::QrCode::new(url.as_bytes())
@@ -210,7 +214,7 @@ pub fn info(app: &AppHandle) -> RemoteInfo {
     RemoteInfo { url, qr, online }
 }
 
-fn lan_ip() -> String {
+pub(crate) fn lan_ip() -> String {
     UdpSocket::bind("0.0.0.0:0")
         .and_then(|socket| {
             socket.connect("8.8.8.8:80")?;

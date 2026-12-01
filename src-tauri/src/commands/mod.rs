@@ -16,4 +16,5 @@ pub mod search;
 pub mod settings;
 pub mod stickers;
 pub mod system;
+pub mod tv;
 pub mod update;
