@@ -3,13 +3,47 @@ use crate::error::Result;
 use crate::state::{now_ms, AppState};
 use std::path::Path;
 
-fn is_genius_junk(payload: &str) -> bool {
-    let lower = payload.to_ascii_lowercase();
-    lower.contains("genius")
-        && (lower.contains("contributors")
-            || lower.contains("translations")
-            || lower.contains("lyrics\\u0022")
-            || lower.contains("tracklist"))
+const JUNK_LINES: [&str; 5] = [
+    "contributors",
+    "translations",
+    "tracklist",
+    "lyrics",
+    "traducciones",
+];
+
+fn title_from_key(key: &str) -> String {
+    key.split('|').nth(2).unwrap_or_default().to_string()
+}
+
+fn looks_like_page_header(line: &str, title: &str) -> bool {
+    let lower = line.trim().to_ascii_lowercase();
+    let words = lower.split_whitespace().count();
+    if lower.is_empty() || words > 6 {
+        return false;
+    }
+    if JUNK_LINES.iter().any(|word| lower == *word) {
+        return true;
+    }
+    if lower.contains("contributors") || lower.contains("read more") {
+        return true;
+    }
+    let titled = format!("{title} lyrics").trim().to_lowercase();
+    !title.is_empty() && lower == titled
+}
+
+fn is_genius_junk(key: &str, payload: &str) -> bool {
+    let Ok(lyrics) = serde_json::from_str::<Lyrics>(payload) else {
+        return false;
+    };
+    if !lyrics.source.to_ascii_lowercase().starts_with("genius") {
+        return false;
+    }
+    let title = title_from_key(key);
+    lyrics
+        .lines
+        .iter()
+        .take(3)
+        .any(|line| looks_like_page_header(&line.text, &title))
 }
 
 pub(crate) fn purge_genius_junk(connection: &rusqlite::Connection) -> Result<usize> {
@@ -20,7 +54,7 @@ pub(crate) fn purge_genius_junk(connection: &rusqlite::Connection) -> Result<usi
     let mut keys = Vec::new();
     for row in rows {
         let (key, payload) = row?;
-        if is_genius_junk(&payload) {
+        if is_genius_junk(&key, &payload) {
             keys.push(key);
         }
     }
@@ -183,6 +217,104 @@ mod tests {
             .query_row("SELECT COUNT(*) FROM lyrics_cache", [], |row| row.get(0))
             .expect("count");
         assert_eq!(rows, 0);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    fn payload(source: &str, lines: &[&str]) -> String {
+        let lyrics = Lyrics {
+            synced: false,
+            lines: lines
+                .iter()
+                .map(|text| crate::contract::LyricLine {
+                    start_ms: 0,
+                    end_ms: 0,
+                    text: (*text).to_string(),
+                    words: None,
+                    agent: None,
+                    background: None,
+                })
+                .collect(),
+            source: source.into(),
+            timing_doubtful: None,
+        };
+        serde_json::to_string(&lyrics).expect("payload")
+    }
+
+    #[test]
+    fn genius_page_headers_are_junk() {
+        let key = "v8|aurora|holiday|200";
+        assert!(is_genius_junk(
+            key,
+            &payload(
+                "genius:Aurora",
+                &["44 Contributors", "Translations", "Holiday Lyrics"]
+            )
+        ));
+        assert!(is_genius_junk(
+            key,
+            &payload("genius:Aurora", &["Holiday Lyrics", "First real line"])
+        ));
+        assert!(is_genius_junk(
+            key,
+            &payload("genius:Aurora", &["Translations"])
+        ));
+    }
+
+    #[test]
+    fn real_genius_lyrics_survive_the_purge() {
+        let key = "v8|aurora|holiday|200";
+        assert!(!is_genius_junk(
+            key,
+            &payload(
+                "genius:Aurora",
+                &["I wrote these lyrics in a notebook", "Second line"]
+            )
+        ));
+        assert!(!is_genius_junk(
+            key,
+            &payload("genius:Aurora", &["Holiday", "I remember when"])
+        ));
+    }
+
+    #[test]
+    fn other_providers_are_never_purged() {
+        let key = "v8|aurora|holiday|200";
+        assert!(!is_genius_junk(
+            key,
+            &payload("lrclib:Aurora", &["44 Contributors", "Translations"])
+        ));
+    }
+
+    #[test]
+    fn a_purge_removes_only_the_junk_rows() {
+        let dir =
+            std::env::temp_dir().join(format!("noxglow-purge-{}", uuid::Uuid::new_v4().simple()));
+        std::fs::create_dir_all(&dir).expect("temp dir");
+        let db = dir.join("cache.db");
+        let connection = rusqlite::Connection::open(&db).expect("db");
+        connection
+            .execute_batch("CREATE TABLE lyrics_cache (key TEXT PRIMARY KEY, payload TEXT NOT NULL, fetched_at INTEGER NOT NULL);")
+            .expect("schema");
+        let junk = payload("genius:Aurora", &["44 Contributors", "Holiday Lyrics"]);
+        let good = payload("genius:Aurora", &["Holiday", "I remember when"]);
+        connection
+            .execute(
+                "INSERT INTO lyrics_cache (key, payload, fetched_at) VALUES (?1, ?2, 0)",
+                rusqlite::params!["v8|aurora|holiday|200", junk],
+            )
+            .expect("junk row");
+        connection
+            .execute(
+                "INSERT INTO lyrics_cache (key, payload, fetched_at) VALUES (?1, ?2, 0)",
+                rusqlite::params!["v8|aurora|runaway|300", good],
+            )
+            .expect("good row");
+        let removed = purge_genius_junk(&connection).expect("purge");
+        assert_eq!(removed, 1);
+        let left: i64 = connection
+            .query_row("SELECT COUNT(*) FROM lyrics_cache", [], |row| row.get(0))
+            .expect("count");
+        assert_eq!(left, 1);
         let _ = std::fs::remove_dir_all(dir);
     }
 

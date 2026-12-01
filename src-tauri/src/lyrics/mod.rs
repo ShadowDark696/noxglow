@@ -35,10 +35,6 @@ pub async fn publish(app: &AppHandle, state: &AppState, track: &Track, generatio
         }
         return;
     };
-    let offset = cache::get_offset(state, &key);
-    if offset != 0 {
-        cache::apply_offset(&mut value, offset);
-    }
     if let Some(target) = settings.lyrics.translate.as_deref() {
         if translate::configured(&settings) && translate::valid_target(target) {
             value.lines =
@@ -47,8 +43,25 @@ pub async fn publish(app: &AppHandle, state: &AppState, track: &Track, generatio
         }
     }
     if state.is_current(generation) {
-        events::emit(app, Event::Lyrics(Some(value)));
+        deliver(app, state, track, value);
     }
+}
+
+pub fn prepared(state: &AppState, track: &Track, mut lyrics: Lyrics) -> Lyrics {
+    let offset = cache::get_offset(
+        state,
+        &cache::key_for(&track.artist, &track.title, track.duration_ms),
+    );
+    if offset != 0 {
+        cache::apply_offset(&mut lyrics, offset);
+    }
+    lyrics
+}
+
+pub fn deliver(app: &AppHandle, state: &AppState, track: &Track, lyrics: Lyrics) -> Lyrics {
+    let lyrics = prepared(state, track, lyrics);
+    events::emit(app, Event::Lyrics(Some(lyrics.clone())));
+    lyrics
 }
 
 pub async fn search(state: &AppState, query: &str) -> Vec<Lyrics> {

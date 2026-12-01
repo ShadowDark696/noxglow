@@ -37,8 +37,8 @@ fn store(app: &AppHandle, state: &AppState, lyrics: Lyrics) -> Result<()> {
         let key = crate::lyrics::cache::key_for(&track.artist, &track.title, track.duration_ms);
         crate::lyrics::cache::put(state, &key, &lyrics)?;
         tracing::info!(title = %track.title, source = %lyrics.source, "lyrics replaced by hand");
+        crate::lyrics::deliver(app, state, &track, lyrics);
     }
-    crate::events::emit(app, crate::events::Event::Lyrics(Some(lyrics)));
     Ok(())
 }
 
