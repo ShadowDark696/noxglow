@@ -45,6 +45,8 @@ pub fn spawn(app: AppHandle) {
             .route("/state", get(state_json))
             .route("/command", post(command))
             .route("/qr.svg", get(qr))
+            .layer(axum::extract::DefaultBodyLimit::max(64 * 1024))
+            .layer(axum::middleware::map_response(harden))
             .with_state(remote)
             .merge(crate::tv::router(app.clone(), token.clone()));
         let Ok(listener) = tokio::net::TcpListener::bind(("0.0.0.0", PORT)).await else {
@@ -54,6 +56,23 @@ pub fn spawn(app: AppHandle) {
         tracing::info!(url = %format!("http://{}:{PORT}/", lan_ip()), "remote control ready");
         let _ = axum::serve(listener, router).await;
     });
+}
+
+async fn harden(mut response: axum::response::Response) -> axum::response::Response {
+    let headers = response.headers_mut();
+    headers.insert(
+        axum::http::header::X_CONTENT_TYPE_OPTIONS,
+        axum::http::HeaderValue::from_static("nosniff"),
+    );
+    headers.insert(
+        axum::http::header::X_FRAME_OPTIONS,
+        axum::http::HeaderValue::from_static("SAMEORIGIN"),
+    );
+    headers.insert(
+        axum::http::header::REFERRER_POLICY,
+        axum::http::HeaderValue::from_static("no-referrer"),
+    );
+    response
 }
 
 fn authorized(remote: &Remote, auth: &Auth) -> bool {
