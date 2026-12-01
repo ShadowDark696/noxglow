@@ -5,6 +5,20 @@ use std::sync::Arc;
 use tauri::{AppHandle, State};
 
 #[tauri::command]
+pub fn lyrics_offset_get(state: State<'_, Arc<AppState>>, track_key: String) -> i64 {
+    crate::lyrics::cache::get_offset(state.inner(), &track_key)
+}
+
+#[tauri::command]
+pub fn lyrics_offset_set(
+    state: State<'_, Arc<AppState>>,
+    track_key: String,
+    ms: i64,
+) -> Result<()> {
+    crate::lyrics::cache::set_offset(state.inner(), &track_key, ms)
+}
+
+#[tauri::command]
 pub async fn lyrics_search(state: State<'_, Arc<AppState>>, query: String) -> Result<Vec<Lyrics>> {
     Ok(crate::lyrics::search(state.inner(), &query).await)
 }

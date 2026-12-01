@@ -35,6 +35,10 @@ pub async fn publish(app: &AppHandle, state: &AppState, track: &Track, generatio
         }
         return;
     };
+    let offset = cache::get_offset(state, &key);
+    if offset != 0 {
+        cache::apply_offset(&mut value, offset);
+    }
     if let Some(target) = settings.lyrics.translate.as_deref() {
         if translate::configured(&settings) && translate::valid_target(target) {
             value.lines =

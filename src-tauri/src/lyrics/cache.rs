@@ -3,6 +3,34 @@ use crate::error::Result;
 use crate::state::{now_ms, AppState};
 use std::path::Path;
 
+fn is_genius_junk(payload: &str) -> bool {
+    let lower = payload.to_ascii_lowercase();
+    lower.contains("genius")
+        && (lower.contains("contributors")
+            || lower.contains("translations")
+            || lower.contains("lyrics\\u0022")
+            || lower.contains("tracklist"))
+}
+
+pub(crate) fn purge_genius_junk(connection: &rusqlite::Connection) -> Result<usize> {
+    let mut statement = connection.prepare("SELECT key, payload FROM lyrics_cache")?;
+    let rows = statement.query_map([], |row| {
+        Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+    })?;
+    let mut keys = Vec::new();
+    for row in rows {
+        let (key, payload) = row?;
+        if is_genius_junk(&payload) {
+            keys.push(key);
+        }
+    }
+    drop(statement);
+    for key in &keys {
+        connection.execute("DELETE FROM lyrics_cache WHERE key = ?1", [key])?;
+    }
+    Ok(keys.len())
+}
+
 pub fn init(db_path: &Path) -> Result<()> {
     let connection = rusqlite::Connection::open(db_path)?;
     connection.execute_batch(
@@ -10,8 +38,30 @@ pub fn init(db_path: &Path) -> Result<()> {
             key TEXT PRIMARY KEY,
             payload TEXT NOT NULL,
             fetched_at INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS lyrics_offsets (
+            track_key TEXT PRIMARY KEY,
+            offset_ms INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS lyrics_meta (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL
         );",
     )?;
+    let done: Option<String> = connection
+        .query_row(
+            "SELECT value FROM lyrics_meta WHERE key = 'genius_purge_v1'",
+            [],
+            |row| row.get(0),
+        )
+        .ok();
+    if done.is_none() {
+        let removed = purge_genius_junk(&connection)?;
+        connection.execute(
+            "INSERT OR REPLACE INTO lyrics_meta (key, value) VALUES ('genius_purge_v1', ?1)",
+            [removed.to_string()],
+        )?;
+    }
     Ok(())
 }
 
@@ -33,6 +83,66 @@ pub fn put(state: &AppState, key: &str, lyrics: &Lyrics) -> Result<()> {
         rusqlite::params![key, payload, now_ms()],
     )?;
     Ok(())
+}
+
+pub const OFFSET_LIMIT_MS: i64 = 30_000;
+
+pub fn clamp_offset(ms: i64) -> i64 {
+    ms.clamp(-OFFSET_LIMIT_MS, OFFSET_LIMIT_MS)
+}
+
+pub fn get_offset(state: &AppState, track_key: &str) -> i64 {
+    let Ok(connection) = state.db() else {
+        return 0;
+    };
+    let Ok(mut statement) =
+        connection.prepare("SELECT offset_ms FROM lyrics_offsets WHERE track_key = ?1")
+    else {
+        return 0;
+    };
+    let offset: i64 = statement
+        .query_row([track_key], |row| row.get(0))
+        .unwrap_or(0);
+    clamp_offset(offset)
+}
+
+pub fn set_offset(state: &AppState, track_key: &str, ms: i64) -> Result<()> {
+    let connection = state.db()?;
+    let clamped = clamp_offset(ms);
+    if clamped == 0 {
+        connection.execute(
+            "DELETE FROM lyrics_offsets WHERE track_key = ?1",
+            [track_key],
+        )?;
+        return Ok(());
+    }
+    connection.execute(
+        "INSERT INTO lyrics_offsets (track_key, offset_ms) VALUES (?1, ?2)
+         ON CONFLICT(track_key) DO UPDATE SET offset_ms = excluded.offset_ms",
+        rusqlite::params![track_key, clamped],
+    )?;
+    Ok(())
+}
+
+pub fn apply_offset(lyrics: &mut Lyrics, offset_ms: i64) {
+    let shift = |value: u64| {
+        let shifted = value as i64 + offset_ms;
+        if shifted < 0 {
+            0
+        } else {
+            shifted as u64
+        }
+    };
+    for line in &mut lyrics.lines {
+        line.start_ms = shift(line.start_ms);
+        line.end_ms = shift(line.end_ms);
+        if let Some(words) = line.words.as_mut() {
+            for word in words {
+                word.start_ms = shift(word.start_ms);
+                word.end_ms = shift(word.end_ms);
+            }
+        }
+    }
 }
 
 pub fn key_for(artist: &str, title: &str, duration_ms: u64) -> String {

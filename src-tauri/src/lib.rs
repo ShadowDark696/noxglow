@@ -109,6 +109,8 @@ pub fn run() {
             commands::settings::get_settings,
             commands::settings::set_settings,
             commands::settings::set_source,
+            commands::lyrics::lyrics_offset_get,
+            commands::lyrics::lyrics_offset_set,
             commands::lyrics::lyrics_search,
             commands::lyrics::lyrics_apply,
             commands::lyrics::lyrics_share,
