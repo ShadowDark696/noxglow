@@ -46,20 +46,59 @@ fn publish(app: &AppHandle, next: GuestLink) -> GuestLink {
     next
 }
 
+pub const MAX_ATTEMPTS: u32 = 6;
+
+pub fn retry_delay(attempt: u32) -> Duration {
+    let seconds = [2u64, 4, 8, 16, 30, 30];
+    let base = seconds[(attempt as usize).min(seconds.len() - 1)];
+    let jitter = (attempt as u64 * 137) % 1000;
+    Duration::from_millis(base * 1000 + jitter)
+}
+
 pub async fn start(app: &AppHandle, state: &AppState) -> Result<GuestLink> {
     stop_child().await;
     super::close();
     publish(app, link(GuestLinkState::Starting, None, None));
-    match open(app, state).await {
-        Ok(host) => {
+    let mut last_error = None;
+    let mut opened_host = None;
+    for attempt in 0..MAX_ATTEMPTS {
+        if attempt > 0 {
+            let delay = retry_delay(attempt - 1);
+            publish(
+                app,
+                link(
+                    GuestLinkState::Starting,
+                    None,
+                    Some(format!("retrying in {} s", delay.as_secs())),
+                ),
+            );
+            tokio::time::sleep(delay).await;
+            if status().state == GuestLinkState::Off {
+                return Err(AppError::Message("guest link cancelled".into()));
+            }
+        }
+        match open(app, state).await {
+            Ok(host) => {
+                opened_host = Some(host);
+                break;
+            }
+            Err(error) => {
+                stop_child().await;
+                super::close();
+                last_error = Some(error);
+                continue;
+            }
+        }
+    }
+    match opened_host {
+        Some(host) => {
             let key = super::open_key();
             let url = format!("https://{host}/party?key={key}");
             tracing::info!("guest link ready");
             Ok(publish(app, link(GuestLinkState::Online, Some(url), None)))
         }
-        Err(error) => {
-            stop_child().await;
-            super::close();
+        None => {
+            let error = last_error.unwrap_or_else(|| AppError::Message("guest link failed".into()));
             tracing::warn!(%error, "guest link failed");
             publish(
                 app,
@@ -229,6 +268,15 @@ async fn download(asset: &str, target: &Path) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn retry_delays_grow_with_jitter() {
+        assert!(retry_delay(0) >= Duration::from_secs(2));
+        assert!(retry_delay(1) >= Duration::from_secs(4));
+        assert!(retry_delay(2) >= Duration::from_secs(8));
+        assert!(retry_delay(4) >= Duration::from_secs(30));
+        assert!(retry_delay(10) <= Duration::from_secs(31));
+    }
 
     #[test]
     fn the_link_is_read_from_the_banner() {
