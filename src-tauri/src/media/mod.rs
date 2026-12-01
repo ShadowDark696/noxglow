@@ -88,7 +88,14 @@ pub fn spawn(app: AppHandle) {
                     tracing::warn!(%error, "media polling task failed");
                 }
             }
-            tokio::time::sleep(Duration::from_millis(1000)).await;
+            let idle =
+                last_key.is_empty() && !app.state::<Arc<AppState>>().now_playing().is_playing;
+            tokio::time::sleep(if idle {
+                Duration::from_millis(3000)
+            } else {
+                Duration::from_millis(1000)
+            })
+            .await;
         }
     });
 }

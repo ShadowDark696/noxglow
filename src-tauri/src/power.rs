@@ -9,9 +9,18 @@ pub fn spawn(app: AppHandle) {
     tokio::spawn(async move {
         let mut last: Option<PowerState> = None;
         let mut pending: Option<PowerState> = None;
-        let mut interval = tokio::time::interval(Duration::from_millis(1000));
         loop {
-            interval.tick().await;
+            let idle = {
+                let state = app.state::<Arc<AppState>>();
+                let now = state.now_playing();
+                !now.is_playing && now.track.is_none()
+            };
+            tokio::time::sleep(if idle {
+                Duration::from_secs(5)
+            } else {
+                Duration::from_secs(1)
+            })
+            .await;
             let current = snapshot();
             if last == Some(current) {
                 pending = None;

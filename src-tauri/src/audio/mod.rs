@@ -25,13 +25,16 @@ pub fn spawn(app: AppHandle) {
         }
     };
     tokio::spawn(async move {
-        let mut interval = tokio::time::interval(Duration::from_millis(16));
-        interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         loop {
-            interval.tick().await;
             let state = app.state::<Arc<AppState>>();
             let playing = state.now_playing().is_playing;
             paused.store(!playing, Ordering::Relaxed);
+            tokio::time::sleep(if playing {
+                Duration::from_millis(16)
+            } else {
+                Duration::from_millis(500)
+            })
+            .await;
             if !playing {
                 continue;
             }
