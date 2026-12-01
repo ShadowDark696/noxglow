@@ -1,6 +1,6 @@
 use crate::contract::{NowPlaying, RepeatMode, SourceId, Track};
 use crate::error::{AppError, Result};
-use crate::media::MediaSource;
+use crate::media::{Candidate, MediaSource};
 use crate::state::now_ms;
 use std::sync::Mutex;
 use windows::core::Interface;
@@ -43,19 +43,34 @@ fn is_playing(session: &Session) -> bool {
 }
 
 fn is_browser(session: &Session) -> bool {
-    let app_id = session
-        .SourceAppUserModelId()
-        .map(|value| value.to_string_lossy().to_ascii_lowercase())
+    crate::media::is_browser_app(&app_id(session))
+}
+
+fn session_title(session: &Session) -> Option<String> {
+    let properties = session.TryGetMediaPropertiesAsync().ok()?.join().ok()?;
+    let title = properties
+        .Title()
+        .map(|value| value.to_string_lossy())
         .unwrap_or_default();
-    [
-        "chrome", "edge", "opera", "brave", "firefox", "vivaldi", "browser",
-    ]
-    .iter()
-    .any(|name| app_id.contains(name))
+    (!title.trim().is_empty()).then_some(title)
 }
 
 fn usable(session: &Session) -> bool {
-    !(is_own(session) || crate::media::browser_bridge::is_connected() && is_browser(session))
+    if is_own(session) {
+        return false;
+    }
+    if !is_browser(session) {
+        return true;
+    }
+    let Some(title) = session_title(session) else {
+        return false;
+    };
+    crate::media::resolve_browser_source(
+        &app_id(session),
+        &title,
+        crate::media::browser_bridge::last_track(),
+    )
+    .is_some()
 }
 
 fn app_id(session: &Session) -> String {
@@ -85,15 +100,42 @@ fn sessions_of(manager: &Manager) -> Vec<Session> {
     list
 }
 
+fn descriptor(session: &Session, sticky: Option<&str>) -> Option<Candidate> {
+    if is_own(session) {
+        return None;
+    }
+    let title = session_title(session).unwrap_or_default();
+    let confirmed = crate::media::resolve_browser_source(
+        &app_id(session),
+        &title,
+        crate::media::browser_bridge::last_track(),
+    )
+    .is_some();
+    if !confirmed {
+        return None;
+    }
+    let id = app_id(session);
+    Some(Candidate {
+        sticky: sticky == Some(id.as_str()),
+        app_id: id,
+        title,
+        playing: is_playing(session),
+    })
+}
+
 fn pick(sessions: &[Session], sticky: Option<&str>) -> Option<Session> {
-    let mut candidates: Vec<&Session> = sessions.iter().filter(|session| usable(session)).collect();
-    candidates.sort_by_key(|session| {
-        (
-            sticky == Some(app_id(session).as_str()),
-            is_playing(session),
-        )
-    });
-    candidates.last().map(|session| (*session).clone())
+    let mut ordered: Vec<Session> = Vec::new();
+    let mut candidates: Vec<Candidate> = Vec::new();
+    for session in sessions {
+        let Some(candidate) = descriptor(session, sticky) else {
+            continue;
+        };
+        candidates.push(candidate);
+        ordered.push(session.clone());
+    }
+    let index =
+        crate::media::choose_candidate(&candidates, crate::media::browser_bridge::last_track())?;
+    ordered.into_iter().nth(index)
 }
 
 fn request_session(sticky: &Mutex<Option<String>>) -> Result<Session> {
@@ -153,7 +195,11 @@ fn read_track(session: &Session) -> Option<Track> {
         .map(|value| value.to_string_lossy())
         .unwrap_or_default();
     let duration_ms = timeline(session).duration_ms;
-    let source = SourceId::from_app_id(&app_id);
+    let reported = crate::media::browser_bridge::last_track();
+    let Some(source) = crate::media::resolve_browser_source(&app_id, &title, reported) else {
+        tracing::debug!(app_id, "browser session without a confirmed tab");
+        return None;
+    };
     if source == SourceId::Auto {
         tracing::debug!(app_id, "media app not recognized");
     }

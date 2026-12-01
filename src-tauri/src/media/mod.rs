@@ -156,6 +156,77 @@ pub fn same_song(first: &crate::contract::Track, second: &crate::contract::Track
     clean(&first.title) == clean(&second.title) && clean(&first.artist) == clean(&second.artist)
 }
 
+fn normalize_title(text: &str) -> String {
+    text.to_lowercase()
+        .chars()
+        .map(|character| {
+            if character.is_alphanumeric() {
+                character
+            } else {
+                ' '
+            }
+        })
+        .collect::<String>()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+pub fn same_title(first: &str, second: &str) -> bool {
+    let left = normalize_title(first);
+    let right = normalize_title(second);
+    if left.is_empty() || right.is_empty() {
+        return false;
+    }
+    left == right
+        || left.starts_with(&format!("{right} "))
+        || right.starts_with(&format!("{left} "))
+}
+
+pub fn is_browser_app(app_id: &str) -> bool {
+    let lower = app_id.to_ascii_lowercase();
+    crate::contract::BROWSER_APPS
+        .iter()
+        .any(|name| lower.contains(name))
+}
+
+pub fn resolve_browser_source(
+    app_id: &str,
+    title: &str,
+    reported: Option<(crate::contract::SourceId, String)>,
+) -> Option<crate::contract::SourceId> {
+    if !is_browser_app(app_id) {
+        return Some(crate::contract::SourceId::from_app_id(app_id));
+    }
+    let (source, reported_title) = reported?;
+    if source == crate::contract::SourceId::Auto || !same_title(title, &reported_title) {
+        return None;
+    }
+    Some(source)
+}
+
+pub struct Candidate {
+    pub app_id: String,
+    pub title: String,
+    pub playing: bool,
+    pub sticky: bool,
+}
+
+pub fn choose_candidate(
+    candidates: &[Candidate],
+    reported: Option<(crate::contract::SourceId, String)>,
+) -> Option<usize> {
+    let mut ranked: Vec<(bool, bool, usize)> = Vec::new();
+    for (index, candidate) in candidates.iter().enumerate() {
+        if resolve_browser_source(&candidate.app_id, &candidate.title, reported.clone()).is_none() {
+            continue;
+        }
+        ranked.push((candidate.sticky, candidate.playing, index));
+    }
+    ranked.sort();
+    ranked.last().map(|(_, _, index)| *index)
+}
+
 fn handle_change(app: &AppHandle, playing: &mut NowPlaying, artwork: Option<Vec<u8>>) {
     let state = app.state::<Arc<AppState>>().inner().clone();
     state
@@ -218,5 +289,69 @@ fn publish(app: &AppHandle, mut playing: NowPlaying) {
         }
         outgoing.updated_at = now;
         events::emit(app, Event::NowPlaying(outgoing));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::contract::SourceId;
+
+    fn candidate(app_id: &str, title: &str, playing: bool) -> Candidate {
+        Candidate {
+            app_id: app_id.into(),
+            title: title.into(),
+            playing,
+            sticky: false,
+        }
+    }
+
+    #[test]
+    fn a_tiktok_tab_never_becomes_youtube_music() {
+        let reported = Some((SourceId::Ytmusic, "Song X".to_string()));
+        assert_eq!(
+            resolve_browser_source("brave.exe", "TikTok video", reported.clone()),
+            None
+        );
+        assert_eq!(
+            resolve_browser_source("chrome.exe", "Song X", reported),
+            Some(SourceId::Ytmusic)
+        );
+    }
+
+    #[test]
+    fn a_browser_without_the_extension_is_ignored() {
+        assert_eq!(resolve_browser_source("brave.exe", "Song X", None), None);
+        assert_eq!(
+            resolve_browser_source("spotify.exe", "Song X", None),
+            Some(SourceId::Spotify)
+        );
+    }
+
+    #[test]
+    fn titles_match_across_browser_suffixes() {
+        assert!(same_title("Song X", "Song X - Artist"));
+        assert!(same_title("Song X (Official Video)", "song x"));
+        assert!(!same_title("TikTok video", "Song X"));
+        assert!(!same_title("", "Song X"));
+    }
+
+    #[test]
+    fn the_extension_tab_wins_over_a_noisy_browser_session() {
+        let candidates = [
+            candidate("brave.exe", "TikTok video", true),
+            candidate("chrome.exe", "Song X", true),
+        ];
+        let reported = Some((SourceId::Ytmusic, "Song X".to_string()));
+        let chosen = choose_candidate(&candidates, reported).expect("a candidate");
+        assert_eq!(candidates[chosen].app_id, "chrome.exe");
+    }
+
+    #[test]
+    fn an_unconfirmed_browser_session_is_never_chosen() {
+        let candidates = [candidate("brave.exe", "TikTok video", true)];
+        let reported = Some((SourceId::Ytmusic, "Song X".to_string()));
+        assert!(choose_candidate(&candidates, reported).is_none());
+        assert!(choose_candidate(&candidates, None).is_none());
     }
 }

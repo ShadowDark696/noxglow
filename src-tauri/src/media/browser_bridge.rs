@@ -14,9 +14,24 @@ const PORT: u16 = 47831;
 const EXTENSION_ORIGINS: [&str; 3] = ["chrome-extension://", "moz-extension://", "extension://"];
 
 static CONNECTED: AtomicUsize = AtomicUsize::new(0);
+static LAST_TRACK: std::sync::Mutex<Option<(crate::contract::SourceId, String)>> =
+    std::sync::Mutex::new(None);
 
 pub fn is_connected() -> bool {
     CONNECTED.load(Ordering::SeqCst) > 0
+}
+
+pub fn last_track() -> Option<(crate::contract::SourceId, String)> {
+    if !is_connected() {
+        return None;
+    }
+    LAST_TRACK.lock().ok().and_then(|slot| slot.clone())
+}
+
+fn remember(source: crate::contract::SourceId, title: &str) {
+    if let Ok(mut slot) = LAST_TRACK.lock() {
+        *slot = Some((source, title.to_string()));
+    }
 }
 
 struct Connection {
@@ -37,6 +52,9 @@ impl Drop for Connection {
     fn drop(&mut self) {
         if self.is_counted {
             CONNECTED.fetch_sub(1, Ordering::SeqCst);
+            if let Ok(mut slot) = LAST_TRACK.lock() {
+                *slot = None;
+            }
             tracing::info!("browser extension disconnected");
         }
     }
@@ -197,6 +215,7 @@ fn publish(app: &AppHandle, state: &AppState, mut track: Track, payload: &Inboun
     let playing = payload.playing.unwrap_or(false);
     let position_ms = payload.position_ms.unwrap_or(0);
     state.mark_browser_active();
+    remember(track.source, &track.title);
     let previous = state.now_playing();
     let differs = previous
         .track
