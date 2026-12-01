@@ -1,88 +1,73 @@
-import type { FilmEffect, FxKit, Layer } from "./fx";
+import type { FilmEffect } from "./fx";
 import { tone, type Curves } from "./grade";
-import type { FilmFrame } from "./kit";
 
-const TAPE_CURVES: Curves = [
-  [0.02, 0.098, 0.255, 0.455, 0.631, 0.741, 0.843, 0.941, 1],
-  [0.012, 0.106, 0.267, 0.471, 0.643, 0.757, 0.843, 0.937, 1],
-  [0.02, 0.118, 0.29, 0.49, 0.651, 0.757, 0.847, 0.941, 1],
-];
-const LENS_CURVES: Curves = [
-  [0, 0.027, 0.271, 0.522, 0.71, 0.82, 0.918, 1, 1],
-  [0, 0.027, 0.282, 0.51, 0.682, 0.8, 0.906, 1, 1],
-  [0, 0.098, 0.306, 0.522, 0.71, 0.824, 0.929, 1, 1],
-];
 const BASE_HEIGHT = 720;
-const SHIFTS: [number, number, number][] = [
-  [1, 0, 0],
-  [0, 1, 0],
-  [0, 0, 1],
-  [1, 1, 0],
-  [1, 0, 1],
-  [0, 1, 1],
-];
 
-const SMEAR = `uniform sampler2D u_in;
-uniform float u_width;
+function shaped(lift: [number, number, number], knee: number): Curves {
+  const channel = (floor: number) =>
+    Array.from({ length: 9 }, (_, at) => {
+      const soft = (1 - Math.exp((-at / 8) * knee)) / (1 - Math.exp(-knee));
+      return Math.min(1, floor + (1 - floor) * soft);
+    });
+  return [channel(lift[0]), channel(lift[1]), channel(lift[2])];
+}
+
+const TAPE_GRADE = shaped([0.02, 0.014, 0.024], 1.9);
+const LENS_GRADE = shaped([0, 0, 0.05], 2.4);
+
+const TAPE = `uniform sampler2D u_in;
+uniform float u_luma;
+uniform float u_chroma;
+uniform float u_offset;
+const mat3 TO_YIQ = mat3(0.299, 0.596, 0.211, 0.587, -0.274, -0.523, 0.114, -0.322, 0.312);
+const mat3 TO_RGB = mat3(1.0, 1.0, 1.0, 0.956, -0.272, -1.106, 0.621, -0.647, 1.703);
+vec4 plain(vec2 at) {
+  vec4 c = texture(u_in, at);
+  return vec4(c.rgb / max(c.a, 0.0001), c.a);
+}
 void main() {
-  vec4 sum = vec4(0.0);
-  float total = 0.0;
-  float reach = max(u_width, 1.0);
-  for (int i = -8; i <= 8; i++) {
-    float t = float(i) / 8.0;
-    float w = 1.0 - abs(t);
-    sum += texture(u_in, v_uv + vec2(t * reach / u_size.x, 0.0)) * w;
-    total += w;
+  float y = 0.0;
+  float alpha = 0.0;
+  vec2 iq = vec2(0.0);
+  float wy = 0.0;
+  float wc = 0.0;
+  for (int i = -10; i <= 10; i++) {
+    float t = float(i) / 10.0;
+    float g = exp(-t * t * 3.0);
+    vec4 near = plain(v_uv + vec2(t * u_luma / u_size.x, 0.0));
+    y += dot(near.rgb, vec3(0.299, 0.587, 0.114)) * near.a * g;
+    alpha += near.a * g;
+    wy += g;
+    vec4 far = plain(v_uv + vec2((t * u_chroma + u_offset) / u_size.x, 0.0));
+    iq += (TO_YIQ * far.rgb).yz * far.a * g;
+    wc += far.a * g;
   }
-  color = sum / total;
+  float luma = y / max(alpha, 0.0001);
+  alpha /= wy;
+  vec2 chroma = iq / max(wc, 0.0001);
+  vec3 rgb = clamp(TO_RGB * vec3(luma, chroma), 0.0, 1.0);
+  color = vec4(rgb * alpha, alpha);
 }`;
 
-const JOIN = `uniform sampler2D u_luma;
-uniform sampler2D u_chroma;
-vec3 shown(vec4 c) {
-  return pow(clamp(c.rgb / max(c.a, 0.0001), 0.0, 1.0), vec3(0.4545));
-}
-float light(vec3 c) {
-  return (max(c.r, max(c.g, c.b)) + min(c.r, min(c.g, c.b))) * 0.5;
-}
-void main() {
-  vec4 l = texture(u_luma, v_uv);
-  vec3 bright = shown(l);
-  vec3 hue = shown(texture(u_chroma, v_uv));
-  float from = light(bright);
-  float to = light(hue);
-  float room = (1.0 - abs(2.0 * from - 1.0)) / max(1.0 - abs(2.0 * to - 1.0), 0.0001);
-  vec3 rgb = clamp(from + (hue - to) * room, 0.0, 1.0);
-  color = vec4(pow(rgb, vec3(2.2)) * l.a, l.a);
-}`;
-
-const SPREAD = `uniform sampler2D u_in;
-uniform vec3 u_shift;
+const EDGE = `uniform sampler2D u_in;
+uniform sampler2D u_soft;
 uniform float u_amount;
 void main() {
   vec4 c = texture(u_in, v_uv);
-  vec3 moved = vec3(texture(u_in, v_uv + vec2(u_shift.r, 0.0)).r, texture(u_in, v_uv + vec2(u_shift.g, 0.0)).g, texture(u_in, v_uv + vec2(u_shift.b, 0.0)).b);
-  vec3 a = pow(c.rgb, vec3(0.4545));
-  vec3 b = pow(moved, vec3(0.4545));
-  color = vec4(pow(max(a + (b - a) * u_amount, vec3(0.0)), vec3(2.2)), c.a);
+  vec3 detail = c.rgb - texture(u_soft, v_uv).rgb;
+  vec3 rung = sign(detail) * pow(abs(detail), vec3(0.8));
+  color = vec4(clamp(c.rgb + rung * u_amount, vec3(0.0), vec3(c.a)), c.a);
 }`;
 
-const CRISP = `uniform sampler2D u_in;
-uniform sampler2D u_small;
-uniform sampler2D u_wide;
-float pushed(float e) {
-  float v = e;
-  for (int i = 0; i < 3; i++) v = e < 0.5 ? 2.0 * v * e : 1.0 - 2.0 * (1.0 - v) * (1.0 - e);
-  return v;
-}
+const FRINGE = `uniform sampler2D u_in;
+uniform float u_push;
+uniform float u_amount;
 void main() {
   vec4 c = texture(u_in, v_uv);
-  vec3 edge = texture(u_small, v_uv).rgb - texture(u_wide, v_uv).rgb;
-  edge *= smoothstep(0.0, 0.05, dot(abs(edge), vec3(0.299, 0.587, 0.114)));
-  edge *= pow(abs(edge) + 0.00001, vec3(0.2));
-  vec3 mid = edge * 0.5 + 0.5;
-  vec3 back = vec3(pushed(mid.r), pushed(mid.g), pushed(mid.b));
-  color = vec4(clamp(c.rgb + (back - 0.5) * 2.0, 0.0, 1.0), c.a);
+  float r = texture(u_in, v_uv + vec2(u_push, 0.0)).r;
+  float b = texture(u_in, v_uv - vec2(u_push * 0.6, 0.0)).b;
+  vec3 split = min(vec3(r, c.g, b), vec3(c.a));
+  color = vec4(mix(c.rgb, split, u_amount), c.a);
 }`;
 
 export interface TapeWear {
@@ -94,61 +79,56 @@ export interface TapeWear {
 }
 
 export function worn(wear: TapeWear): FilmEffect {
-  const grade = tone(TAPE_CURVES, wear.filter * 0.5);
-  const shift = SHIFTS[Math.min(5, Math.floor(wear.color * 6))]!;
-  const once = (kit: FxKit, input: Layer, frame: FilmFrame) => {
+  const grade = tone(TAPE_GRADE, wear.filter);
+  return (kit, input, frame) => {
     const scale = frame.unit / BASE_HEIGHT;
     let base = input;
     if (wear.sharpen > 0) {
-      const small = kit.blur(input, 0.03 * wear.sharpen * 8 * scale);
-      const wide = kit.blur(small, 0.9 * wear.sharpen * 3 * scale);
-      base = kit.pass(CRISP, { u_in: input, u_small: small, u_wide: wide });
+      const soft = kit.blur(input, (1 + 2 * wear.sharpen) * scale);
+      base = kit.pass(EDGE, { u_in: input, u_soft: soft }, { u_amount: 1.6 * wear.sharpen });
     }
-    const luma = kit.pass(SMEAR, { u_in: base }, { u_width: (1 / (0.2 + 0.4 * (1 - wear.blur))) * scale });
-    const chroma = kit.pass(
-      SMEAR,
+    const tape = kit.pass(
+      TAPE,
       { u_in: base },
-      { u_width: (1 / (0.04 + 0.08 * (1 - wear.blur))) * scale },
+      {
+        u_luma: (2 + 5 * wear.blur) * scale,
+        u_chroma: (12 + 26 * wear.blur) * scale,
+        u_offset: (1 + 5 * wear.color) * scale,
+      },
     );
-    const joined = kit.pass(JOIN, { u_luma: luma, u_chroma: chroma });
-    const spread = kit.pass(
-      SPREAD,
-      { u_in: joined },
-      { u_shift: shift.map((part) => (part * 2 * scale) / kit.width), u_amount: wear.chromatic },
+    const fringe = kit.pass(
+      FRINGE,
+      { u_in: tape },
+      { u_push: (3 * scale) / kit.width, u_amount: wear.chromatic },
     );
-    return grade(kit, spread, frame);
+    return grade(kit, fringe, frame);
   };
-  return (kit, input, frame) => once(kit, once(kit, input, frame), frame);
 }
 
 const STAIN = `uniform sampler2D u_in;
 uniform float u_tick;
 uniform float u_split;
 uniform float u_stain;
-float hash(vec2 p) {
-  vec3 q = fract(vec3(p.xyx) * 0.1031);
-  q += dot(q, q.yzx + 33.33);
-  return fract((q.x + q.y) * q.z);
+float cell(vec2 p) {
+  return fract(sin(dot(p, vec2(41.3, 289.1))) * 15731.7);
 }
-float patchy(vec2 p, float tick) {
+float cloud(vec2 p) {
   vec2 i = floor(p);
-  vec2 f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  vec2 drift = tick * vec2(3.1, 5.7);
-  float a = hash(i + drift);
-  float b = hash(i + vec2(1.0, 0.0) + drift);
-  float c = hash(i + vec2(0.0, 1.0) + drift);
-  float d = hash(i + vec2(1.0, 1.0) + drift);
-  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+  vec2 f = smoothstep(0.0, 1.0, fract(p));
+  float a = mix(cell(i), cell(i + vec2(1.0, 0.0)), f.x);
+  float b = mix(cell(i + vec2(0.0, 1.0)), cell(i + vec2(1.0, 1.0)), f.x);
+  return mix(a, b, f.y);
 }
 void main() {
-  float wander = hash(vec2(u_tick, 2.0)) * 2.0 - 1.0;
-  float other = hash(vec2(u_tick, 5.0)) * 2.0 - 1.0;
+  float lean = sin(u_tick * 2.17) * 0.8 + sin(u_tick * 0.61) * 0.2;
+  float tilt = cos(u_tick * 1.73) * 0.7 + cos(u_tick * 0.37) * 0.3;
   vec4 c = texture(u_in, v_uv);
-  float r = texture(u_in, v_uv + vec2(u_split * wander, 0.0)).r;
-  float b = texture(u_in, v_uv - vec2(u_split * other, 0.0)).b;
-  float blot = smoothstep(0.55, 0.85, patchy(v_uv * vec2(22.0, 16.0), u_tick));
-  color = vec4(r, c.g, b * (1.0 - u_stain * blot), c.a);
+  float r = texture(u_in, v_uv + vec2(u_split * lean, 0.0)).r;
+  float b = texture(u_in, v_uv - vec2(u_split * tilt, 0.0)).b;
+  vec2 drift = vec2(u_tick * 0.37, u_tick * 0.53);
+  float blot = cloud(v_uv * vec2(20.0, 14.0) + drift) * 0.65 + cloud(v_uv * vec2(47.0, 33.0) - drift) * 0.35;
+  float mark = smoothstep(0.58, 0.8, blot) * u_stain;
+  color = vec4(vec3(r, c.g, b) * mix(vec3(1.0), vec3(1.0, 0.95, 0.15), mark), c.a);
 }`;
 
 export function stained(split: number, stain: number, speed: number): FilmEffect {
@@ -162,22 +142,24 @@ export function stained(split: number, stain: number, speed: number): FilmEffect
 
 export function lensScale(ratio: number, size: number): number {
   const long = Math.max(ratio, 1 / ratio);
-  const [low, high] = long < 1.1 ? [1.4, 2.1] : long < 1.4 ? [1, 2.5] : long < 1.6 ? [0.9, 2.6] : [0.7, 2.8];
-  return (1 - size) * high + low;
+  const wide = Math.min(Math.max((long - 1) / 0.8, 0), 1);
+  const ease = wide * wide * (3 - 2 * wide);
+  return (1 - size) * (2.1 + 0.7 * ease) + 1.4 - 0.7 * ease;
 }
 
 const FISHEYE = `uniform sampler2D u_in;
-uniform float u_power;
+uniform float u_curl;
 uniform float u_view;
 uniform float u_scale;
 void main() {
   vec2 p = (v_uv - 0.5) * u_view;
-  float open = step(length(p) * u_scale, 0.707);
-  vec2 fit = u_size / max(u_size.x, u_size.y);
-  vec2 d = p * fit;
-  float r = max(length(d), 0.00001);
-  float reach = tan(min(r * u_power, 1.56)) / tan(u_power);
-  vec2 at = (d / r * reach / fit) * u_scale + 0.5;
+  float open = 1.0 - smoothstep(0.7, 0.712, length(p) * u_scale);
+  vec2 aspect = u_size / max(u_size.x, u_size.y);
+  vec2 d = p * aspect;
+  float r = length(d);
+  const float edge = 0.70710678;
+  float pulled = edge * sinh(u_curl * min(r / edge, 1.0)) / sinh(u_curl);
+  vec2 at = (r > 0.0 ? d / r * pulled : d) / aspect * u_scale + 0.5;
   float inside = step(0.0, at.x) * step(at.x, 1.0) * step(0.0, at.y) * step(at.y, 1.0);
   color = texture(u_in, at) * open * inside;
 }`;
@@ -190,13 +172,13 @@ export interface Fisheye {
 }
 
 export function fisheye(lens: Fisheye): FilmEffect {
-  const grade = tone(LENS_CURVES, lens.filter ?? 0);
+  const grade = tone(LENS_GRADE, lens.filter ?? 0);
   return (kit, input, frame) =>
     kit.pass(
       FISHEYE,
       { u_in: grade(kit, input, frame) },
       {
-        u_power: Math.PI * ((4.5 * lens.distortion + 0.1) / 10),
+        u_curl: 0.3 + 3 * lens.distortion,
         u_view: 1 / (0.6 * lens.range + 0.7),
         u_scale: lensScale(kit.width / kit.height, lens.size),
       },
@@ -206,42 +188,32 @@ export function fisheye(lens: Fisheye): FilmEffect {
 const RASTER = `uniform sampler2D u_in;
 uniform float u_lines;
 uniform float u_grain;
-float hash(float x) {
-  return fract(sin(x * 127.1) * 43758.5453);
-}
-float wave(float x) {
-  float i = floor(x);
-  float f = fract(x);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(hash(i), hash(i + 1.0), f) * 2.0 - 1.0;
+float speckle(vec2 p) {
+  return fract(sin(dot(p, vec2(12.71, 78.23))) * 24634.63);
 }
 void main() {
-  float loop = mod(u_time, 1.5);
-  float sway = -wave((v_uv.y - loop) * 3.0) * 0.2;
-  vec4 c = texture(u_in, vec2(v_uv.x + sway * sway * sway, v_uv.y));
-  float phase = v_uv.y * 400.0;
-  vec3 stripe = vec3(sin(phase), cos(phase), sin(phase));
-  vec3 lit = c.rgb * (1.0 + stripe * 0.36 * u_lines);
-  float speck = fract(sin(dot(floor(v_uv * u_size / 4.0), vec2(1.389, 30.28)) * (loop + 0.37)) * 753.39);
-  lit += c.a * speck * u_grain;
-  color = vec4(min(lit, vec3(c.a)), c.a);
+  float gap = v_uv.y - fract(u_time * 0.45);
+  float kick = 0.006 * exp(-gap * gap * 900.0) * sin(v_uv.y * 120.0);
+  vec4 c = texture(u_in, vec2(v_uv.x + kick, v_uv.y));
+  float phase = v_uv.y * u_size.y * 3.14159265;
+  vec3 rows = vec3(cos(phase), cos(phase + 2.094), cos(phase + 4.189));
+  vec3 lit = c.rgb * (1.0 + rows * 0.3 * u_lines) * (1.0 - 0.18 * u_lines * (0.5 + 0.5 * cos(phase * 2.0)));
+  vec2 grit = floor(v_uv * u_size / 3.0) + floor(u_time * 24.0) * vec2(7.0, 13.0);
+  lit += c.a * (speckle(grit) - 0.3) * u_grain;
+  color = vec4(clamp(lit, vec3(0.0), vec3(c.a)), c.a);
 }`;
 
 const BOWL = `uniform sampler2D u_in;
-uniform float u_bend;
+uniform float u_bow;
 uniform float u_frame;
 void main() {
   vec2 d = (v_uv - 0.5) * 2.0;
-  vec2 bowed = d * (1.0 + (abs(d.yx) / u_bend) * (abs(d.yx) / u_bend));
-  vec2 at = bowed * 0.5 + 0.5;
+  vec2 at = d * (1.0 + u_bow * dot(d, d)) * 0.5 + 0.5;
   vec4 c = texture(u_in, at);
-  if (at.x <= 0.0 || at.y <= 0.0 || at.x >= 1.0 || at.y >= 1.0) c = vec4(0.0);
-  vec2 edge = min(v_uv, 1.0 - v_uv);
-  float rows = 0.87 * exp(-edge.y * 24.0);
-  float columns = 0.88 * exp(-edge.x * 16.0);
-  float corner = smoothstep(0.42, 0.72, length(v_uv - 0.5));
-  float rim = max(1.0 - (1.0 - rows) * (1.0 - columns), corner) * u_frame;
-  color = vec4(c.rgb * (1.0 - rim), c.a);
+  if (any(lessThanEqual(at, vec2(0.0))) || any(greaterThanEqual(at, vec2(1.0)))) c = vec4(0.0);
+  vec2 q = abs(d);
+  float box = pow(pow(q.x, 6.0) + pow(q.y, 6.0), 1.0 / 6.0);
+  color = vec4(c.rgb * (1.0 - smoothstep(0.78, 1.02, box) * u_frame), c.a);
 }`;
 
 export interface Screen {
@@ -252,8 +224,9 @@ export interface Screen {
 }
 
 export function screen(set: Screen): FilmEffect {
+  const bow = 1 / (3.8 - set.bend) ** 2;
   return (kit, input) => {
     const striped = kit.pass(RASTER, { u_in: input }, { u_lines: set.lines, u_grain: set.grain ?? 0.02 });
-    return kit.pass(BOWL, { u_in: striped }, { u_bend: 3.8 - set.bend, u_frame: set.frame });
+    return kit.pass(BOWL, { u_in: striped }, { u_bow: bow, u_frame: set.frame });
   };
 }

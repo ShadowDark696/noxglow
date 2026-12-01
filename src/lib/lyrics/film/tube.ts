@@ -3,27 +3,23 @@ import type { FilmEffect } from "./fx";
 type Rgb = [number, number, number];
 
 const BULGE = `uniform sampler2D u_in;
-uniform float u_power;
+uniform float u_centre;
 void main() {
-  vec2 fit = u_size / max(u_size.x, u_size.y);
-  vec2 d = (v_uv - 0.5) * fit;
-  float r = max(length(d), 0.00001);
-  const float corner = 0.70710678;
-  float reach = tan(r / corner * u_power) * corner / tan(u_power);
-  vec2 bent = mix(d / r * reach, d, smoothstep(0.0, 2.3, r));
-  color = texture(u_in, 0.5 + bent / fit);
+  vec2 aspect = u_size / max(u_size.x, u_size.y);
+  vec2 offset = (v_uv - 0.5) * aspect;
+  float reach = dot(offset, offset) / dot(aspect * 0.5, aspect * 0.5);
+  float scale = mix(u_centre, 1.0, smoothstep(0.0, 1.0, sqrt(reach)));
+  color = texture(u_in, 0.5 + offset * scale / aspect);
 }`;
 
 export function bulge(distortion: number): FilmEffect {
-  return (kit, input) => kit.pass(BULGE, { u_in: input }, { u_power: Math.PI * (0.35 * distortion + 0.1) });
+  const centre = 1 / (1 + 1.6 * Math.max(distortion, 0));
+  return (kit, input) => kit.pass(BULGE, { u_in: input }, { u_centre: centre });
 }
 
 const APERTURE = `uniform sampler2D u_in;
 uniform float u_amount;
 uniform vec3 u_tint;
-vec3 overlay(vec3 a, vec3 b) {
-  return mix(2.0 * a * b, 1.0 - 2.0 * (1.0 - a) * (1.0 - b), step(0.5, a));
-}
 void main() {
   vec4 c = texture(u_in, v_uv);
   if (c.a <= 0.001) {
@@ -31,8 +27,12 @@ void main() {
     return;
   }
   vec3 plain = clamp(c.rgb / c.a, 0.0, 1.0);
-  vec3 grid = u_tint * (1.0 + 0.1 * sin(v_uv.x * 6.2832 * 227.0) + 0.03 * sin(v_uv.y * 6.2832 * 111.0));
-  color = vec4(mix(plain, overlay(plain, clamp(grid, 0.0, 1.0)), u_amount) * c.a, c.a);
+  float column = mod(floor(v_uv.x * u_size.x), 3.0);
+  vec3 triad = vec3(column == 0.0, column == 1.0, column == 2.0);
+  vec3 mask = mix(vec3(0.82), vec3(1.12), triad);
+  float scan = 0.94 + 0.06 * cos(v_uv.y * u_size.y * 3.14159265);
+  vec3 graded = clamp(plain * (u_tint / 0.56) * mask * scan, 0.0, 1.0);
+  color = vec4(mix(plain, graded, u_amount) * c.a, c.a);
 }`;
 
 export function aperture(amount: number, tint: Rgb = [0.53, 0.546, 0.6]): FilmEffect {
@@ -46,44 +46,42 @@ export interface TearLook {
   rate?: number;
 }
 
-const PULLS = [1, 0, 1, -1, 0.9, 0.9, -1.1, 0.9, 0, -1.1, 0.9, 1, 1, -1.1];
-
 const TEAR = `uniform sampler2D u_in;
 uniform float u_step;
 uniform float u_tear;
 uniform float u_split;
 uniform float u_shift;
-float hash(vec2 p) {
-  vec3 q = fract(vec3(p.xyx) * 0.1031);
-  q += dot(q, q.yzx + 33.33);
-  return fract((q.x + q.y) * q.z);
+float lump(float x) {
+  float cell = floor(x);
+  float a = fract(sin(cell * 91.7) * 47453.3);
+  float b = fract(sin((cell + 1.0) * 91.7) * 47453.3);
+  float f = fract(x);
+  return mix(a, b, f * f * (3.0 - 2.0 * f));
 }
 void main() {
-  float row = floor(v_uv.y * 300.0);
-  float along = fract(v_uv.y * 300.0);
-  float jitter = mix(hash(vec2(row, u_step)) - 0.5, hash(vec2(row + 1.0, u_step)) - 0.5, smoothstep(0.2, 0.8, along));
-  float band = 0.25 + 0.75 * smoothstep(0.2, 0.75, sin(v_uv.y * 12.0 + u_step * 0.09) * 0.5 + 0.5);
-  float cell = floor(v_uv.x * 9.0 + hash(vec2(row, 7.0)) * 9.0);
-  float streak = step(0.985, hash(vec2(row * 3.0 + cell * 17.0, u_step + 11.0)));
-  float slip = u_tear * (jitter * band * 0.8 + streak);
-  vec2 at = vec2(v_uv.x - u_shift + slip, v_uv.y);
-  float pull = u_split * 4.0 * v_uv.x * (1.0 - v_uv.x);
-  vec4 c = texture(u_in, at);
-  vec4 r = texture(u_in, at + vec2(pull, 0.0));
-  vec4 b = texture(u_in, at - vec2(pull, 0.0));
-  color = vec4(r.r, c.g, b.b, (r.a + c.a + b.a) / 3.0);
+  float y = v_uv.y;
+  float wobble = lump(y * 160.0 + u_step * 13.0) - 0.5;
+  float swell = smoothstep(0.35, 0.9, lump(y * 7.0 - u_step * 0.21));
+  float snag = step(0.97, lump(floor(y * 90.0) * 3.7 + u_step * 5.3));
+  float slip = u_tear * (wobble * 0.9 * (0.3 + 0.7 * swell) + snag * 0.9);
+  vec2 at = vec2(v_uv.x - u_shift + slip, y);
+  float spread = u_split * sin(v_uv.x * 3.14159265);
+  vec4 mid = texture(u_in, at);
+  vec4 warm = texture(u_in, at + vec2(spread, 0.0));
+  vec4 cool = texture(u_in, at - vec2(spread, 0.0));
+  color = vec4(warm.r, mid.g, cool.b, max(mid.a, (warm.a + cool.a) * 0.5));
 }`;
 
 export function torn(look: TearLook): FilmEffect {
   return (kit, input, frame) => {
-    const pull = PULLS[Math.floor(frame.time * 6) % PULLS.length]!;
+    const beat = Math.floor(frame.time * 6);
     return kit.pass(
       TEAR,
       { u_in: input },
       {
         u_step: Math.floor(frame.time * (look.rate ?? 15)),
         u_tear: look.tear,
-        u_split: look.split * pull,
+        u_split: look.split * Math.cos(beat * 2.399) * 1.05,
         u_shift: look.shift,
       },
     );
