@@ -1,6 +1,6 @@
 use crate::contract::{
-    Album, BeatFrame, Conflict, LyricSyncStatus, Lyrics, NowPlaying, Palette, PowerState, Settings,
-    Track, WallpaperMedia,
+    Album, BeatFrame, Conflict, LibraryChange, LyricSyncStatus, Lyrics, NowPlaying, Palette,
+    PowerState, Settings, Track, WallpaperMedia,
 };
 use std::sync::OnceLock;
 use tauri::{AppHandle, Emitter, Manager};
@@ -21,6 +21,7 @@ pub enum Event {
     LyricSync(LyricSyncStatus),
     GuestRequests(Vec<crate::contract::GuestRequest>),
     GuestLink(crate::contract::GuestLink),
+    LibraryChanged(LibraryChange),
     ToggleLyrics,
 }
 
@@ -72,6 +73,7 @@ impl Event {
             Event::LyricSync(payload) => ("lyric-sync", serde_json::to_value(payload)),
             Event::GuestRequests(payload) => ("guest-requests", serde_json::to_value(payload)),
             Event::GuestLink(payload) => ("guest-link", serde_json::to_value(payload)),
+            Event::LibraryChanged(payload) => ("library-changed", serde_json::to_value(payload)),
             Event::ToggleLyrics => ("toggle-lyrics", Ok(serde_json::Value::Null)),
         };
         let payload = payload.unwrap_or_else(|error| {

@@ -439,6 +439,16 @@ pub struct HistoryEntry {
     pub played_at: i64,
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LibraryChange {
+    pub tracks: usize,
+    #[serde(default)]
+    pub added: Vec<Track>,
+    #[serde(default)]
+    pub removed: Vec<String>,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum HistoryRange {

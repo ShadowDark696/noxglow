@@ -482,7 +482,7 @@ export interface UpdateInfo {
 }
 
 export interface LibraryChange {
-  tracks: Track[];
+  tracks: number;
   added?: Track[];
   removed?: string[];
 }
@@ -530,6 +530,13 @@ export interface CommandMap {
   };
   history_clear: { args: { before?: number | null }; result: number };
   history_stats: { args: { range: HistoryRange }; result: HistoryStats };
+  scan_library: { args: { path: string }; result: number };
+  search_library: { args: { query: string }; result: Track[] };
+  record_audio_start: { args: void; result: void };
+  record_audio_drain: { args: void; result: number[] };
+  record_audio_stop: { args: void; result: void };
+  record_ffmpeg_ready: { args: void; result: boolean };
+  record_save: { args: void; result: string };
   search: { args: { query: string; source: SourceId }; result: SearchResult };
   cover_palette: { args: { imagePath: string }; result: CoverPalette };
   analyze_track: { args: { path: string }; result: TrackAnalysis };

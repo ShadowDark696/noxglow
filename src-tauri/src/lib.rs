@@ -26,6 +26,8 @@ use state::AppState;
 use std::sync::Arc;
 use tauri::Manager;
 
+#[cfg(test)]
+mod contract_guard;
 mod logs;
 #[cfg(test)]
 mod perf_test;

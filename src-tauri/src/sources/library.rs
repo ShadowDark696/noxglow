@@ -1,4 +1,4 @@
-use crate::contract::Track;
+use crate::contract::{LibraryChange, Track};
 use crate::error::{AppError, Result};
 use crate::sources::local;
 use crate::state::AppState;
@@ -7,11 +7,10 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::Arc;
 use std::time::Duration;
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Manager, State};
 
 const DEBOUNCE: Duration = Duration::from_millis(1_500);
 const SEARCH_LIMIT: usize = 60;
-pub const EVENT: &str = "library-changed";
 
 fn under_root(path: &str, root: &Path) -> bool {
     Path::new(path).starts_with(root)
@@ -25,12 +24,12 @@ pub struct ScanSummary {
 }
 
 impl ScanSummary {
-    fn payload(&self) -> serde_json::Value {
-        serde_json::json!({
-            "tracks": self.indexed,
-            "added": self.added,
-            "removed": self.removed,
-        })
+    fn change(&self) -> LibraryChange {
+        LibraryChange {
+            tracks: self.indexed,
+            added: self.added.clone(),
+            removed: self.removed.clone(),
+        }
     }
 }
 
@@ -137,7 +136,10 @@ pub fn watch(app: &AppHandle, state: Arc<AppState>, root: PathBuf) -> Result<()>
                 let state = app.state::<Arc<AppState>>().inner().clone();
                 match scan_root(&state, &root) {
                     Ok(summary) => {
-                        let _ = app.emit(EVENT, summary.payload());
+                        crate::events::emit(
+                            &app,
+                            crate::events::Event::LibraryChanged(summary.change()),
+                        );
                     }
                     Err(error) => {
                         tracing::warn!(%error, root = %root.display(), "library folder unreachable");
@@ -164,8 +166,7 @@ pub async fn scan_library(
         .await
         .map_err(|error| AppError::Message(error.to_string()))??;
     watch(&app, state_from_app(&app)?, root.clone())?;
-    app.emit(EVENT, summary.payload())
-        .map_err(|error| AppError::Message(error.to_string()))?;
+    crate::events::emit(&app, crate::events::Event::LibraryChanged(summary.change()));
     Ok(summary.indexed)
 }
 
@@ -247,10 +248,10 @@ mod tests {
             added: Vec::new(),
             removed: vec!["local:gone".into()],
         };
-        let payload = summary.payload();
-        assert_eq!(payload["tracks"], 3);
-        assert_eq!(payload["removed"][0], "local:gone");
-        assert!(payload["added"].as_array().is_some());
+        let change = summary.change();
+        assert_eq!(change.tracks, 3);
+        assert_eq!(change.removed[0], "local:gone");
+        assert!(change.added.is_empty());
     }
 
     #[test]
