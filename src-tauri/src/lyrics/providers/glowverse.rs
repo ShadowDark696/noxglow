@@ -98,6 +98,7 @@ fn convert(item: Item) -> Option<Lyrics> {
         synced: true,
         lines,
         source: "glowverse".into(),
+        timing_doubtful: None,
     })
 }
 
@@ -231,6 +232,7 @@ mod tests {
             synced: false,
             lines: vec![line],
             source: "lrclib".into(),
+            timing_doubtful: None,
         };
         assert!(submission(&track, &lyrics).is_none());
         lyrics.synced = true;

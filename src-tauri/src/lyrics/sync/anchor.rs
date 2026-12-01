@@ -23,6 +23,7 @@ pub fn keep_lines(original: &Lyrics, aligned: Lyrics) -> Lyrics {
         synced: true,
         lines,
         source: aligned.source,
+        timing_doubtful: None,
     }
 }
 
@@ -116,6 +117,7 @@ mod tests {
             synced: true,
             lines: vec![line(37_000, 43_000, None)],
             source: "betterlyrics".into(),
+            timing_doubtful: None,
         };
         let aligned = Lyrics {
             synced: true,
@@ -125,6 +127,7 @@ mod tests {
                 Some(vec![word(44_000, 45_000), word(45_000, 47_000)]),
             )],
             source: "betterlyrics + liquify".into(),
+            timing_doubtful: None,
         };
         let fixed = keep_lines(&original, aligned);
         let first = &fixed.lines[0];
@@ -141,11 +144,13 @@ mod tests {
             synced: false,
             lines: vec![line(0, 0, None)],
             source: "plain".into(),
+            timing_doubtful: None,
         };
         let aligned = Lyrics {
             synced: true,
             lines: vec![line(5_000, 6_000, None)],
             source: "plain + liquify".into(),
+            timing_doubtful: None,
         };
         assert_eq!(keep_lines(&original, aligned).lines[0].start_ms, 5_000);
     }

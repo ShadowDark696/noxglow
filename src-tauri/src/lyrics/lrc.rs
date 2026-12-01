@@ -32,6 +32,7 @@ pub fn parse(text: &str) -> Lyrics {
         synced: !lines.is_empty(),
         lines,
         source: "lrclib".into(),
+        timing_doubtful: None,
     }
 }
 

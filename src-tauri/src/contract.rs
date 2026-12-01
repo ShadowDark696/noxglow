@@ -1,6 +1,10 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
+pub const BROWSER_APPS: [&str; 8] = [
+    "youtube", "chrome", "edge", "opera", "brave", "firefox", "vivaldi", "browser",
+];
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum SourceId {
@@ -35,6 +39,20 @@ impl SourceId {
         )
     }
 
+    pub fn browser_confirmed(app_id: &str, ext_source: Option<Self>, title_matches: bool) -> Self {
+        let base = Self::from_app_id(app_id);
+        let is_browser = BROWSER_APPS
+            .iter()
+            .any(|name| app_id.to_ascii_lowercase().contains(name));
+        if !is_browser {
+            return base;
+        }
+        match ext_source {
+            Some(source) if source != Self::Auto && title_matches => source,
+            _ => Self::Auto,
+        }
+    }
+
     pub fn from_app_id(app_id: &str) -> Self {
         let lower = app_id.to_ascii_lowercase();
         if lower.contains("spotify") {
@@ -49,11 +67,8 @@ impl SourceId {
         if lower.contains("applemusic") || lower.contains("itunes") || lower.contains("zunemusic") {
             return Self::Apple;
         }
-        const BROWSERS: [&str; 8] = [
-            "youtube", "chrome", "edge", "opera", "brave", "firefox", "vivaldi", "browser",
-        ];
-        if BROWSERS.iter().any(|name| lower.contains(name)) {
-            return Self::Ytmusic;
+        if BROWSER_APPS.iter().any(|name| lower.contains(name)) {
+            return Self::Auto;
         }
         Self::Auto
     }
@@ -195,6 +210,8 @@ pub struct Lyrics {
     pub synced: bool,
     pub lines: Vec<LyricLine>,
     pub source: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timing_doubtful: Option<bool>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -983,6 +1000,37 @@ pub struct UpdateInfo {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn browser_session_is_not_youtube_music_without_extension() {
+        assert_eq!(SourceId::from_app_id("chrome.exe"), SourceId::Auto);
+        assert_eq!(SourceId::from_app_id("msedgewebview2.exe"), SourceId::Auto);
+    }
+
+    #[test]
+    fn browser_confirmed_needs_same_title() {
+        assert_eq!(
+            SourceId::browser_confirmed("chrome.exe", Some(SourceId::Soundcloud), true),
+            SourceId::Soundcloud
+        );
+        assert_eq!(
+            SourceId::browser_confirmed("chrome.exe", Some(SourceId::Soundcloud), false),
+            SourceId::Auto
+        );
+        assert_eq!(
+            SourceId::browser_confirmed("chrome.exe", None, true),
+            SourceId::Auto
+        );
+    }
+
+    #[test]
+    fn non_browser_app_keeps_its_source() {
+        assert_eq!(SourceId::from_app_id("Spotify.exe"), SourceId::Spotify);
+        assert_eq!(
+            SourceId::browser_confirmed("Spotify.exe", Some(SourceId::Ytmusic), true),
+            SourceId::Spotify
+        );
+    }
 
     #[test]
     fn led_edge_style_serializes_as_led() {

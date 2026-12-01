@@ -301,6 +301,7 @@ fn finish(lines: Vec<LyricLine>, source: &str) -> Option<Lyrics> {
         synced: true,
         lines,
         source: source.to_string(),
+        timing_doubtful: None,
     })
 }
 

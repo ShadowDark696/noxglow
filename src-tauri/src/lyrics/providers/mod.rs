@@ -58,11 +58,29 @@ pub async fn fetch(state: &AppState, track: &Track) -> Option<Lyrics> {
                     .is_none_or(|lyrics| lyrics_asian_share(lyrics) < 0.2)
         });
     candidates.extend(foreign);
-    if let Some(value) = candidates.iter().flatten().find(|value| has_words(value)) {
+    if let Some(value) = candidates
+        .iter()
+        .flatten()
+        .find(|value| has_words(value) && fits_duration(value, track))
+    {
         return Some(value.clone());
     }
-    if let Some(value) = candidates.iter().flatten().find(|value| value.synced) {
+    if let Some(value) = candidates
+        .iter()
+        .flatten()
+        .find(|value| value.synced && fits_duration(value, track))
+    {
         return Some(value.clone());
+    }
+    if let Some(value) = candidates.iter().flatten().find(|value| has_words(value)) {
+        let mut doubtful = value.clone();
+        doubtful.timing_doubtful = Some(true);
+        return Some(doubtful);
+    }
+    if let Some(value) = candidates.iter().flatten().find(|value| value.synced) {
+        let mut doubtful = value.clone();
+        doubtful.timing_doubtful = Some(true);
+        return Some(doubtful);
     }
     for candidate in candidates.into_iter().flatten() {
         if candidate.synced {
@@ -136,6 +154,19 @@ fn lyrics_asian_share(lyrics: &Lyrics) -> f64 {
     asian as f64 / lyrics.lines.len() as f64
 }
 
+fn fits_duration(lyrics: &Lyrics, track: &Track) -> bool {
+    if track.duration_ms == 0 || !lyrics.synced {
+        return true;
+    }
+    let end = lyrics
+        .lines
+        .iter()
+        .map(|line| line.end_ms)
+        .max()
+        .unwrap_or(0);
+    close_duration(track, end)
+}
+
 fn has_words(lyrics: &Lyrics) -> bool {
     lyrics.synced
         && lyrics
@@ -174,6 +205,7 @@ pub fn from_plain(text: &str, source: &str) -> Option<Lyrics> {
         synced: false,
         lines,
         source: source.to_string(),
+        timing_doubtful: None,
     })
 }
 

@@ -222,6 +222,7 @@ fn build(lyrics: &Lyrics, slots: &[Slot]) -> Lyrics {
         synced: true,
         lines,
         source: format!("{} + voz", lyrics.source),
+        timing_doubtful: None,
     }
 }
 
@@ -257,6 +258,7 @@ mod tests {
             synced: false,
             lines: vec![line("Hola mi corazón"), line("baila conmigo")],
             source: "lrclib".into(),
+            timing_doubtful: None,
         };
         let spoken = heard(&[
             ("hola", 1000),
@@ -279,6 +281,7 @@ mod tests {
             synced: false,
             lines: vec![line("uno dos tres cuatro")],
             source: "x".into(),
+            timing_doubtful: None,
         };
         let spoken = heard(&[("uno", 0), ("cuatro", 3000)]);
         let result = align(&lyrics, &spoken).expect("aligned");
@@ -293,6 +296,7 @@ mod tests {
             synced: false,
             lines: vec![line("uno dos tres cuatro cinco seis")],
             source: "x".into(),
+            timing_doubtful: None,
         };
         let spoken = heard(&[("purple", 0), ("monkey", 400)]);
         assert!(align(&lyrics, &spoken).is_none());

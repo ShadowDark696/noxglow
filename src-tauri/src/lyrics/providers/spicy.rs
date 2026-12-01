@@ -80,6 +80,8 @@ pub async fn fetch(client: &reqwest::Client, track: &Track) -> Option<Lyrics> {
         synced: true,
         lines,
         source: "spicy".into(),
+
+        timing_doubtful: None,
     })
 }
 

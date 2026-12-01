@@ -35,7 +35,7 @@ pub fn provider() -> Box<dyn LyricsProvider> {
     Box::new(LrclibProvider)
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 struct Record {
     #[serde(rename = "trackName")]
     track_name: String,
@@ -144,17 +144,28 @@ pub fn duration_close(wanted_ms: u64, found_ms: u64, tolerance_ms: u64) -> bool 
 }
 
 fn pick(records: Vec<Record>, title: &str, artist: &str, duration_ms: u64) -> Option<Lyrics> {
-    let mut records: Vec<Record> = records
+    let doubtful: Vec<Record> = records
         .into_iter()
-        .filter(|record| {
-            crate::lyrics::providers::same_song(title, &record.track_name)
-                && duration_close(
-                    duration_ms,
-                    (record.duration * 1000.0) as u64,
-                    DURATION_TOLERANCE_MS,
-                )
-        })
+        .filter(|record| crate::lyrics::providers::same_song(title, &record.track_name))
         .collect();
+    let mut records: Vec<Record> = doubtful
+        .iter()
+        .filter(|record| {
+            duration_close(
+                duration_ms,
+                (record.duration * 1000.0) as u64,
+                DURATION_TOLERANCE_MS,
+            )
+        })
+        .cloned()
+        .collect();
+    let has_close = !records.is_empty();
+    if !has_close {
+        records = doubtful
+            .into_iter()
+            .filter(|record| record.synced_lyrics.is_some())
+            .collect();
+    }
     records.sort_by_key(|record| {
         let artist_match = record
             .artist_name
@@ -167,7 +178,13 @@ fn pick(records: Vec<Record>, title: &str, artist: &str, duration_ms: u64) -> Op
         };
         (!artist_match, record.synced_lyrics.is_none(), gap)
     });
-    records.into_iter().find_map(convert)
+    let mut picked = records.into_iter().find_map(convert);
+    if let Some(lyrics) = picked.as_mut() {
+        if !has_close {
+            lyrics.timing_doubtful = Some(true);
+        }
+    }
+    picked
 }
 
 async fn search_one(
@@ -221,6 +238,7 @@ fn convert(record: Record) -> Option<Lyrics> {
         synced: false,
         lines,
         source: format!("lrclib:{}", record.artist_name),
+        timing_doubtful: None,
     })
 }
 
@@ -266,9 +284,17 @@ mod tests {
     }
 
     #[test]
-    fn far_away_duration_is_ignored() {
+    fn far_away_duration_is_marked_doubtful() {
         let records = vec![record("Runaway", "Aurora", 400.0, true)];
-        assert!(pick(records, "Runaway", "Aurora", 193_000).is_none());
+        let picked = pick(records, "Runaway", "Aurora", 193_000).expect("doubtful lyrics");
+        assert_eq!(picked.timing_doubtful, Some(true));
+    }
+
+    #[test]
+    fn close_duration_is_not_doubtful() {
+        let records = vec![record("Runaway", "Aurora", 194.0, true)];
+        let picked = pick(records, "Runaway", "Aurora", 193_000).expect("lyrics");
+        assert_eq!(picked.timing_doubtful, None);
     }
 
     #[test]

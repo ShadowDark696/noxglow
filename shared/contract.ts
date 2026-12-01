@@ -78,6 +78,7 @@ export interface Lyrics {
   synced: boolean;
   lines: LyricLine[];
   source: string;
+  timingDoubtful?: boolean;
 }
 
 export type AlbumKind = "album" | "single" | "ep";
@@ -505,6 +506,8 @@ export interface CommandMap {
   set_settings: { args: { patch: Partial<Settings> }; result: Settings };
   set_source: { args: { source: SourceId }; result: void };
   lyrics_search: { args: { query: string }; result: Lyrics[] };
+  lyrics_offset_get: { args: { trackKey: string }; result: number };
+  lyrics_offset_set: { args: { trackKey: string; ms: number }; result: void };
   lyrics_apply: { args: { lyrics: Lyrics }; result: void };
   lyrics_share: { args: { track: Track; lyrics: Lyrics }; result: number };
   lyrics_sync: { args: { lyrics: Lyrics }; result: Lyrics };

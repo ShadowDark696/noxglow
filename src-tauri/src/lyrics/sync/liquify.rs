@@ -122,6 +122,7 @@ pub(super) fn into_lyrics(output: Output, source: String) -> Result<Lyrics> {
         synced: true,
         lines,
         source,
+        timing_doubtful: None,
     })
 }
 
