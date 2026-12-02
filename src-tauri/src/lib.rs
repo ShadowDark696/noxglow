@@ -18,6 +18,7 @@ pub mod settings;
 pub mod sources;
 pub mod state;
 pub mod stickers;
+pub mod storage;
 pub mod tv;
 pub mod wallpaper;
 pub mod windows;
@@ -73,9 +74,11 @@ pub fn run() {
             crate::media::spawn(app.handle().clone());
             crate::audio::spawn(app.handle().clone());
             crate::power::spawn(app.handle().clone());
+            crate::storage::spawn(app.handle().clone());
             crate::sources::play::spawn_monitor(app.handle().clone());
             crate::integrations::spawn(app.handle().clone());
             crate::remote::spawn(app.handle().clone());
+            crate::tv::restore(app.handle().clone());
             crate::startup::announce(app.handle());
             crate::wallpaper::proxy::spawn(app.handle().clone());
             crate::wallpaper::spawn_replay(app.handle().clone());
@@ -146,6 +149,7 @@ pub fn run() {
             commands::system::wallpaper_other_clip,
             commands::system::wallpaper_cache_size,
             commands::system::wallpaper_cache_clear,
+            commands::system::storage_usage,
             commands::media::resolve_conflict,
             commands::stickers::stickers_list,
             commands::stickers::sticker_add,

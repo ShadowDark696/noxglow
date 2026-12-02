@@ -4,9 +4,46 @@ use crate::state::{now_ms, AppState};
 use rusqlite::Connection;
 use std::path::Path;
 
+const SCHEMA_VERSION: i32 = 1;
+
+fn schema_version(connection: &Connection) -> i32 {
+    connection
+        .query_row("PRAGMA user_version", [], |row| row.get(0))
+        .unwrap_or(0)
+}
+
+fn has_schema(connection: &Connection) -> bool {
+    connection
+        .query_row(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'playlists'",
+            [],
+            |row| row.get::<_, i64>(0),
+        )
+        .map(|count| count > 0)
+        .unwrap_or(false)
+}
+
 pub fn init(db_path: &Path) -> Result<()> {
     let connection = Connection::open(db_path)?;
-    init_schema(&connection)
+    let outdated = schema_version(&connection) < SCHEMA_VERSION;
+    if !crate::storage::integrity_ok(&connection) {
+        tracing::warn!("database integrity check failed, starting from a fresh file");
+        drop(connection);
+        crate::storage::quarantine(db_path)?;
+    } else if outdated && has_schema(&connection) {
+        drop(connection);
+        if let Err(error) = crate::storage::backup_database(db_path) {
+            tracing::warn!(%error, "database backup before migration failed");
+        }
+    } else {
+        drop(connection);
+    }
+    let connection = Connection::open(db_path)?;
+    init_schema(&connection)?;
+    if outdated {
+        connection.execute_batch(&format!("PRAGMA user_version = {SCHEMA_VERSION}"))?;
+    }
+    Ok(())
 }
 
 fn init_schema(connection: &Connection) -> Result<()> {

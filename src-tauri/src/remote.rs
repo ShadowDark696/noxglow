@@ -58,7 +58,7 @@ pub fn spawn(app: AppHandle) {
     });
 }
 
-async fn harden(mut response: axum::response::Response) -> axum::response::Response {
+pub(crate) async fn harden(mut response: axum::response::Response) -> axum::response::Response {
     let headers = response.headers_mut();
     headers.insert(
         axum::http::header::X_CONTENT_TYPE_OPTIONS,

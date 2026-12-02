@@ -21,6 +21,7 @@ pub enum Event {
     LyricSync(LyricSyncStatus),
     GuestRequests(Vec<crate::contract::GuestRequest>),
     GuestLink(crate::contract::GuestLink),
+    PartyQueue(Vec<Track>),
     LibraryChanged(LibraryChange),
     ToggleLyrics,
 }
@@ -73,6 +74,7 @@ impl Event {
             Event::LyricSync(payload) => ("lyric-sync", serde_json::to_value(payload)),
             Event::GuestRequests(payload) => ("guest-requests", serde_json::to_value(payload)),
             Event::GuestLink(payload) => ("guest-link", serde_json::to_value(payload)),
+            Event::PartyQueue(payload) => ("party-queue-changed", serde_json::to_value(payload)),
             Event::LibraryChanged(payload) => ("library-changed", serde_json::to_value(payload)),
             Event::ToggleLyrics => ("toggle-lyrics", Ok(serde_json::Value::Null)),
         };

@@ -245,6 +245,7 @@ export interface PerformanceSettings {
   lazyTray: boolean;
   stillInLowPower: boolean;
   restWhenAway: boolean;
+  restAfterMinutes: number;
 }
 
 export interface IntegrationSettings {
@@ -326,6 +327,7 @@ export interface Settings {
   playlist: PlaylistSettings;
   display: DisplaySettings;
   guests?: GuestSettings;
+  tvHost?: string | null;
 }
 
 export interface WallpaperMedia {
@@ -481,6 +483,14 @@ export interface UpdateInfo {
   url: string | null;
 }
 
+export interface StorageUsage {
+  database: number;
+  artwork: number;
+  lyrics: number;
+  logs: number;
+  clips: number;
+}
+
 export interface LibraryChange {
   tracks: number;
   added?: Track[];
@@ -502,6 +512,7 @@ export interface EventMap {
   "lyric-sync": LyricSyncStatus;
   "guest-requests": GuestRequest[];
   "guest-link": GuestLink;
+  "party-queue-changed": Track[];
   "toggle-lyrics": void;
 }
 
@@ -537,6 +548,7 @@ export interface CommandMap {
   record_audio_stop: { args: void; result: void };
   record_ffmpeg_ready: { args: void; result: boolean };
   record_save: { args: void; result: string };
+  storage_usage: { args: void; result: StorageUsage };
   search: { args: { query: string; source: SourceId }; result: SearchResult };
   cover_palette: { args: { imagePath: string }; result: CoverPalette };
   analyze_track: { args: { path: string }; result: TrackAnalysis };

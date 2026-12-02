@@ -21,6 +21,11 @@ pub fn wallpaper_cache_clear() {
 }
 
 #[tauri::command]
+pub fn storage_usage(state: State<'_, Arc<AppState>>) -> crate::contract::StorageUsage {
+    crate::storage::usage(state.inner())
+}
+
+#[tauri::command]
 pub async fn sleep_timer(
     app: AppHandle,
     state: State<'_, Arc<AppState>>,

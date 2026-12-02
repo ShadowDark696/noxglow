@@ -186,3 +186,40 @@ pub(super) async fn proxy(
         .body(Body::from_stream(upstream.bytes_stream()))
         .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mime_types_follow_the_extension() {
+        assert_eq!(mime_for(&PathBuf::from("a.MP4")), "video/mp4");
+        assert_eq!(mime_for(&PathBuf::from("a.jpeg")), "image/jpeg");
+        assert_eq!(mime_for(&PathBuf::from("a")), "application/octet-stream");
+    }
+
+    #[test]
+    fn shared_files_get_a_token_url() {
+        let url = shared_file_url("file%3A%2F%2F%2FC%3A%2Fclip.mp4", "abc").expect("url");
+        assert!(url.starts_with("/tv/file?token=abc&p="));
+        assert!(shared_files()
+            .lock()
+            .map(|files| files.iter().any(|path| path.ends_with("clip.mp4")))
+            .unwrap_or(false));
+    }
+
+    #[test]
+    fn only_the_local_proxy_is_rewritten() {
+        assert_eq!(lan_url("https://example.com/a.mp4", "abc"), None);
+        crate::wallpaper::proxy::set_port_for_test(4321);
+        assert_eq!(
+            lan_url("http://127.0.0.1:4321/video?u=https%3A%2F%2Fx", "abc").as_deref(),
+            Some("/tv/proxy/video?u=https%3A%2F%2Fx&token=abc")
+        );
+        assert_eq!(
+            lan_url("http://localhost:4321/motion/clip.mp4", "abc").as_deref(),
+            Some("/tv/proxy/motion/clip.mp4?token=abc")
+        );
+        crate::wallpaper::proxy::set_port_for_test(0);
+    }
+}

@@ -1,6 +1,8 @@
 use crate::contract::{TvCastStatus, TvDevice};
 use crate::error::{AppError, Result};
+use crate::state::AppState;
 use std::net::Ipv4Addr;
+use std::sync::Arc;
 use tauri::{AppHandle, Manager};
 
 fn checked_host(host: &str) -> Result<String> {
@@ -21,14 +23,40 @@ pub async fn tv_cast(app: AppHandle, host: String) -> Result<TvCastStatus> {
     let host = checked_host(&host)?;
     let url = crate::remote::tv_url(&app);
     let cache = app.path().app_cache_dir()?;
-    tokio::task::spawn_blocking(move || crate::tv::cast(&host, &url, &cache))
+    let target = host.clone();
+    let status = tokio::task::spawn_blocking(move || crate::tv::cast(&target, &url, &cache))
         .await
-        .map_err(|error| AppError::Message(error.to_string()))
+        .map_err(|error| AppError::Message(error.to_string()))?;
+    if status == TvCastStatus::Playing {
+        if let Err(error) = remember(&app, Some(host.as_str())) {
+            tracing::warn!(%error, "tv host could not be saved");
+        }
+    }
+    Ok(status)
+}
+
+fn remember(app: &AppHandle, host: Option<&str>) -> Result<()> {
+    let state = app.state::<Arc<AppState>>().inner().clone();
+    let mut current = state.settings();
+    let wanted = host.map(str::to_string);
+    if current.tv_host == wanted {
+        return Ok(());
+    }
+    current.tv_host = wanted;
+    crate::settings::save(&state.config_dir, &current)?;
+    if let Ok(mut slot) = state.settings.write() {
+        *slot = current.clone();
+    }
+    crate::events::emit(app, crate::events::Event::Settings(Box::new(current)));
+    Ok(())
 }
 
 #[tauri::command]
-pub async fn tv_stop(host: String) -> Result<()> {
+pub async fn tv_stop(app: AppHandle, host: String) -> Result<()> {
     let host = checked_host(&host)?;
+    if let Err(error) = remember(&app, None) {
+        tracing::warn!(%error, "tv host could not be cleared");
+    }
     tokio::task::spawn_blocking(move || crate::tv::stop(&host))
         .await
         .map_err(|error| AppError::Message(error.to_string()))

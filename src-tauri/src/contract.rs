@@ -439,6 +439,16 @@ pub struct HistoryEntry {
     pub played_at: i64,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StorageUsage {
+    pub database: u64,
+    pub artwork: u64,
+    pub lyrics: u64,
+    pub logs: u64,
+    pub clips: u64,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LibraryChange {
@@ -683,6 +693,8 @@ pub struct PerformanceSettings {
     pub still_in_low_power: bool,
     #[serde(default = "enabled")]
     pub rest_when_away: bool,
+    #[serde(default)]
+    pub rest_after_minutes: u32,
 }
 
 fn enabled() -> bool {
@@ -760,6 +772,8 @@ pub struct Settings {
     pub display: DisplaySettings,
     #[serde(default)]
     pub guests: GuestSettings,
+    #[serde(default)]
+    pub tv_host: Option<String>,
 }
 
 impl Default for Settings {
@@ -836,6 +850,7 @@ impl Default for Settings {
                 lazy_tray: true,
                 still_in_low_power: true,
                 rest_when_away: true,
+                rest_after_minutes: 0,
             },
             source: SourceId::Auto,
             integrations: IntegrationSettings {
@@ -850,6 +865,7 @@ impl Default for Settings {
             playlist: PlaylistSettings::default(),
             display: DisplaySettings::default(),
             guests: GuestSettings::default(),
+            tv_host: None,
         }
     }
 }
