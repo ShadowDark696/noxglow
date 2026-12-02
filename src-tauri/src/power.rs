@@ -21,7 +21,11 @@ pub fn spawn(app: AppHandle) {
                 Duration::from_secs(1)
             })
             .await;
-            let current = snapshot();
+            let mut current = snapshot();
+            if !current.away {
+                current.away = rest_after_idle(&app)
+                    .is_some_and(|millis| idle_millis().is_some_and(|idle| idle >= millis));
+            }
             if last == Some(current) {
                 pending = None;
                 continue;
@@ -48,6 +52,13 @@ pub fn spawn(app: AppHandle) {
             }
         }
     });
+}
+
+fn rest_after_idle(app: &AppHandle) -> Option<u64> {
+    let state = app.state::<Arc<AppState>>();
+    let settings = state.settings();
+    let minutes = settings.performance.rest_after_minutes;
+    (minutes > 0).then(|| u64::from(minutes) * 60_000)
 }
 
 fn apply(app: &AppHandle, state: PowerState) {
@@ -132,6 +143,28 @@ fn snapshot() -> PowerState {
             desktop_front,
         }
     }
+}
+
+#[cfg(target_os = "windows")]
+fn idle_millis() -> Option<u64> {
+    use windows::Win32::System::SystemInformation::GetTickCount;
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
+
+    unsafe {
+        let mut info = LASTINPUTINFO {
+            cbSize: std::mem::size_of::<LASTINPUTINFO>() as u32,
+            dwTime: 0,
+        };
+        if !GetLastInputInfo(&mut info).as_bool() {
+            return None;
+        }
+        Some(u64::from(GetTickCount().wrapping_sub(info.dwTime)))
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+fn idle_millis() -> Option<u64> {
+    None
 }
 
 #[cfg(target_os = "windows")]
