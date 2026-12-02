@@ -208,3 +208,70 @@ fn map_album(item: &Item) -> Option<Album> {
         artwork_url: artwork(&item.artwork_url100),
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn item(value: serde_json::Value) -> Item {
+        serde_json::from_value(value).expect("item")
+    }
+
+    #[test]
+    fn artwork_is_served_at_six_hundred() {
+        assert_eq!(
+            artwork(&Some("https://is1.test/100x100bb.jpg".into())),
+            "https://is1.test/600x600bb.jpg"
+        );
+        assert_eq!(artwork(&None), "");
+    }
+
+    #[test]
+    fn only_tracks_become_songs() {
+        let track = map_track(&item(json!({
+            "wrapperType": "track",
+            "trackId": 1440833098,
+            "trackName": "Never Gonna Give You Up",
+            "artistName": "Rick Astley",
+            "collectionName": "Whenever You Need Somebody",
+            "artworkUrl100": "https://is1.test/100x100bb.jpg",
+            "trackTimeMillis": 213000,
+            "trackExplicitness": "notExplicit"
+        })))
+        .expect("track");
+        assert_eq!(track.id, "itunes:1440833098");
+        assert_eq!(track.duration_ms, 213_000);
+        assert!(!track.explicit);
+        assert_eq!(
+            track.artwork_url.as_deref(),
+            Some("https://is1.test/600x600bb.jpg")
+        );
+
+        let collection = item(json!({
+            "wrapperType": "collection",
+            "collectionId": 1,
+            "collectionName": "Album"
+        }));
+        assert!(map_track(&collection).is_none());
+        assert!(map_track(&item(json!({"wrapperType": "track"}))).is_none());
+    }
+
+    #[test]
+    fn album_kind_follows_the_track_count() {
+        let album = |count: u32| {
+            map_album(&item(json!({
+                "wrapperType": "collection",
+                "collectionId": 7,
+                "collectionName": "Record",
+                "releaseDate": "2004-05-01T07:00:00Z",
+                "trackCount": count
+            })))
+            .expect("album")
+        };
+        assert_eq!(album(1).kind, AlbumKind::Single);
+        assert_eq!(album(4).kind, AlbumKind::Ep);
+        assert_eq!(album(12).kind, AlbumKind::Album);
+        assert_eq!(album(12).year, Some(2004));
+    }
+}

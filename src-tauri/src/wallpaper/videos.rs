@@ -82,3 +82,24 @@ fn is_video(path: &Path) -> bool {
         .and_then(|extension| extension.to_str())
         .is_some_and(|extension| EXTENSIONS.contains(&extension.to_ascii_lowercase().as_str()))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_video_extensions_are_listed() {
+        assert!(is_video(Path::new("clip.mp4")));
+        assert!(is_video(Path::new("clip.WEBM")));
+        assert!(!is_video(Path::new("cover.jpg")));
+        assert!(!is_video(Path::new("clip")));
+    }
+
+    #[test]
+    fn asset_urls_escape_what_the_webview_cannot_read() {
+        assert_eq!(
+            asset_url("C:\\videos\\my clip.mp4"),
+            "http://asset.localhost/C%3A%5Cvideos%5Cmy%20clip.mp4"
+        );
+    }
+}

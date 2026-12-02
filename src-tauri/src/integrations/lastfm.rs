@@ -172,3 +172,38 @@ pub async fn finish_login(
     }
     Ok((user, session_key))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_signed_call_is_order_independent() {
+        let first = signed("track.love", "key", "secret", &[("track", "Song")]);
+        let second = signed("track.love", "key", "secret", &[("track", "Song")]);
+        assert_eq!(first, second);
+        let signature = first
+            .iter()
+            .find(|(name, _)| name == "api_sig")
+            .map(|(_, value)| value.clone())
+            .expect("api_sig");
+        assert_eq!(signature.len(), 32);
+        assert!(first
+            .iter()
+            .any(|(name, value)| name == "format" && value == "json"));
+    }
+
+    #[test]
+    fn the_signature_changes_with_the_secret() {
+        let one = signed("track.scrobble", "key", "secret-a", &[]);
+        let two = signed("track.scrobble", "key", "secret-b", &[]);
+        let signature = |params: &[(String, String)]| {
+            params
+                .iter()
+                .find(|(name, _)| name == "api_sig")
+                .map(|(_, value)| value.clone())
+                .unwrap_or_default()
+        };
+        assert_ne!(signature(&one), signature(&two));
+    }
+}

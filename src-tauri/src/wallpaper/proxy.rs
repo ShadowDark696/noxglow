@@ -23,6 +23,11 @@ pub fn port() -> u16 {
     PORT.load(Ordering::SeqCst)
 }
 
+#[cfg(test)]
+pub(crate) fn set_port_for_test(value: u16) {
+    PORT.store(value, Ordering::SeqCst);
+}
+
 pub fn file_dir() -> Option<&'static Path> {
     FILE_DIR.get().map(PathBuf::as_path)
 }
@@ -36,9 +41,10 @@ pub fn file_url(path: &Path) -> Option<String> {
 fn is_safe_name(name: &str) -> bool {
     !name.is_empty()
         && !name.starts_with('.')
-        && name
-            .chars()
-            .all(|character| character.is_ascii_alphanumeric() || character == '.')
+        && !name.contains("..")
+        && name.chars().all(|character| {
+            character.is_ascii_alphanumeric() || matches!(character, '.' | '-' | '_')
+        })
 }
 
 async fn file(Query(query): Query<HashMap<String, String>>, headers: HeaderMap) -> Response {
@@ -277,4 +283,37 @@ async fn video(
     response
         .body(axum::body::Body::from(body))
         .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn range(value: &str) -> HeaderMap {
+        let mut headers = HeaderMap::new();
+        headers.insert(header::RANGE, value.parse().expect("range"));
+        headers
+    }
+
+    #[test]
+    fn a_range_keeps_its_bounds() {
+        assert_eq!(requested_range(&range("bytes=0-99")), (0, Some(99)));
+        assert_eq!(requested_range(&range("bytes=50-")), (50, None));
+    }
+
+    #[test]
+    fn a_missing_or_broken_range_starts_at_zero() {
+        assert_eq!(requested_range(&HeaderMap::new()), (0, None));
+        assert_eq!(requested_range(&range("bytes=abc-def")), (0, None));
+        assert_eq!(requested_range(&range("bytes=-100")), (0, Some(100)));
+    }
+
+    #[test]
+    fn file_names_cannot_escape_the_cache_folder() {
+        assert!(is_safe_name("clip-1.mp4"));
+        assert!(!is_safe_name("../secret"));
+        assert!(!is_safe_name(".hidden"));
+        assert!(!is_safe_name(""));
+        assert!(!is_safe_name("a/b"));
+    }
 }

@@ -347,3 +347,71 @@ fn parse_duration(value: &str) -> Option<u64> {
     };
     Some((hours * 3600 + minutes * 60 + seconds) * 1000)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn durations_parse_from_columns() {
+        assert_eq!(parse_duration("3:07"), Some(187_000));
+        assert_eq!(parse_duration("1:02:03"), Some(3_723_000));
+        assert_eq!(parse_duration("no"), None);
+    }
+
+    #[test]
+    fn thumbnails_are_resized_to_the_requested_square() {
+        let item = json!({"thumbnail": {"musicThumbnailRenderer": {"thumbnail": {"thumbnails": [
+            {"url": "https://img.test/a=w60-h60"},
+            {"url": "https://img.test/a=w544-h544"}
+        ]}}}});
+        assert_eq!(thumbnail(&item, 400), "https://img.test/a=w400-h400");
+    }
+
+    #[test]
+    fn a_track_needs_a_short_video_id_and_a_title() {
+        let good: serde_json::Map<String, Value> = serde_json::from_value(json!({
+            "videoId": "dQw4w9WgXcQ",
+            "title": {"runs": [{"text": "Never "}, {"text": "Gonna"}]},
+            "longBylineText": {"runs": [{"text": "Rick Astley"}]},
+            "lengthText": {"simpleText": "3:33"}
+        }))
+        .expect("json");
+        let track = read_track(&good).expect("track");
+        assert_eq!(track.id, "ytmusic:dQw4w9WgXcQ");
+        assert_eq!(track.title, "Never Gonna");
+        assert_eq!(track.artist, "Rick Astley");
+        assert_eq!(track.duration_ms, 213_000);
+
+        let too_long: serde_json::Map<String, Value> = serde_json::from_value(json!({
+            "videoId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+            "title": "x"
+        }))
+        .expect("json");
+        assert!(read_track(&too_long).is_none());
+
+        let untitled: serde_json::Map<String, Value> = serde_json::from_value(json!({
+            "videoId": "abc",
+            "title": "   "
+        }))
+        .expect("json");
+        assert!(read_track(&untitled).is_none());
+    }
+
+    #[test]
+    fn playlist_rows_skip_the_song_badge_and_the_duration() {
+        let item = json!({
+            "playlistItemData": {"videoId": "abc123"},
+            "flexColumns": [
+                {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "Song"}]}}},
+                {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "Artist \u{2022} Album \u{2022} 3:07"}]}}}
+            ]
+        });
+        let track = read_list_item(&item).expect("track");
+        assert_eq!(track.title, "Song");
+        assert_eq!(track.artist, "Artist");
+        assert_eq!(track.album, "Album");
+        assert_eq!(track.duration_ms, 187_000);
+    }
+}

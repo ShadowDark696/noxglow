@@ -93,3 +93,16 @@ fn as_millis(value: &Value) -> Option<u64> {
         (number * 1000.0) as u64
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn timestamps_are_millis_in_both_scales() {
+        assert_eq!(as_millis(&json!(12.345)), Some(12_345));
+        assert_eq!(as_millis(&json!(1_500_000.0)), Some(1_500_000));
+        assert_eq!(as_millis(&json!("12")), None);
+    }
+}

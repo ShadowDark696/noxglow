@@ -66,3 +66,17 @@ fn value_text(value: &Value) -> Option<String> {
         _ => None,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn kugou_text_can_be_a_string_or_a_number() {
+        assert_eq!(value_text(&json!("Candidate")), Some("Candidate".into()));
+        assert_eq!(value_text(&json!(175)), Some("175".into()));
+        assert_eq!(value_text(&json!(null)), None);
+        assert_eq!(value_text(&json!([1])), None);
+    }
+}

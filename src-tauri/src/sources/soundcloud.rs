@@ -130,3 +130,30 @@ fn asset_scripts(html: &str) -> Vec<String> {
 fn cached_client_id() -> Option<String> {
     CLIENT_ID.lock().ok().and_then(|value| value.clone())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_client_id_is_read_from_the_page_script() {
+        let html = r#"<script>window.__sc={client_id:"a1b2c3d4e5f6g7h8i9j0k1l2"};</script>"#;
+        assert_eq!(
+            client_id_in(html).as_deref(),
+            Some("a1b2c3d4e5f6g7h8i9j0k1l2")
+        );
+        assert_eq!(client_id_in("client_id=short"), None);
+        assert_eq!(client_id_in("nothing here"), None);
+    }
+
+    #[test]
+    fn only_soundcloud_asset_scripts_are_kept() {
+        let html = r#"<script src="https://a-v2.sndcdn.com/assets/50-abc.js"></script>
+            <script src="https://a-v2.sndcdn.com/assets/logo.png"></script>
+            <script src="https://example.com/other.js"></script>"#;
+        assert_eq!(
+            asset_scripts(html),
+            vec!["https://a-v2.sndcdn.com/assets/50-abc.js".to_string()]
+        );
+    }
+}
