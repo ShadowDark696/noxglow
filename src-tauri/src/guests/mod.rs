@@ -49,6 +49,7 @@ struct Party {
     requests: HashMap<String, Vec<Instant>>,
     searches: HashMap<String, Vec<Instant>>,
     taps: HashMap<String, Vec<Instant>>,
+    votes: HashMap<String, HashMap<String, bool>>,
     server: Option<JoinHandle<()>>,
 }
 
@@ -69,6 +70,12 @@ struct Lookup {
 struct Ask {
     id: String,
     name: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Ballot {
+    track_id: String,
 }
 
 fn party() -> MutexGuard<'static, Party> {
@@ -104,6 +111,7 @@ pub fn open_key() -> String {
     slot.requests.clear();
     slot.searches.clear();
     slot.taps.clear();
+    slot.votes.clear();
     key
 }
 
@@ -111,6 +119,7 @@ pub fn close() {
     let mut slot = party();
     slot.key = None;
     slot.seen.clear();
+    slot.votes.clear();
     if let Some(server) = slot.server.take() {
         server.abort();
     }
@@ -148,6 +157,7 @@ fn router(app: AppHandle) -> Router {
         .route("/party/state", get(snapshot))
         .route("/party/search", get(search))
         .route("/party/request", post(request))
+        .route("/party/vote", post(vote))
         .route("/party/command", post(command))
         .with_state(app)
         .layer(DefaultBodyLimit::max(BODY_LIMIT))
@@ -409,6 +419,69 @@ async fn request(
     }
 }
 
+async fn vote(
+    State(app): State<AppHandle>,
+    headers: HeaderMap,
+    Query(key): Query<Key>,
+    Json(ballot): Json<Ballot>,
+) -> Response {
+    if !valid(&key.key) {
+        return reply(StatusCode::NOT_FOUND, "closed");
+    }
+    let track_id = ballot.track_id.trim();
+    if track_id.is_empty() {
+        return reply(StatusCode::BAD_REQUEST, "unknown");
+    }
+    let counted = {
+        let mut slot = party();
+        if slot.votes.len() > MAX_SEEN {
+            slot.votes.clear();
+        }
+        count_vote(&mut slot.votes, &client(&headers), track_id)
+    };
+    if !counted {
+        return Json(json!({ "ok": true, "counted": false })).into_response();
+    }
+    let order = ranking(&party().votes);
+    let state = state_of(&app);
+    let Ok(mut queue) = crate::commands::queue::lock(&state) else {
+        return reply(StatusCode::INTERNAL_SERVER_ERROR, "failed");
+    };
+    queue.promote(&order);
+    let items = queue.snapshot();
+    drop(queue);
+    events::emit(&app, Event::PartyQueue(items));
+    Json(json!({ "ok": true, "counted": true })).into_response()
+}
+
+fn count_vote(
+    votes: &mut HashMap<String, HashMap<String, bool>>,
+    who: &str,
+    track_id: &str,
+) -> bool {
+    let ballots = votes.entry(who.to_string()).or_default();
+    if ballots.contains_key(track_id) {
+        return false;
+    }
+    ballots.insert(track_id.to_string(), true);
+    true
+}
+
+fn ranking(votes: &HashMap<String, HashMap<String, bool>>) -> Vec<String> {
+    let mut counts: HashMap<&str, usize> = HashMap::new();
+    for ballots in votes.values() {
+        for track_id in ballots.keys() {
+            *counts.entry(track_id.as_str()).or_default() += 1;
+        }
+    }
+    let mut ranked: Vec<(&str, usize)> = counts.into_iter().collect();
+    ranked.sort_by(|left, right| right.1.cmp(&left.1).then_with(|| left.0.cmp(right.0)));
+    ranked
+        .into_iter()
+        .map(|(track_id, _)| track_id.to_string())
+        .collect()
+}
+
 async fn command(
     State(app): State<AppHandle>,
     headers: HeaderMap,
@@ -439,6 +512,24 @@ async fn command(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn each_client_votes_once_per_song() {
+        let mut votes = HashMap::new();
+        assert!(count_vote(&mut votes, "a", "x"));
+        assert!(!count_vote(&mut votes, "a", "x"));
+        assert!(count_vote(&mut votes, "b", "x"));
+    }
+
+    #[test]
+    fn more_votes_go_first_and_ties_stay_stable() {
+        let mut votes = HashMap::new();
+        count_vote(&mut votes, "a", "z");
+        count_vote(&mut votes, "b", "z");
+        count_vote(&mut votes, "a", "y");
+        count_vote(&mut votes, "b", "w");
+        assert_eq!(ranking(&votes), vec!["z", "w", "y"]);
+    }
 
     fn track(source: SourceId, art: Option<&str>) -> Track {
         Track {
