@@ -7,8 +7,6 @@ use std::sync::Arc;
 use tauri::{AppHandle, Manager};
 use tokio_util::sync::CancellationToken;
 
-const ARTWORK_BUDGET_BYTES: u64 = 200 * 1024 * 1024;
-
 pub fn spawn(
     app: AppHandle,
     track: Track,
@@ -36,7 +34,7 @@ pub fn spawn(
             _ = token.cancelled() => {}
             _ = work => {}
         }
-        cache::prune(&state.cache_dir, ARTWORK_BUDGET_BYTES);
+        cache::prune(&state.cache_dir, crate::storage::ARTWORK_BUDGET);
     });
 }
 
@@ -45,6 +43,12 @@ async fn resolve_artwork_bytes(
     track: &Track,
     artwork: Option<Vec<u8>>,
 ) -> Option<Vec<u8>> {
+    let prefetched = cache::prefetch_path(&state.cache_dir, &track.id);
+    if let Ok(bytes) = std::fs::read(&prefetched) {
+        let _ = std::fs::remove_file(&prefetched);
+        tracing::info!(size = bytes.len(), "artwork from prefetch");
+        return Some(bytes);
+    }
     let from_browser = track.source == SourceId::Ytmusic;
     if from_browser {
         if let Some(url) = crate::sources::apple_video::artwork(&state.http, track).await {

@@ -1,6 +1,7 @@
 pub mod browser_bridge;
 pub mod conflict;
 pub mod pipeline;
+mod prefetch;
 
 #[cfg(target_os = "macos")]
 mod applescript;
@@ -288,6 +289,7 @@ fn publish(app: &AppHandle, mut playing: NowPlaying) {
             outgoing.position_ms = (outgoing.position_ms + elapsed).min(limit);
         }
         outgoing.updated_at = now;
+        prefetch::maybe(app, &outgoing);
         events::emit(app, Event::NowPlaying(outgoing));
     }
 }

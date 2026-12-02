@@ -164,6 +164,24 @@ impl Queue {
         self.items.clone()
     }
 
+    pub fn peek_next(&self) -> Option<Track> {
+        self.items.first().cloned()
+    }
+
+    pub fn promote(&mut self, order: &[String]) {
+        let mut head: Vec<Track> = Vec::new();
+        for id in order {
+            if let Some(index) = self.items.iter().position(|track| &track.id == id) {
+                head.push(self.items.remove(index));
+            }
+        }
+        head.append(&mut self.items);
+        self.items = head;
+        if !self.shuffle {
+            self.base = self.items.clone();
+        }
+    }
+
     pub fn pinned_in_order(&self) -> Vec<Track> {
         self.items
             .iter()
@@ -222,6 +240,15 @@ mod tests {
         assert_eq!(ids(&queue.snapshot()), vec!["x", "c"]);
         assert!(queue.should_advance("song"));
         assert!(!queue.should_advance("song"));
+    }
+
+    #[test]
+    fn votes_move_tracks_to_the_front() {
+        let mut queue = queue(&["a", "b", "c"]);
+        queue.promote(&["c".to_string(), "a".to_string()]);
+        assert_eq!(ids(&queue.snapshot()), vec!["c", "a", "b"]);
+        queue.promote(&["missing".to_string()]);
+        assert_eq!(ids(&queue.snapshot()), vec!["c", "a", "b"]);
     }
 
     #[test]
