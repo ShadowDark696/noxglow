@@ -11,7 +11,14 @@ use tokio_tungstenite::tungstenite::handshake::server::{Request, Response};
 use tokio_tungstenite::tungstenite::Message;
 
 const PORT: u16 = 47831;
+const MAX_MESSAGE_BYTES: usize = 6 * 1024 * 1024;
 const EXTENSION_ORIGINS: [&str; 3] = ["chrome-extension://", "moz-extension://", "extension://"];
+
+fn socket_config() -> tokio_tungstenite::tungstenite::protocol::WebSocketConfig {
+    tokio_tungstenite::tungstenite::protocol::WebSocketConfig::default()
+        .max_message_size(Some(MAX_MESSAGE_BYTES))
+        .max_frame_size(Some(MAX_MESSAGE_BYTES))
+}
 
 static CONNECTED: AtomicUsize = AtomicUsize::new(0);
 static LAST_TRACK: std::sync::Mutex<Option<(crate::contract::SourceId, String)>> =
@@ -113,8 +120,9 @@ pub fn spawn(app: AppHandle) {
 #[allow(clippy::result_large_err)]
 async fn handle(stream: tokio::net::TcpStream, app: AppHandle, token: String) -> Result<()> {
     let mut origin = String::new();
-    let mut socket =
-        tokio_tungstenite::accept_hdr_async(stream, |request: &Request, response: Response| {
+    let mut socket = tokio_tungstenite::accept_hdr_async_with_config(
+        stream,
+        |request: &Request, response: Response| {
             origin = request
                 .headers()
                 .get("origin")
@@ -122,9 +130,11 @@ async fn handle(stream: tokio::net::TcpStream, app: AppHandle, token: String) ->
                 .unwrap_or_default()
                 .to_string();
             Ok(response)
-        })
-        .await
-        .map_err(|error| AppError::Message(error.to_string()))?;
+        },
+        Some(socket_config()),
+    )
+    .await
+    .map_err(|error| AppError::Message(error.to_string()))?;
     let is_extension = EXTENSION_ORIGINS
         .iter()
         .any(|prefix| origin.starts_with(prefix));
@@ -372,4 +382,17 @@ fn read_token(app: &AppHandle) -> String {
     let _ = std::fs::write(&path, &token);
     tracing::info!(path = %path.display(), "browser bridge token created");
     token
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_socket_refuses_oversized_messages() {
+        let config = socket_config();
+        assert_eq!(config.max_message_size, Some(MAX_MESSAGE_BYTES));
+        assert_eq!(config.max_frame_size, Some(MAX_MESSAGE_BYTES));
+        const { assert!(MAX_MESSAGE_BYTES > 2 * 1024 * 1024) };
+    }
 }
