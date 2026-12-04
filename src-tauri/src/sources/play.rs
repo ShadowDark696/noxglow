@@ -72,7 +72,13 @@ fn play_local(
         .ok()
         .and_then(|connection| crate::audio::loudness::cached_gain(&connection, &track.id));
     match fade_ms {
-        Some(ms) => state.local_player.crossfade(path.clone(), ms)?,
+        Some(ms) => {
+            if !state.local_player.crossfade(path.clone(), ms)? {
+                return Err(AppError::Audio(
+                    "the next local track could not start".into(),
+                ));
+            }
+        }
         None => state.local_player.play(path.clone())?,
     }
     if let Some(gain) = cached_gain {
@@ -105,7 +111,7 @@ fn play_local(
     events::emit(app, Event::NowPlaying(playing));
     crate::media::pipeline::spawn(app.clone(), track.clone(), None, generation, token);
     if cached_gain.is_none() {
-        measure_gain(app.clone(), track.id.clone(), path);
+        measure_gain(app.clone(), track.id.clone(), path, generation);
     }
     Ok(())
 }
@@ -197,10 +203,11 @@ fn open_source(url: &str, track: &Track) -> Result<()> {
     Ok(())
 }
 
-fn measure_gain(app: AppHandle, track_id: String, path: std::path::PathBuf) {
+fn measure_gain(app: AppHandle, track_id: String, path: std::path::PathBuf, generation: u64) {
     tokio::spawn(async move {
         let state = app.state::<Arc<AppState>>().inner().clone();
-        let lufs = tokio::task::spawn_blocking(move || measure_file(&path))
+        let probe = state.clone();
+        let lufs = tokio::task::spawn_blocking(move || measure_file(&path, &probe, generation))
             .await
             .ok()
             .flatten();
@@ -229,7 +236,7 @@ fn measure_gain(app: AppHandle, track_id: String, path: std::path::PathBuf) {
     });
 }
 
-fn measure_file(path: &std::path::Path) -> Option<f32> {
+fn measure_file(path: &std::path::Path, state: &AppState, generation: u64) -> Option<f32> {
     use rodio::Source;
     let file = std::fs::File::open(path).ok()?;
     let decoder = rodio::Decoder::try_from(file).ok()?;
@@ -238,12 +245,17 @@ fn measure_file(path: &std::path::Path) -> Option<f32> {
     let mut meter = crate::audio::loudness::Meter::new(rate, channels);
     let mut frame = vec![0.0f32; channels];
     let mut slot = 0;
+    let mut frames = 0u64;
     for sample in decoder {
         frame[slot] = sample;
         slot += 1;
         if slot == channels {
             meter.push(&frame);
             slot = 0;
+            frames += 1;
+            if frames.is_multiple_of(120_000) && !state.is_current(generation) {
+                return None;
+            }
         }
     }
     meter.finish()
@@ -276,19 +288,45 @@ pub fn spawn_monitor(app: AppHandle) {
                 if let Some(fade_ms) =
                     crossfade::fade_for(remaining, state.settings().playback.crossfade_ms)
                 {
-                    let next =
-                        state
+                    let peeked = state
+                        .queue
+                        .lock()
+                        .ok()
+                        .and_then(|queue| queue.peek_next())
+                        .filter(|track| track.source == SourceId::Local);
+                    let next = match crossfade::follow(current.repeat, peeked.is_some()) {
+                        crossfade::Follow::Stop => None,
+                        crossfade::Follow::Next => peeked,
+                        crossfade::Follow::Wrap => state
                             .queue
                             .lock()
                             .ok()
-                            .and_then(|mut queue| match queue.peek_next() {
-                                Some(track) if track.source == SourceId::Local => queue.take_next(),
-                                _ => None,
-                            });
+                            .and_then(|mut queue| {
+                                queue.cycle();
+                                queue.peek_next()
+                            })
+                            .filter(|track| track.source == SourceId::Local),
+                    };
                     if let Some(next) = next {
+                        state
+                            .queue_hold_until
+                            .store(now_ms() + 10_000, std::sync::atomic::Ordering::SeqCst);
                         if play_local(&app, &state, &next, Some(fade_ms)).is_ok() {
+                            let items = state
+                                .queue
+                                .lock()
+                                .map(|mut queue| {
+                                    queue.take_if_next(&next.id);
+                                    queue.snapshot()
+                                })
+                                .unwrap_or_default();
+                            events::emit(&app, Event::UpNext(items));
                             continue;
                         }
+                        state
+                            .queue_hold_until
+                            .store(0, std::sync::atomic::Ordering::SeqCst);
+                        tracing::warn!(title = %next.title, "the crossfade could not start");
                     }
                 }
             }

@@ -17,7 +17,7 @@ pub struct Status {
 
 enum Command {
     Play(PathBuf),
-    Crossfade(PathBuf, u32),
+    Crossfade(PathBuf, u32, Sender<bool>),
     Pause,
     Resume,
     Seek(u64),
@@ -56,8 +56,12 @@ impl LocalPlayer {
         self.send(Command::Play(path))
     }
 
-    pub fn crossfade(&self, path: PathBuf, ms: u32) -> Result<()> {
-        self.send(Command::Crossfade(path, crossfade::clamp_ms(ms)))
+    pub fn crossfade(&self, path: PathBuf, ms: u32) -> Result<bool> {
+        let (sender, receiver) = std::sync::mpsc::channel();
+        self.send(Command::Crossfade(path, crossfade::clamp_ms(ms), sender))?;
+        Ok(receiver
+            .recv_timeout(Duration::from_millis(2_000))
+            .unwrap_or(false))
     }
 
     pub fn pause(&self) -> Result<()> {
@@ -138,15 +142,18 @@ fn run(receiver: Receiver<Command>, effects: Arc<EffectsShared>) {
                     deck.stop();
                 }
                 gain = 1.0;
-                append(&decks[active], &path, &effects, volume);
+                let _ = append(&decks[active], &path, &effects, volume);
             }
-            Command::Crossfade(path, ms) => {
+            Command::Crossfade(path, ms, reply) => {
                 let incoming = 1 - active;
                 decks[incoming].stop();
-                append(&decks[incoming], &path, &effects, 0.0);
-                decks[active].set_volume(volume * gain);
-                fade = Some(Fade::new(ms, active, incoming));
-                active = incoming;
+                let started = append(&decks[incoming], &path, &effects, 0.0);
+                if started {
+                    decks[active].set_volume(volume * gain);
+                    fade = Some(Fade::new(ms, active, incoming));
+                    active = incoming;
+                }
+                let _ = reply.send(started);
             }
             Command::Pause => {
                 settle(&mut fade, &decks, volume, gain);
@@ -163,11 +170,11 @@ fn run(receiver: Receiver<Command>, effects: Arc<EffectsShared>) {
             }
             Command::Volume(value) => {
                 volume = value;
-                decks[active].set_volume(volume * gain);
+                set_levels(&decks, active, fade, volume, gain);
             }
             Command::Gain(value) => {
                 gain = value.clamp(0.0, 8.0);
-                decks[active].set_volume(volume * gain);
+                set_levels(&decks, active, fade, volume, gain);
             }
             Command::Status(reply) => {
                 let deck = &decks[active];
@@ -182,7 +189,7 @@ fn run(receiver: Receiver<Command>, effects: Arc<EffectsShared>) {
     }
 }
 
-fn append(deck: &Player, path: &Path, effects: &Arc<EffectsShared>, level: f32) {
+fn append(deck: &Player, path: &Path, effects: &Arc<EffectsShared>, level: f32) -> bool {
     match std::fs::File::open(path) {
         Ok(file) => match rodio::Decoder::try_from(file) {
             Ok(source) => {
@@ -190,10 +197,28 @@ fn append(deck: &Player, path: &Path, effects: &Arc<EffectsShared>, level: f32) 
                 deck.append(effects::apply(source, effects.clone()));
                 deck.play();
                 tracing::info!(path = %path.display(), "local playback started");
+                true
             }
-            Err(error) => tracing::warn!(%error, "cannot decode local track"),
+            Err(error) => {
+                tracing::warn!(%error, "cannot decode local track");
+                false
+            }
         },
-        Err(error) => tracing::warn!(%error, "cannot open local track"),
+        Err(error) => {
+            tracing::warn!(%error, "cannot open local track");
+            false
+        }
+    }
+}
+
+fn set_levels(decks: &[Player; 2], active: usize, fade: Option<Fade>, volume: f32, gain: f32) {
+    match fade {
+        Some(current) => {
+            let (out, into) = effects::equal_power(current.progress());
+            decks[current.from].set_volume(volume * gain * out);
+            decks[current.to].set_volume(volume * gain * into);
+        }
+        None => decks[active].set_volume(volume * gain),
     }
 }
 

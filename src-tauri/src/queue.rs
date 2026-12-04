@@ -88,6 +88,13 @@ impl Queue {
         Some(track)
     }
 
+    pub fn take_if_next(&mut self, id: &str) -> Option<Track> {
+        if self.items.first().map(|track| track.id.as_str()) != Some(id) {
+            return None;
+        }
+        self.take_next()
+    }
+
     pub fn take_previous(&mut self) -> Option<Track> {
         let track = self.history.pop()?;
         self.items.insert(0, track.clone());
@@ -277,6 +284,19 @@ mod tests {
         let taken = queue.take_next().expect("first track");
         assert_eq!(taken.id, first_ids[0]);
         assert_eq!(ids(&queue.snapshot()), first_ids[1..]);
+    }
+
+    #[test]
+    fn taking_the_next_track_only_when_it_is_the_one_asked_for() {
+        let mut queue = queue(&["a", "b"]);
+        assert!(queue.take_if_next("b").is_none());
+        assert_eq!(ids(&queue.snapshot()), ["a", "b"]);
+        assert_eq!(
+            queue.take_if_next("a").map(|track| track.id),
+            Some("a".into())
+        );
+        assert_eq!(ids(&queue.snapshot()), ["b"]);
+        assert!(queue.take_if_next("a").is_none());
     }
 
     #[test]

@@ -1,7 +1,24 @@
 use crate::audio::effects::equal_power;
+use crate::contract::RepeatMode;
 
 pub const MAX_MS: u32 = 12_000;
 pub const STEP_MS: u32 = 50;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Follow {
+    Stop,
+    Next,
+    Wrap,
+}
+
+pub fn follow(repeat: RepeatMode, has_next: bool) -> Follow {
+    match repeat {
+        RepeatMode::One => Follow::Stop,
+        RepeatMode::All if !has_next => Follow::Wrap,
+        _ if has_next => Follow::Next,
+        _ => Follow::Stop,
+    }
+}
 
 pub fn clamp_ms(ms: u32) -> u32 {
     ms.min(MAX_MS)
@@ -49,6 +66,24 @@ impl Fade {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn repeat_decides_whether_the_queue_moves_on() {
+        assert_eq!(follow(RepeatMode::Off, false), Follow::Stop);
+        assert_eq!(follow(RepeatMode::Off, true), Follow::Next);
+        assert_eq!(follow(RepeatMode::All, true), Follow::Next);
+        assert_eq!(follow(RepeatMode::All, false), Follow::Wrap);
+        assert_eq!(follow(RepeatMode::One, true), Follow::Stop);
+        assert_eq!(follow(RepeatMode::One, false), Follow::Stop);
+    }
+
+    #[test]
+    fn one_song_is_never_sacrificed_for_another() {
+        for has_next in [true, false] {
+            assert_ne!(follow(RepeatMode::One, has_next), Follow::Next);
+            assert_ne!(follow(RepeatMode::One, has_next), Follow::Wrap);
+        }
+    }
 
     #[test]
     fn the_fade_starts_only_inside_the_window() {
