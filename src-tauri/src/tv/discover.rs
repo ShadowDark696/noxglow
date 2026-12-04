@@ -12,14 +12,18 @@ const SERVICES: [&str; 3] = [
 ];
 const LISTEN_FOR: Duration = Duration::from_millis(2200);
 const DEBUG_PORT: u16 = 5555;
+const SWEEP_TIMEOUT: Duration = Duration::from_millis(600);
 const PTR: u16 = 12;
 const MAX_JUMPS: usize = 16;
 
 pub fn scan() -> Vec<TvDevice> {
-    let found = listen().unwrap_or_else(|error| {
+    let mut found = listen().unwrap_or_else(|error| {
         tracing::warn!(%error, "tv discovery failed");
         BTreeMap::new()
     });
+    for host in sweep() {
+        found.entry(host).or_insert(None);
+    }
     found
         .into_iter()
         .map(|(host, name)| TvDevice {
@@ -33,6 +37,29 @@ pub fn scan() -> Vec<TvDevice> {
 fn has_debugging(host: Ipv4Addr) -> bool {
     let address = SocketAddr::new(IpAddr::V4(host), DEBUG_PORT);
     TcpStream::connect_timeout(&address, Duration::from_millis(500)).is_ok()
+}
+
+fn sweep() -> Vec<Ipv4Addr> {
+    let Ok(local) = crate::remote::lan_ip().parse::<Ipv4Addr>() else {
+        return Vec::new();
+    };
+    let [a, b, c, own] = local.octets();
+    let workers: Vec<_> = (1..=254u8)
+        .filter(|last| *last != own)
+        .map(|last| {
+            let host = Ipv4Addr::new(a, b, c, last);
+            std::thread::spawn(move || {
+                let address = SocketAddr::new(IpAddr::V4(host), DEBUG_PORT);
+                TcpStream::connect_timeout(&address, SWEEP_TIMEOUT)
+                    .is_ok()
+                    .then_some(host)
+            })
+        })
+        .collect();
+    workers
+        .into_iter()
+        .filter_map(|worker| worker.join().ok().flatten())
+        .collect()
 }
 
 fn open_socket() -> std::io::Result<UdpSocket> {

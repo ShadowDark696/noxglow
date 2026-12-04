@@ -169,6 +169,7 @@ fn run_loopback(
                             }
                         }
                     }
+                    crate::tv::audio::push(&buffer[..usable], block_align);
                     if paused.load(Ordering::Relaxed) {
                         continue;
                     }

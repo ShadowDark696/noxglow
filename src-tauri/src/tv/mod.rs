@@ -15,6 +15,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use tauri::{AppHandle, Manager};
 use tokio::sync::broadcast;
 
+pub mod audio;
 mod cast;
 mod discover;
 mod media;
@@ -90,6 +91,7 @@ pub fn router(app: AppHandle, token: String) -> Router {
     Router::new()
         .route("/tv", get(page))
         .route("/tv/events", get(events))
+        .route("/tv/audio", get(audio::stream))
         .route("/tv/invoke", post(invoke))
         .route("/tv/file", get(media::file))
         .route("/tv/proxy/{*rest}", get(media::proxy))
