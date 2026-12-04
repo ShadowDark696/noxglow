@@ -230,3 +230,61 @@ async fn publish_queue(app: &AppHandle, state: &AppState, track: &Track, generat
         crate::commands::queue::publish(app, state, queue);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn track(source: SourceId) -> Track {
+        Track {
+            id: "song".into(),
+            source,
+            title: "Cancion".into(),
+            artist: "Artista".into(),
+            album: String::new(),
+            artwork_url: None,
+            duration_ms: 0,
+            explicit: false,
+        }
+    }
+
+    fn png(width: u32, height: u32) -> Vec<u8> {
+        let image = image::RgbaImage::from_pixel(width, height, image::Rgba([20, 40, 60, 255]));
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        image
+            .write_to(&mut bytes, image::ImageFormat::Png)
+            .expect("png");
+        bytes.into_inner()
+    }
+
+    #[test]
+    fn only_video_sites_get_a_sharper_thumbnail() {
+        assert!(from_video_site(&track(SourceId::Ytmusic)));
+        assert!(from_video_site(&track(SourceId::Auto)));
+        for source in [
+            SourceId::Spotify,
+            SourceId::Apple,
+            SourceId::Local,
+            SourceId::Amazon,
+            SourceId::Soundcloud,
+        ] {
+            assert!(!from_video_site(&track(source)));
+        }
+    }
+
+    #[test]
+    fn small_artwork_counts_as_tiny() {
+        assert!(is_tiny(&png(300, 300)));
+        assert!(is_tiny(&png(200, 479)));
+        assert!(!is_tiny(&png(600, 600)));
+        assert!(!is_tiny(b"not an image"));
+        assert!(!is_tiny(b""));
+    }
+
+    #[test]
+    fn square_artwork_is_recognised() {
+        assert!(is_square(&png(600, 600)));
+        assert!(!is_square(&png(600, 599)));
+        assert!(!is_square(b""));
+    }
+}

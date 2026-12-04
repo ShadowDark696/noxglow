@@ -336,3 +336,114 @@ pub fn cache_clear() {
         let _ = std::fs::remove_file(entry.path());
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn base() -> Url {
+        Url::parse("https://v/master.m3u8").expect("base")
+    }
+
+    fn variant(width: u64, height: u64, bandwidth: u64, is_hevc: bool) -> Variant {
+        Variant {
+            url: Url::parse("https://v/stream.m3u8").expect("url"),
+            width,
+            height,
+            bandwidth,
+            is_hevc,
+        }
+    }
+
+    #[test]
+    fn attributes_split_on_commas_but_not_inside_quotes() {
+        let map = attributes("BANDWIDTH=1000,CODECS=\"hvc1.1,mp4\",RESOLUTION=1920x1080");
+        assert_eq!(map.get("BANDWIDTH").map(String::as_str), Some("1000"));
+        assert_eq!(map.get("CODECS").map(String::as_str), Some("hvc1.1,mp4"));
+        assert_eq!(map.get("RESOLUTION").map(String::as_str), Some("1920x1080"));
+    }
+
+    #[test]
+    fn hdr_and_broken_lines_never_become_variants() {
+        let master = "#EXTM3U\n\
+            #EXT-X-STREAM-INF:BANDWIDTH=800000,RESOLUTION=640x360,CODECS=\"avc1.4d401e\"\n\
+            low.m3u8\n\
+            #EXT-X-STREAM-INF:BANDWIDTH=5000000,RESOLUTION=1920x1080,VIDEO-RANGE=PQ,CODECS=\"hvc1.1.6\"\n\
+            hdr.m3u8\n\
+            #EXT-X-STREAM-INF:BANDWIDTH=900000\n\
+            broken.m3u8\n\
+            #EXT-X-STREAM-INF:BANDWIDTH=2400000,RESOLUTION=1280x720,CODECS=\"hvc1.1.6\"\n\
+            mid.m3u8\n";
+        let found = variants(master, &base());
+        assert_eq!(found.len(), 2);
+        assert_eq!(found[0].url.as_str(), "https://v/low.m3u8");
+        assert_eq!((found[0].width, found[0].height), (640, 360));
+        assert!(!found[0].is_hevc);
+        assert!(found[1].is_hevc);
+        assert_eq!(found[1].bandwidth, 2_400_000);
+    }
+
+    #[test]
+    fn the_chosen_variant_is_the_biggest_one_that_fits_the_screen() {
+        let chosen = choose(vec![
+            variant(640, 360, 800_000, false),
+            variant(1280, 720, 2_400_000, false),
+            variant(1920, 1080, 5_000_000, false),
+        ])
+        .expect("variant");
+        assert_eq!((chosen.width, chosen.height), (1920, 1080));
+    }
+
+    #[test]
+    fn when_nothing_fits_the_largest_picture_wins() {
+        let chosen = choose(vec![
+            variant(640, 360, 800_000, false),
+            variant(1280, 720, 2_400_000, false),
+        ])
+        .expect("variant");
+        assert_eq!((chosen.width, chosen.height), (1280, 720));
+    }
+
+    #[test]
+    fn hardware_hevc_only_wins_when_there_is_nothing_else() {
+        let chosen = choose(vec![
+            variant(1920, 1080, 1_000_000, true),
+            variant(1920, 1080, 5_000_000, false),
+        ])
+        .expect("variant");
+        assert!(!chosen.is_hevc);
+        let only = choose(vec![variant(1920, 1080, 1_000_000, true)]).expect("variant");
+        assert!(only.is_hevc);
+    }
+
+    #[test]
+    fn byte_ranges_take_an_optional_offset() {
+        assert_eq!(byte_range("1024@512"), (1024, Some(512)));
+        assert_eq!(byte_range(" 1024 "), (1024, None));
+        assert_eq!(byte_range("basura"), (0, None));
+    }
+
+    #[test]
+    fn contiguous_pieces_of_the_same_file_are_joined() {
+        let playlist = "#EXTM3U\n\
+            #EXT-X-MAP:URI=\"init.mp4\",BYTERANGE=\"100@0\"\n\
+            #EXT-X-BYTERANGE:100@100\n\
+            a.m4s\n\
+            #EXT-X-BYTERANGE:100@200\n\
+            a.m4s\n";
+        let found = pieces(playlist, &base()).expect("pieces");
+        assert_eq!(found.len(), 2);
+        assert_eq!(found[0].url.as_str(), "https://v/init.mp4");
+        assert_eq!(found[0].range, Some((0, 100)));
+        assert_eq!(found[1].range, Some((100, 300)));
+    }
+
+    #[test]
+    fn encrypted_or_mapless_playlists_are_refused() {
+        let encrypted =
+            "#EXTM3U\n#EXT-X-KEY:METHOD=AES-128,URI=\"k\"\n#EXT-X-MAP:URI=\"init.mp4\"\na.m4s\n";
+        assert!(pieces(encrypted, &base()).is_none());
+        assert!(pieces("#EXTM3U\n#EXT-X-KEY:METHOD=NONE\na.m4s\n", &base()).is_none());
+        assert!(pieces("", &base()).is_none());
+    }
+}

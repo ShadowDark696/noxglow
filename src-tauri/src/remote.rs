@@ -248,3 +248,26 @@ fn read_token(app: &AppHandle) -> String {
     let _ = std::fs::write(&path, &token);
     token
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::body::Body;
+
+    #[tokio::test]
+    async fn every_response_carries_the_hardening_headers() {
+        let response = harden(axum::response::Response::new(Body::empty())).await;
+        let headers = response.headers();
+        let value = |name: &str| headers.get(name).and_then(|value| value.to_str().ok());
+        assert_eq!(value("x-content-type-options"), Some("nosniff"));
+        assert_eq!(value("x-frame-options"), Some("SAMEORIGIN"));
+        assert_eq!(value("referrer-policy"), Some("no-referrer"));
+    }
+
+    #[test]
+    fn the_lan_address_is_at_least_an_address() {
+        let address = lan_ip();
+        assert!(address.parse::<std::net::IpAddr>().is_ok(), "{address}");
+        assert!(!address.is_empty());
+    }
+}

@@ -269,3 +269,93 @@ fn map_album(album: AlbumObject) -> Album {
             .unwrap_or_default(),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn search_payload(text: &str) -> SearchPayload {
+        serde_json::from_str(text).expect("search payload")
+    }
+
+    fn album(text: &str) -> Album {
+        map_album(serde_json::from_str(text).expect("album object"))
+    }
+
+    #[test]
+    fn tracks_without_an_id_or_a_name_are_dropped() {
+        let found = search_payload(
+            r#"{"tracks":{"items":[
+                {"id":"1","name":"Uno","duration_ms":210000,"explicit":true,"artists":[{"name":"Ana"}],"album":{"name":"Disco","images":[{"url":"https://art"}]}},
+                {"id":"","name":"Sin id"},
+                {"id":"2","name":""}
+            ]}}"#,
+        );
+        let tracks: Vec<Track> = found
+            .tracks
+            .expect("tracks")
+            .items
+            .into_iter()
+            .filter_map(map_track)
+            .collect();
+        assert_eq!(tracks.len(), 1);
+        assert_eq!(tracks[0].id, "spotify:1");
+        assert_eq!(tracks[0].artist, "Ana");
+        assert_eq!(tracks[0].album, "Disco");
+        assert_eq!(tracks[0].duration_ms, 210_000);
+        assert!(tracks[0].explicit);
+        assert_eq!(tracks[0].artwork_url.as_deref(), Some("https://art"));
+    }
+
+    #[test]
+    fn a_track_without_an_album_has_no_artwork() {
+        let found = search_payload(r#"{"tracks":{"items":[{"id":"9","name":"Nueve"}]}}"#);
+        let track = found
+            .tracks
+            .expect("tracks")
+            .items
+            .into_iter()
+            .filter_map(map_track)
+            .next()
+            .expect("track");
+        assert_eq!(track.album, "");
+        assert_eq!(track.artist, "");
+        assert_eq!(track.artwork_url, None);
+    }
+
+    #[test]
+    fn an_empty_search_payload_has_no_sections() {
+        let found = search_payload("{}");
+        assert!(found.tracks.is_none());
+        assert!(found.albums.is_none());
+        assert!(found.artists.is_none());
+    }
+
+    #[test]
+    fn album_kind_follows_the_type_and_the_track_count() {
+        let single = album(r#"{"id":"1","name":"Sencillo","album_type":"single"}"#);
+        assert_eq!(single.kind, AlbumKind::Single);
+        let compilation = album(
+            r#"{"id":"2","name":"Grandes exitos","album_type":"compilation","total_tracks":3}"#,
+        );
+        assert_eq!(compilation.kind, AlbumKind::Album);
+        let short = album(r#"{"id":"3","name":"Corto","album_type":"album","total_tracks":4}"#);
+        assert_eq!(short.kind, AlbumKind::Ep);
+        let long = album(r#"{"id":"4","name":"Largo","album_type":"album","total_tracks":12}"#);
+        assert_eq!(long.kind, AlbumKind::Album);
+    }
+
+    #[test]
+    fn the_year_comes_from_the_release_date() {
+        let dated = album(r#"{"id":"1","name":"A","release_date":"1998-07-21"}"#);
+        assert_eq!(dated.year, Some(1998));
+        assert_eq!(dated.id, "spotify:1");
+        assert_eq!(dated.title, "A");
+        assert_eq!(dated.artwork_url, "");
+        assert_eq!(album(r#"{"id":"1","name":"A"}"#).year, None);
+        assert_eq!(
+            album(r#"{"id":"1","name":"A","release_date":"unknown"}"#).year,
+            None
+        );
+    }
+}

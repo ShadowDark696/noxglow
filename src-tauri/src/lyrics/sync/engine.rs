@@ -243,3 +243,71 @@ pub async fn transcribe(app: &AppHandle, samples: &[i16], hint: &str) -> Result<
     let _ = tokio::fs::remove_dir_all(&work).await;
     words
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn le16(bytes: &[u8], at: usize) -> u16 {
+        u16::from_le_bytes([bytes[at], bytes[at + 1]])
+    }
+
+    fn le32(bytes: &[u8], at: usize) -> u32 {
+        u32::from_le_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]])
+    }
+
+    #[test]
+    fn the_wav_header_describes_sixteen_kilohertz_mono() {
+        let bytes = wav(&[1, -1, 256, -256]);
+        assert_eq!(bytes.len(), 44 + 8);
+        assert_eq!(&bytes[0..4], b"RIFF");
+        assert_eq!(le32(&bytes, 4), 36 + 8);
+        assert_eq!(&bytes[8..16], b"WAVEfmt ");
+        assert_eq!(le16(&bytes, 20), 1);
+        assert_eq!(le16(&bytes, 22), 1);
+        assert_eq!(le32(&bytes, 24), 16_000);
+        assert_eq!(le32(&bytes, 28), 32_000);
+        assert_eq!(le16(&bytes, 32), 2);
+        assert_eq!(le16(&bytes, 34), 16);
+        assert_eq!(&bytes[36..40], b"data");
+        assert_eq!(le32(&bytes, 40), 8);
+    }
+
+    #[test]
+    fn samples_land_little_endian_after_the_header() {
+        let bytes = wav(&[1, -1, 256, -256]);
+        assert_eq!(&bytes[44..52], &[1, 0, 255, 255, 0, 1, 0, 255]);
+    }
+
+    #[test]
+    fn an_empty_recording_still_has_a_header() {
+        let bytes = wav(&[]);
+        assert_eq!(bytes.len(), 44);
+        assert_eq!(le32(&bytes, 40), 0);
+    }
+
+    #[test]
+    fn only_words_with_text_survive_the_transcript() {
+        let payload = r#"{"transcription":[
+            {"offsets":{"from":100,"to":700},"text":"  Hola  "},
+            {"offsets":{"from":800,"to":900},"text":"[Musica]"},
+            {"offsets":{"from":1000,"to":1100},"text":"(aplausos)"},
+            {"offsets":{"from":1200,"to":1200},"text":"mundo"},
+            {"offsets":{"from":1300,"to":1400},"text":"   "}
+        ]}"#;
+        let words = read_words(payload.as_bytes()).expect("words");
+        assert_eq!(words.len(), 2);
+        assert_eq!(words[0].text, "Hola");
+        assert_eq!(words[0].start_ms, 100);
+        assert_eq!(words[0].end_ms, 700);
+        assert_eq!(words[1].text, "mundo");
+        assert_eq!(words[1].end_ms, 1201);
+    }
+
+    #[test]
+    fn a_broken_transcript_is_an_error() {
+        assert!(read_words(b"not json").is_err());
+        assert!(read_words(b"{}").is_err());
+        assert!(read_words(b"{\"transcription\":[]}").is_ok());
+    }
+}
