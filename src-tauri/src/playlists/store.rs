@@ -91,7 +91,12 @@ fn init_schema(connection: &Connection) -> Result<()> {
              started_at INTEGER NOT NULL
          );
          CREATE INDEX IF NOT EXISTS play_history_started ON play_history(started_at);
-         CREATE INDEX IF NOT EXISTS play_history_track ON play_history(track_id);",
+         CREATE INDEX IF NOT EXISTS play_history_track ON play_history(track_id);
+         CREATE TABLE IF NOT EXISTS track_gain (
+             id TEXT PRIMARY KEY,
+             gain_db REAL NOT NULL,
+             measured_at INTEGER NOT NULL
+         );",
     )?;
     let has_payload = connection
         .prepare("SELECT payload FROM likes LIMIT 0")

@@ -22,6 +22,7 @@ export interface NowPlaying {
   shuffle: boolean;
   repeat: RepeatMode;
   volume: number;
+  trackGain: number;
   liked: boolean;
 }
 
@@ -236,6 +237,10 @@ export interface GlassSettings {
   blur: number;
 }
 
+export interface PlaybackSettings {
+  crossfadeMs: number;
+}
+
 export interface PerformanceSettings {
   batterySaver: boolean;
   hideOnFullscreen: boolean;
@@ -326,6 +331,7 @@ export interface Settings {
   tray: TraySettings;
   playlist: PlaylistSettings;
   display: DisplaySettings;
+  playback?: PlaybackSettings;
   guests?: GuestSettings;
   tvHost?: string | null;
 }

@@ -108,6 +108,8 @@ pub struct NowPlaying {
     pub volume: f64,
     #[serde(default)]
     pub liked: bool,
+    #[serde(default)]
+    pub track_gain: f32,
 }
 
 impl Default for NowPlaying {
@@ -121,6 +123,7 @@ impl Default for NowPlaying {
             repeat: RepeatMode::Off,
             volume: 0.7,
             liked: false,
+            track_gain: 0.0,
         }
     }
 }
@@ -677,6 +680,12 @@ pub struct GlassSettings {
     pub blur: f64,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct PlaybackSettings {
+    pub crossfade_ms: u32,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PerformanceSettings {
@@ -771,6 +780,8 @@ pub struct Settings {
     #[serde(default)]
     pub display: DisplaySettings,
     #[serde(default)]
+    pub playback: PlaybackSettings,
+    #[serde(default)]
     pub guests: GuestSettings,
     #[serde(default)]
     pub tv_host: Option<String>,
@@ -864,6 +875,7 @@ impl Default for Settings {
             tray: TraySettings::default(),
             playlist: PlaylistSettings::default(),
             display: DisplaySettings::default(),
+            playback: PlaybackSettings::default(),
             guests: GuestSettings::default(),
             tv_host: None,
         }

@@ -1,3 +1,4 @@
+use crate::audio::crossfade;
 use crate::contract::{NowPlaying, SourceId, Track};
 use crate::error::{AppError, Result};
 use crate::events::{self, Event};
@@ -13,37 +14,7 @@ pub fn play(app: &AppHandle, state: &AppState, track: &Track) -> Result<()> {
         return open_in_browser(app, state, &url, track);
     }
     match track.source {
-        SourceId::Local => {
-            let path = local::path_for(state, &track.id)
-                .ok_or_else(|| AppError::Message("local track is no longer indexed".into()))?;
-            state.local_player.play(path)?;
-            state
-                .local_active
-                .store(true, std::sync::atomic::Ordering::SeqCst);
-            let (generation, token) = state.begin_song();
-            if let Ok(mut slot) = state.now_playing.write() {
-                *slot = NowPlaying {
-                    track: Some(track.clone()),
-                    is_playing: true,
-                    position_ms: 0,
-                    updated_at: now_ms(),
-                    shuffle: slot.shuffle,
-                    repeat: slot.repeat,
-                    volume: slot.volume,
-                    liked: crate::playlists::is_liked(state, &track.id),
-                };
-            }
-            let mut playing = state.now_playing();
-            if let Some(entry) = playing.track.as_mut() {
-                entry.duration_ms = crate::audio::effects::scaled_duration_ms(
-                    entry.duration_ms,
-                    state.local_player.speed(),
-                );
-            }
-            events::emit(app, Event::NowPlaying(playing));
-            crate::media::pipeline::spawn(app.clone(), track.clone(), None, generation, token);
-            Ok(())
-        }
+        SourceId::Local => play_local(app, state, track, None),
         SourceId::Spotify => {
             let id = track.id.trim_start_matches("spotify:");
             open_source(&format!("spotify:track:{id}"), track)
@@ -86,6 +57,57 @@ pub fn play(app: &AppHandle, state: &AppState, track: &Track) -> Result<()> {
             Ok(())
         }
     }
+}
+
+fn play_local(
+    app: &AppHandle,
+    state: &AppState,
+    track: &Track,
+    fade_ms: Option<u32>,
+) -> Result<()> {
+    let path = local::path_for(state, &track.id)
+        .ok_or_else(|| AppError::Message("local track is no longer indexed".into()))?;
+    let cached_gain = state
+        .db()
+        .ok()
+        .and_then(|connection| crate::audio::loudness::cached_gain(&connection, &track.id));
+    match fade_ms {
+        Some(ms) => state.local_player.crossfade(path.clone(), ms)?,
+        None => state.local_player.play(path.clone())?,
+    }
+    if let Some(gain) = cached_gain {
+        state.local_player.set_track_gain(gain)?;
+    }
+    state
+        .local_active
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    let (generation, token) = state.begin_song();
+    if let Ok(mut slot) = state.now_playing.write() {
+        *slot = NowPlaying {
+            track: Some(track.clone()),
+            is_playing: true,
+            position_ms: 0,
+            updated_at: now_ms(),
+            shuffle: slot.shuffle,
+            repeat: slot.repeat,
+            volume: slot.volume,
+            liked: crate::playlists::is_liked(state, &track.id),
+            track_gain: cached_gain.unwrap_or(0.0),
+        };
+    }
+    let mut playing = state.now_playing();
+    if let Some(entry) = playing.track.as_mut() {
+        entry.duration_ms = crate::audio::effects::scaled_duration_ms(
+            entry.duration_ms,
+            state.local_player.speed(),
+        );
+    }
+    events::emit(app, Event::NowPlaying(playing));
+    crate::media::pipeline::spawn(app.clone(), track.clone(), None, generation, token);
+    if cached_gain.is_none() {
+        measure_gain(app.clone(), track.id.clone(), path);
+    }
+    Ok(())
 }
 
 pub fn play_album(
@@ -175,6 +197,58 @@ fn open_source(url: &str, track: &Track) -> Result<()> {
     Ok(())
 }
 
+fn measure_gain(app: AppHandle, track_id: String, path: std::path::PathBuf) {
+    tokio::spawn(async move {
+        let state = app.state::<Arc<AppState>>().inner().clone();
+        let lufs = tokio::task::spawn_blocking(move || measure_file(&path))
+            .await
+            .ok()
+            .flatten();
+        let Some(lufs) = lufs else {
+            return;
+        };
+        let gain = crate::audio::loudness::gain_to(lufs, crate::audio::loudness::TARGET_LUFS);
+        if let Ok(connection) = state.db() {
+            crate::audio::loudness::store_gain(&connection, &track_id, gain);
+        }
+        let current = state.now_playing();
+        if current
+            .track
+            .as_ref()
+            .is_none_or(|track| track.id != track_id)
+        {
+            return;
+        }
+        if state.local_player.set_track_gain(gain).is_err() {
+            return;
+        }
+        if let Ok(mut slot) = state.now_playing.write() {
+            slot.track_gain = gain;
+        }
+        events::emit(&app, Event::NowPlaying(state.now_playing()));
+    });
+}
+
+fn measure_file(path: &std::path::Path) -> Option<f32> {
+    use rodio::Source;
+    let file = std::fs::File::open(path).ok()?;
+    let decoder = rodio::Decoder::try_from(file).ok()?;
+    let rate = decoder.sample_rate().get();
+    let channels = (decoder.channels().get() as usize).max(1);
+    let mut meter = crate::audio::loudness::Meter::new(rate, channels);
+    let mut frame = vec![0.0f32; channels];
+    let mut slot = 0;
+    for sample in decoder {
+        frame[slot] = sample;
+        slot += 1;
+        if slot == channels {
+            meter.push(&frame);
+            slot = 0;
+        }
+    }
+    meter.finish()
+}
+
 pub fn spawn_monitor(app: AppHandle) {
     tokio::spawn(async move {
         let mut interval = tokio::time::interval(Duration::from_millis(1000));
@@ -197,6 +271,27 @@ pub fn spawn_monitor(app: AppHandle) {
                 state.local_player.speed(),
             );
             let finished = status.finished || status.position_ms + 1500 >= duration_ms.max(1);
+            if status.is_playing && !finished {
+                let remaining = duration_ms.saturating_sub(status.position_ms);
+                if let Some(fade_ms) =
+                    crossfade::fade_for(remaining, state.settings().playback.crossfade_ms)
+                {
+                    let next =
+                        state
+                            .queue
+                            .lock()
+                            .ok()
+                            .and_then(|mut queue| match queue.peek_next() {
+                                Some(track) if track.source == SourceId::Local => queue.take_next(),
+                                _ => None,
+                            });
+                    if let Some(next) = next {
+                        if play_local(&app, &state, &next, Some(fade_ms)).is_ok() {
+                            continue;
+                        }
+                    }
+                }
+            }
             let mut updated = current.clone();
             updated.position_ms = status.position_ms;
             updated.is_playing = status.is_playing && !finished;

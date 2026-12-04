@@ -66,6 +66,7 @@ impl MediaSource for MprisMedia {
             },
             volume: 0.7,
             liked: false,
+            track_gain: 0.0,
         })
     }
 

@@ -24,6 +24,11 @@ fn cubic(y0: f32, y1: f32, y2: f32, y3: f32, t: f32) -> f32 {
     ((a * t + b) * t + c) * t + y1
 }
 
+pub fn equal_power(progress: f32) -> (f32, f32) {
+    let angle = progress.clamp(0.0, 1.0) * std::f32::consts::FRAC_PI_2;
+    (angle.cos(), angle.sin())
+}
+
 pub fn limit(value: f32) -> f32 {
     let level = value.abs();
     if level <= LIMIT_KNEE {
@@ -783,6 +788,19 @@ mod tests {
         let rest: Vec<f32> = source.collect();
         assert!(rest.iter().any(|value| value.abs() > 0.0));
         assert_eq!(rest.len(), 256 - 32);
+    }
+
+    #[test]
+    fn the_crossfade_curve_keeps_power_steady() {
+        assert_eq!(equal_power(0.0), (1.0, 0.0));
+        let (end_out, end_in) = equal_power(1.0);
+        assert!(end_out.abs() < 1e-6);
+        assert!((end_in - 1.0).abs() < 1e-6);
+        for step in 0..=100 {
+            let (out, into) = equal_power(step as f32 / 100.0);
+            let power = out * out + into * into;
+            assert!((power - 1.0).abs() < 1e-4, "power {power}");
+        }
     }
 
     #[test]

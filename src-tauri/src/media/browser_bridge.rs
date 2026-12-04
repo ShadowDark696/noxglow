@@ -277,6 +277,7 @@ fn publish(app: &AppHandle, state: &AppState, mut track: Track, payload: &Inboun
         repeat: payload.repeat.unwrap_or(previous.repeat),
         volume: previous.volume,
         liked,
+        track_gain: previous.track_gain,
     };
     if let Ok(mut slot) = state.now_playing.write() {
         *slot = playing_now.clone();

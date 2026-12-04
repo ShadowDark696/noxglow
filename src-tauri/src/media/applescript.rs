@@ -87,6 +87,7 @@ impl MediaSource for AppleScriptMedia {
             repeat: RepeatMode::Off,
             volume: 0.7,
             liked: false,
+            track_gain: 0.0,
         })
     }
 
