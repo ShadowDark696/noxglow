@@ -35,19 +35,27 @@ pub fn clear() {
 mod tests {
     use super::*;
 
-    #[test]
-    fn same_conflict_is_raised_once() {
+    static SERIAL: Mutex<()> = Mutex::new(());
+
+    fn reset() -> std::sync::MutexGuard<'static, ()> {
+        let guard = SERIAL.lock().unwrap_or_else(|error| error.into_inner());
         clear();
         if let Ok(mut kept) = KEPT.lock() {
             kept.clear();
         }
+        guard
+    }
+
+    #[test]
+    fn same_conflict_is_raised_once() {
+        let _guard = reset();
         assert!(should_raise("spotify"));
         assert!(!should_raise("spotify"));
     }
 
     #[test]
     fn kept_source_never_raises_again() {
-        clear();
+        let _guard = reset();
         assert!(should_raise("apple"));
         keep_both();
         clear();
