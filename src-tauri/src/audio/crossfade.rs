@@ -1,5 +1,5 @@
 use crate::audio::effects::equal_power;
-use crate::contract::RepeatMode;
+use crate::contract::{RepeatMode, Track};
 
 pub const MAX_MS: u32 = 12_000;
 pub const STEP_MS: u32 = 50;
@@ -7,16 +7,29 @@ pub const STEP_MS: u32 = 50;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Follow {
     Stop,
+    Restart,
     Next,
     Wrap,
 }
 
 pub fn follow(repeat: RepeatMode, has_next: bool) -> Follow {
     match repeat {
-        RepeatMode::One => Follow::Stop,
+        RepeatMode::One => Follow::Restart,
         RepeatMode::All if !has_next => Follow::Wrap,
         _ if has_next => Follow::Next,
         _ => Follow::Stop,
+    }
+}
+
+pub fn target(
+    follow: Follow,
+    current: Option<&Track>,
+    next: Option<Track>,
+) -> Option<(Track, bool)> {
+    match follow {
+        Follow::Stop => None,
+        Follow::Restart => current.cloned().map(|track| (track, false)),
+        Follow::Next | Follow::Wrap => next.map(|track| (track, true)),
     }
 }
 
@@ -67,14 +80,27 @@ impl Fade {
 mod tests {
     use super::*;
 
+    fn track(id: &str) -> Track {
+        Track {
+            id: id.into(),
+            source: crate::contract::SourceId::Local,
+            title: id.into(),
+            artist: String::new(),
+            album: String::new(),
+            artwork_url: None,
+            duration_ms: 0,
+            explicit: false,
+        }
+    }
+
     #[test]
     fn repeat_decides_whether_the_queue_moves_on() {
         assert_eq!(follow(RepeatMode::Off, false), Follow::Stop);
         assert_eq!(follow(RepeatMode::Off, true), Follow::Next);
         assert_eq!(follow(RepeatMode::All, true), Follow::Next);
         assert_eq!(follow(RepeatMode::All, false), Follow::Wrap);
-        assert_eq!(follow(RepeatMode::One, true), Follow::Stop);
-        assert_eq!(follow(RepeatMode::One, false), Follow::Stop);
+        assert_eq!(follow(RepeatMode::One, true), Follow::Restart);
+        assert_eq!(follow(RepeatMode::One, false), Follow::Restart);
     }
 
     #[test]
@@ -83,6 +109,36 @@ mod tests {
             assert_ne!(follow(RepeatMode::One, has_next), Follow::Next);
             assert_ne!(follow(RepeatMode::One, has_next), Follow::Wrap);
         }
+    }
+
+    #[test]
+    fn repeat_one_restarts_the_same_song_without_touching_the_queue() {
+        let playing = track("same");
+        let queued = track("next");
+        let (chosen, consume) =
+            target(follow(RepeatMode::One, true), Some(&playing), Some(queued)).expect("restart");
+        assert_eq!(chosen.id, "same");
+        assert!(!consume);
+    }
+
+    #[test]
+    fn moving_on_takes_the_queued_song() {
+        let playing = track("same");
+        let (chosen, consume) = target(
+            follow(RepeatMode::Off, true),
+            Some(&playing),
+            Some(track("next")),
+        )
+        .expect("next");
+        assert_eq!(chosen.id, "next");
+        assert!(consume);
+    }
+
+    #[test]
+    fn nothing_to_play_leaves_everything_alone() {
+        assert!(target(Follow::Stop, Some(&track("same")), Some(track("next"))).is_none());
+        assert!(target(Follow::Restart, None, None).is_none());
+        assert!(target(Follow::Next, None, None).is_none());
     }
 
     #[test]

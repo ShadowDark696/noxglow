@@ -1,5 +1,5 @@
 use crate::audio::crossfade;
-use crate::contract::{NowPlaying, SourceId, Track};
+use crate::contract::{NowPlaying, RepeatMode, SourceId, Track};
 use crate::error::{AppError, Result};
 use crate::events::{self, Event};
 use crate::sources::local;
@@ -261,6 +261,19 @@ fn measure_file(path: &std::path::Path, state: &AppState, generation: u64) -> Op
     meter.finish()
 }
 
+fn local_peek(state: &AppState) -> Option<Track> {
+    state
+        .queue
+        .lock()
+        .ok()
+        .and_then(|queue| queue.peek_next())
+        .filter(|track| track.source == SourceId::Local)
+}
+
+fn should_restart_at_end(repeat: RepeatMode, has_track: bool) -> bool {
+    repeat == RepeatMode::One && has_track
+}
+
 pub fn spawn_monitor(app: AppHandle) {
     tokio::spawn(async move {
         let mut interval = tokio::time::interval(Duration::from_millis(1000));
@@ -282,21 +295,16 @@ pub fn spawn_monitor(app: AppHandle) {
                 track.duration_ms,
                 state.local_player.speed(),
             );
-            let finished = status.finished || status.position_ms + 1500 >= duration_ms.max(1);
+            let ended = status.finished || status.position_ms >= duration_ms.max(1);
+            let finished = ended || status.position_ms + 1500 >= duration_ms.max(1);
             if status.is_playing && !finished {
                 let remaining = duration_ms.saturating_sub(status.position_ms);
                 if let Some(fade_ms) =
                     crossfade::fade_for(remaining, state.settings().playback.crossfade_ms)
                 {
-                    let peeked = state
-                        .queue
-                        .lock()
-                        .ok()
-                        .and_then(|queue| queue.peek_next())
-                        .filter(|track| track.source == SourceId::Local);
-                    let next = match crossfade::follow(current.repeat, peeked.is_some()) {
-                        crossfade::Follow::Stop => None,
-                        crossfade::Follow::Next => peeked,
+                    let peeked = local_peek(&state);
+                    let decision = crossfade::follow(current.repeat, peeked.is_some());
+                    let peeked = match decision {
                         crossfade::Follow::Wrap => state
                             .queue
                             .lock()
@@ -306,21 +314,28 @@ pub fn spawn_monitor(app: AppHandle) {
                                 queue.peek_next()
                             })
                             .filter(|track| track.source == SourceId::Local),
+                        _ => peeked,
                     };
-                    if let Some(next) = next {
-                        state
-                            .queue_hold_until
-                            .store(now_ms() + 10_000, std::sync::atomic::Ordering::SeqCst);
+                    if let Some((next, consume)) =
+                        crossfade::target(decision, current.track.as_ref(), peeked)
+                    {
+                        if consume {
+                            state
+                                .queue_hold_until
+                                .store(now_ms() + 10_000, std::sync::atomic::Ordering::SeqCst);
+                        }
                         if play_local(&app, &state, &next, Some(fade_ms)).is_ok() {
-                            let items = state
-                                .queue
-                                .lock()
-                                .map(|mut queue| {
-                                    queue.take_if_next(&next.id);
-                                    queue.snapshot()
-                                })
-                                .unwrap_or_default();
-                            events::emit(&app, Event::UpNext(items));
+                            if consume {
+                                let items = state
+                                    .queue
+                                    .lock()
+                                    .map(|mut queue| {
+                                        queue.take_if_next(&next.id);
+                                        queue.snapshot()
+                                    })
+                                    .unwrap_or_default();
+                                events::emit(&app, Event::UpNext(items));
+                            }
                             continue;
                         }
                         state
@@ -342,6 +357,12 @@ pub fn spawn_monitor(app: AppHandle) {
             }
             events::emit(&app, Event::NowPlaying(updated));
             if finished {
+                if ended
+                    && should_restart_at_end(current.repeat, current.track.is_some())
+                    && play_local(&app, &state, track, None).is_ok()
+                {
+                    continue;
+                }
                 state
                     .local_active
                     .store(false, std::sync::atomic::Ordering::SeqCst);
@@ -353,6 +374,14 @@ pub fn spawn_monitor(app: AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn one_restarts_the_song_when_the_crossfade_is_off() {
+        assert!(should_restart_at_end(RepeatMode::One, true));
+        assert!(!should_restart_at_end(RepeatMode::One, false));
+        assert!(!should_restart_at_end(RepeatMode::Off, true));
+        assert!(!should_restart_at_end(RepeatMode::All, true));
+    }
 
     #[test]
     fn spotify_search_keeps_the_song_in_one_path_segment() {

@@ -16,7 +16,7 @@ pub struct Status {
 }
 
 enum Command {
-    Play(PathBuf),
+    Play(PathBuf, Sender<bool>),
     Crossfade(PathBuf, u32, Sender<bool>),
     Pause,
     Resume,
@@ -53,7 +53,15 @@ impl LocalPlayer {
     }
 
     pub fn play(&self, path: PathBuf) -> Result<()> {
-        self.send(Command::Play(path))
+        let (sender, receiver) = std::sync::mpsc::channel();
+        self.send(Command::Play(path, sender))?;
+        if receiver
+            .recv_timeout(Duration::from_millis(2_000))
+            .unwrap_or(false)
+        {
+            return Ok(());
+        }
+        Err(AppError::Audio("the local track did not start".into()))
     }
 
     pub fn crossfade(&self, path: PathBuf, ms: u32) -> Result<bool> {
@@ -136,13 +144,14 @@ fn run(receiver: Receiver<Command>, effects: Arc<EffectsShared>) {
             },
         };
         match command {
-            Command::Play(path) => {
+            Command::Play(path, reply) => {
                 fade = None;
                 for deck in &decks {
                     deck.stop();
                 }
                 gain = 1.0;
-                let _ = append(&decks[active], &path, &effects, volume);
+                let started = append(&decks[active], &path, &effects, volume);
+                let _ = reply.send(started);
             }
             Command::Crossfade(path, ms, reply) => {
                 let incoming = 1 - active;
