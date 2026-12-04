@@ -515,7 +515,27 @@
         transition: background 0.2s var(--ease);
       }
       .song.numbered {
-        grid-template-columns: 18px 44px minmax(0, 1fr);
+        grid-template-columns: 18px 44px minmax(0, 1fr) auto;
+      }
+      .vote {
+        display: grid;
+        place-items: center;
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.08);
+        color: var(--soft);
+        transition:
+          transform 0.4s var(--spring),
+          background 0.25s var(--ease),
+          color 0.25s var(--ease);
+      }
+      .vote:active {
+        transform: scale(0.84);
+      }
+      .vote.voted {
+        background: #fff;
+        color: var(--ink);
       }
       @media (hover: hover) {
         .song:hover {
@@ -746,6 +766,9 @@
             limit: "Llegaste al límite, espera un rato",
             closed: "Este link ya no está activo",
             failed: "No se pudo pedir, intenta otra vez",
+            vote: "Subir en la cola",
+            voted: "Voto registrado",
+            alreadyVoted: "Ya votaste esta canción",
           }
         : {
             live: "Live party",
@@ -766,13 +789,19 @@
             limit: "You hit the limit, wait a bit",
             closed: "This link is no longer active",
             failed: "Could not request it, try again",
+            vote: "Move it up the queue",
+            voted: "Vote counted",
+            alreadyVoted: "You already voted for this song",
           };
       const plusIcon =
         '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
       const checkIcon =
         '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+      const voteIcon =
+        '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
       const $ = (id) => document.getElementById(id);
       const sent = new Set();
+      const voted = new Set();
       document.documentElement.lang = spanish ? "es" : "en";
       $("partyText").textContent = words.live;
       $("nowLabel").textContent = words.now;
@@ -858,9 +887,35 @@
         item.style.setProperty("--k", index);
         const meta = document.createElement("span");
         meta.append(text("b", track.title), text("small", track.artist));
-        item.append(text("span", String(index + 1)), art(track.artworkUrl), meta);
+        const vote = document.createElement("button");
+        vote.className = voted.has(track.id) ? "vote voted" : "vote";
+        vote.title = words.vote;
+        vote.setAttribute("aria-label", words.vote);
+        vote.innerHTML = voteIcon;
+        vote.addEventListener("click", () => sendVote(track));
+        item.append(text("span", String(index + 1)), art(track.artworkUrl), meta, vote);
         item.firstChild.className = "index";
         return item;
+      }
+
+      async function sendVote(track) {
+        if (voted.has(track.id)) {
+          toast(words.alreadyVoted);
+          return;
+        }
+        const response = await api("/party/vote", { trackId: track.id });
+        if (!response || !response.ok) {
+          toast(problem(response));
+          return;
+        }
+        const reply = await response.json().catch(() => ({}));
+        if (!reply.counted) {
+          toast(words.alreadyVoted);
+          return;
+        }
+        voted.add(track.id);
+        toast(words.voted);
+        refresh();
       }
 
       function mark(id, state) {
