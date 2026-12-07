@@ -9,6 +9,7 @@ use tauri::{AppHandle, Manager, WebviewWindow};
 
 const PARK_AFTER: Duration = Duration::from_secs(60);
 const POLL: Duration = Duration::from_millis(500);
+const RETRY_WAKE: Duration = Duration::from_secs(2);
 
 static PARKED: AtomicBool = AtomicBool::new(false);
 static KICKED: AtomicBool = AtomicBool::new(false);
@@ -43,6 +44,13 @@ pub fn wake_now(app: &AppHandle) {
     KICKED.store(true, Ordering::Relaxed);
     if PARKED.swap(false, Ordering::Relaxed) {
         wake(app);
+        let again = app.clone();
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(RETRY_WAKE).await;
+            if !is_parked() {
+                events::on_main(&again, wake);
+            }
+        });
     }
 }
 
@@ -79,6 +87,13 @@ pub fn spawn(app: AppHandle) {
                     parked = None;
                     PARKED.store(false, Ordering::Relaxed);
                     events::on_main(&app, wake);
+                    let again = app.clone();
+                    tokio::spawn(async move {
+                        tokio::time::sleep(RETRY_WAKE).await;
+                        if !is_parked() {
+                            events::on_main(&again, wake);
+                        }
+                    });
                 }
                 Step::Stay => {}
             }
