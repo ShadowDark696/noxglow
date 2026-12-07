@@ -279,8 +279,12 @@ pub fn spawn_monitor(app: AppHandle) {
         let mut interval = tokio::time::interval(Duration::from_millis(1000));
         interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         loop {
-            interval.tick().await;
             let state = app.state::<Arc<AppState>>().inner().clone();
+            let ended = state.local_player.ended();
+            tokio::select! {
+                _ = interval.tick() => {}
+                _ = ended.notified() => {}
+            }
             let current = state.now_playing();
             let Some(track) = current.track.as_ref() else {
                 continue;

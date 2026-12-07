@@ -30,18 +30,52 @@ enum Command {
 pub struct LocalPlayer {
     sender: Sender<Command>,
     effects: Arc<EffectsShared>,
+    ended: Arc<tokio::sync::Notify>,
+}
+
+#[derive(Default)]
+struct Watch {
+    polling: bool,
+}
+
+impl Watch {
+    fn start(&mut self) {
+        self.polling = true;
+    }
+
+    fn halt(&mut self) {
+        self.polling = false;
+    }
+
+    fn tick(&mut self, empty: bool) -> bool {
+        if !self.polling || !empty {
+            return false;
+        }
+        self.polling = false;
+        true
+    }
 }
 
 impl LocalPlayer {
     pub fn start() -> Self {
         let (sender, receiver) = std::sync::mpsc::channel();
         let effects = Arc::new(EffectsShared::new());
+        let ended = Arc::new(tokio::sync::Notify::new());
         let shared = effects.clone();
+        let signal = ended.clone();
         std::thread::Builder::new()
             .name("noxglow-local-player".into())
-            .spawn(move || run(receiver, shared))
+            .spawn(move || run(receiver, shared, signal))
             .ok();
-        Self { sender, effects }
+        Self {
+            sender,
+            effects,
+            ended,
+        }
+    }
+
+    pub fn ended(&self) -> Arc<tokio::sync::Notify> {
+        self.ended.clone()
     }
 
     pub fn set_effects(&self, effects: &EffectsSettings) {
@@ -113,7 +147,7 @@ impl LocalPlayer {
     }
 }
 
-fn run(receiver: Receiver<Command>, effects: Arc<EffectsShared>) {
+fn run(receiver: Receiver<Command>, effects: Arc<EffectsShared>, ended: Arc<tokio::sync::Notify>) {
     let Ok(output) = rodio::DeviceSinkBuilder::open_default_sink() else {
         tracing::warn!("no default audio output available for local playback");
         return;
@@ -126,6 +160,7 @@ fn run(receiver: Receiver<Command>, effects: Arc<EffectsShared>) {
     let mut volume = 0.7f32;
     let mut gain = 1.0f32;
     let mut fade: Option<Fade> = None;
+    let mut watch = Watch::default();
     loop {
         let command = match fade {
             Some(_) => {
@@ -133,6 +168,18 @@ fn run(receiver: Receiver<Command>, effects: Arc<EffectsShared>) {
                     Ok(command) => command,
                     Err(RecvTimeoutError::Timeout) => {
                         advance(&mut fade, &decks, volume, gain);
+                        continue;
+                    }
+                    Err(RecvTimeoutError::Disconnected) => break,
+                }
+            }
+            None if watch.polling => {
+                match receiver.recv_timeout(Duration::from_millis(crossfade::STEP_MS as u64)) {
+                    Ok(command) => command,
+                    Err(RecvTimeoutError::Timeout) => {
+                        if watch.tick(decks[active].empty()) {
+                            ended.notify_one();
+                        }
                         continue;
                     }
                     Err(RecvTimeoutError::Disconnected) => break,
@@ -151,6 +198,11 @@ fn run(receiver: Receiver<Command>, effects: Arc<EffectsShared>) {
                 }
                 gain = 1.0;
                 let started = append(&decks[active], &path, &effects, volume);
+                if started {
+                    watch.start();
+                } else {
+                    watch.halt();
+                }
                 let _ = reply.send(started);
             }
             Command::Crossfade(path, ms, reply) => {
@@ -161,21 +213,32 @@ fn run(receiver: Receiver<Command>, effects: Arc<EffectsShared>) {
                     decks[active].set_volume(volume * gain);
                     fade = Some(Fade::new(ms, active, incoming));
                     active = incoming;
+                    watch.start();
                 }
                 let _ = reply.send(started);
             }
             Command::Pause => {
                 settle(&mut fade, &decks, volume, gain);
                 decks[active].pause();
+                watch.halt();
             }
-            Command::Resume => decks[active].play(),
+            Command::Resume => {
+                decks[active].play();
+                if !decks[active].empty() {
+                    watch.start();
+                }
+            }
             Command::Seek(position_ms) => {
                 settle(&mut fade, &decks, volume, gain);
                 let _ = decks[active].try_seek(Duration::from_millis(position_ms));
+                if !decks[active].empty() {
+                    watch.start();
+                }
             }
             Command::Stop => {
                 settle(&mut fade, &decks, volume, gain);
                 decks[active].stop();
+                watch.halt();
             }
             Command::Volume(value) => {
                 volume = value;
@@ -252,5 +315,39 @@ fn settle(fade: &mut Option<Fade>, decks: &[Player; 2], volume: f32, gain: f32) 
     if let Some(current) = fade.take() {
         decks[current.from].stop();
         decks[current.to].set_volume(volume * gain);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_end_is_reported_once_when_the_deck_empties() {
+        let mut watch = Watch::default();
+        watch.start();
+        assert!(!watch.tick(false));
+        assert!(!watch.tick(false));
+        assert!(watch.tick(true));
+        assert!(!watch.tick(true));
+    }
+
+    #[test]
+    fn a_paused_player_never_reports_the_end() {
+        let mut watch = Watch::default();
+        watch.start();
+        watch.halt();
+        assert!(!watch.tick(true));
+        assert!(!watch.polling);
+    }
+
+    #[test]
+    fn playing_again_after_an_end_polls_again() {
+        let mut watch = Watch::default();
+        watch.start();
+        assert!(watch.tick(true));
+        watch.start();
+        assert!(watch.polling);
+        assert!(!watch.tick(false));
     }
 }
