@@ -12,12 +12,13 @@ Primera version publica de Noxglow: luz, letras y reproductor para tu escritorio
 
 ## Instalar
 
-- Windows: `Noxglow_x.y.z_x64-setup.exe` (o el `.msi`). El instalador ronda los 20 MB, por encima del objetivo original de 15 MB; el programa instalado ocupa unos 34 MB. El instalador no esta firmado: SmartScreen puede avisar; "Mas informacion" y "Ejecutar de todas formas".
+- Windows: `Noxglow_x.y.z_x64-setup.exe` (o el `.msi`). El instalador pesa unos 20 MB, por encima del objetivo original de 15 MB; el programa instalado ocupa unos 34 MB. El instalador no esta firmado: SmartScreen puede avisar; "Mas informacion" y "Ejecutar de todas formas".
 - macOS: `.dmg`. Sin firma de Apple: clic derecho en la app y "Abrir" la primera vez.
 - Linux: `.deb`, `.rpm` o `.AppImage`.
 - Navegador (YouTube Music, Spotify Web, SoundCloud, Amazon Music): descomprimir `noxglow-bridge-*.zip`, abrir `chrome://extensions` (o `brave://extensions`), activar el modo desarrollador y "Cargar descomprimida".
 
 ## Conocido
 
-- macOS y Linux compilan en CI pero tienen menos pruebas que Windows.
+- macOS y Linux compilan en CI pero tienen menos pruebas que Windows. En esos sistemas la luz de borde todavia no late con la musica: la captura del audio del sistema solo existe en Windows.
+- Grabar el video de la letra necesita ffmpeg instalado; la app avisa si falta.
 - El actualizador firmado necesita esta release publicada y las claves de firma en CI; esta es la primera release que lo ejercita de punta a punta.
