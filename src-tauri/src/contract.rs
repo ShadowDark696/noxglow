@@ -686,6 +686,15 @@ pub struct PlaybackSettings {
     pub crossfade_ms: u32,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "kebab-case")]
+pub enum MemorySaver {
+    Off,
+    #[default]
+    Balanced,
+    Max,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PerformanceSettings {
@@ -704,6 +713,8 @@ pub struct PerformanceSettings {
     pub rest_when_away: bool,
     #[serde(default)]
     pub rest_after_minutes: u32,
+    #[serde(default)]
+    pub memory_saver: MemorySaver,
 }
 
 fn enabled() -> bool {
@@ -862,6 +873,7 @@ impl Default for Settings {
                 still_in_low_power: true,
                 rest_when_away: true,
                 rest_after_minutes: 0,
+                memory_saver: MemorySaver::Balanced,
             },
             source: SourceId::Auto,
             integrations: IntegrationSettings {

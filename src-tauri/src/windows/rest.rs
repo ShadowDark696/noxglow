@@ -1,27 +1,36 @@
+use crate::contract::MemorySaver;
 use crate::events;
 use crate::state::AppState;
-use crate::windows::{edge, wallpaper};
+use crate::windows::{desktop, edge, wallpaper};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Manager, WebviewWindow};
 
 const PARK_AFTER: Duration = Duration::from_secs(60);
 const POLL: Duration = Duration::from_millis(500);
 
 static PARKED: AtomicBool = AtomicBool::new(false);
+static KICKED: AtomicBool = AtomicBool::new(false);
 
 #[derive(Debug, PartialEq, Eq)]
 enum Step {
     Stay,
-    Park,
+    Park(MemorySaver),
     Wake,
 }
 
-fn next_step(playing: bool, parked: bool, quiet: Duration) -> Step {
-    match (playing, parked) {
-        (true, true) => Step::Wake,
-        (false, false) if quiet >= PARK_AFTER => Step::Park,
+fn next_step(
+    saver: MemorySaver,
+    playing: bool,
+    parked: Option<MemorySaver>,
+    quiet: Duration,
+) -> Step {
+    let resting = saver != MemorySaver::Off && !playing && quiet >= PARK_AFTER;
+    match parked {
+        None if resting => Step::Park(saver),
+        Some(_) if !resting => Step::Wake,
+        Some(level) if level != saver => Step::Park(saver),
         _ => Step::Stay,
     }
 }
@@ -30,21 +39,44 @@ pub fn is_parked() -> bool {
     PARKED.load(Ordering::Relaxed)
 }
 
+pub fn wake_now(app: &AppHandle) {
+    KICKED.store(true, Ordering::Relaxed);
+    if PARKED.swap(false, Ordering::Relaxed) {
+        wake(app);
+    }
+}
+
+fn saver_of(state: &AppState) -> MemorySaver {
+    state
+        .settings
+        .read()
+        .map(|settings| settings.performance.memory_saver)
+        .unwrap_or_default()
+}
+
 pub fn spawn(app: AppHandle) {
     tokio::spawn(async move {
         let mut quiet_since = Instant::now();
+        let mut parked: Option<MemorySaver> = None;
         loop {
             tokio::time::sleep(POLL).await;
-            let playing = app.state::<Arc<AppState>>().is_playing();
+            let state = app.state::<Arc<AppState>>();
+            let playing = state.is_playing();
+            if KICKED.swap(false, Ordering::Relaxed) {
+                parked = None;
+                quiet_since = Instant::now();
+            }
             if playing {
                 quiet_since = Instant::now();
             }
-            match next_step(playing, is_parked(), quiet_since.elapsed()) {
-                Step::Park => {
+            match next_step(saver_of(&state), playing, parked, quiet_since.elapsed()) {
+                Step::Park(level) => {
+                    parked = Some(level);
                     PARKED.store(true, Ordering::Relaxed);
-                    events::on_main(&app, park);
+                    events::on_main(&app, move |main| park(main, level));
                 }
                 Step::Wake => {
+                    parked = None;
                     PARKED.store(false, Ordering::Relaxed);
                     events::on_main(&app, wake);
                 }
@@ -54,45 +86,134 @@ pub fn spawn(app: AppHandle) {
     });
 }
 
-fn park(app: &AppHandle) {
+fn park(app: &AppHandle, level: MemorySaver) {
     let mut closed = 0;
     for (label, window) in app.webview_windows() {
         let visual = label == wallpaper::LABEL || label.starts_with(edge::PREFIX);
-        if visual && window.destroy().is_ok() {
+        let player = label == desktop::LABEL && level == MemorySaver::Max;
+        if (visual || player) && window.destroy().is_ok() {
             closed += 1;
         }
     }
-    tracing::debug!(closed, "visual windows parked while nothing plays");
+    if level != MemorySaver::Max {
+        if let Err(error) = desktop::create(app) {
+            tracing::warn!(%error, "player window could not come back");
+        }
+        if let Some(window) = app.get_webview_window(desktop::LABEL) {
+            set_low_memory(&window, true);
+        }
+    }
+    tracing::debug!(closed, ?level, "windows parked while nothing plays");
 }
 
 fn wake(app: &AppHandle) {
+    if let Err(error) = desktop::create(app) {
+        tracing::warn!(%error, "player window could not come back");
+    }
+    if let Some(window) = app.get_webview_window(desktop::LABEL) {
+        set_low_memory(&window, false);
+    }
     if let Err(error) = wallpaper::create(app) {
         tracing::warn!(%error, "wallpaper window could not come back");
     }
     if let Err(error) = edge::sync(app) {
         tracing::warn!(%error, "edge windows could not come back");
     }
-    tracing::debug!("visual windows woke up for playback");
+    tracing::debug!("windows woke up for playback");
 }
+
+#[cfg(target_os = "windows")]
+fn set_low_memory(window: &WebviewWindow, low: bool) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::{
+        ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
+        COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
+    };
+    use windows::core::Interface;
+
+    let level = if low {
+        COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW
+    } else {
+        COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL
+    };
+    let result = window.with_webview(move |webview| unsafe {
+        let Ok(core) = webview.controller().CoreWebView2() else {
+            return;
+        };
+        if let Ok(core) = core.cast::<ICoreWebView2_19>() {
+            let _ = core.SetMemoryUsageTargetLevel(level);
+        }
+    });
+    if let Err(error) = result {
+        tracing::debug!(%error, "webview memory level could not be set");
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+fn set_low_memory(_window: &WebviewWindow, _low: bool) {}
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    const LONG: Duration = Duration::from_secs(600);
+
     #[test]
     fn silence_parks_only_after_the_grace_period() {
-        assert_eq!(next_step(false, false, Duration::from_secs(10)), Step::Stay);
-        assert_eq!(next_step(false, false, PARK_AFTER), Step::Park);
+        let short = Duration::from_secs(10);
+        assert_eq!(
+            next_step(MemorySaver::Balanced, false, None, short),
+            Step::Stay
+        );
+        assert_eq!(
+            next_step(MemorySaver::Balanced, false, None, PARK_AFTER),
+            Step::Park(MemorySaver::Balanced)
+        );
+    }
+
+    #[test]
+    fn off_never_parks_and_wakes_what_was_parked() {
+        assert_eq!(next_step(MemorySaver::Off, false, None, LONG), Step::Stay);
+        assert_eq!(
+            next_step(MemorySaver::Off, false, Some(MemorySaver::Max), LONG),
+            Step::Wake
+        );
     }
 
     #[test]
     fn music_wakes_parked_windows() {
-        assert_eq!(next_step(true, true, Duration::ZERO), Step::Wake);
+        assert_eq!(
+            next_step(
+                MemorySaver::Max,
+                true,
+                Some(MemorySaver::Max),
+                Duration::ZERO
+            ),
+            Step::Wake
+        );
+    }
+
+    #[test]
+    fn a_new_level_while_resting_parks_again() {
+        assert_eq!(
+            next_step(MemorySaver::Max, false, Some(MemorySaver::Balanced), LONG),
+            Step::Park(MemorySaver::Max)
+        );
     }
 
     #[test]
     fn nothing_changes_while_already_in_place() {
-        assert_eq!(next_step(true, false, Duration::ZERO), Step::Stay);
-        assert_eq!(next_step(false, true, PARK_AFTER * 10), Step::Stay);
+        assert_eq!(
+            next_step(MemorySaver::Balanced, true, None, Duration::ZERO),
+            Step::Stay
+        );
+        assert_eq!(
+            next_step(
+                MemorySaver::Balanced,
+                false,
+                Some(MemorySaver::Balanced),
+                LONG
+            ),
+            Step::Stay
+        );
     }
 }

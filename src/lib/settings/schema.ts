@@ -715,6 +715,18 @@ export const sections: { id: SectionId; label: Key; icon: string; blurb: string;
     blurb: "Keep it smooth on laptops and battery.",
     fields: [
       {
+        kind: "select",
+        group: "performance",
+        key: "memorySaver",
+        label: "memorySaver",
+        hint: "What closes after a minute without music. Balanced closes the wallpaper and the edge light and trims the player. Maximum also hides the player until music plays or you open it from the tray.",
+        options: [
+          { value: "off", label: "Off" },
+          { value: "balanced", label: "Balanced" },
+          { value: "max", label: "Maximum" },
+        ],
+      },
+      {
         kind: "toggle",
         group: "performance",
         key: "batterySaver",

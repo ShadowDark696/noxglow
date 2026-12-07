@@ -241,6 +241,8 @@ export interface PlaybackSettings {
   crossfadeMs: number;
 }
 
+export type MemorySaver = "off" | "balanced" | "max";
+
 export interface PerformanceSettings {
   batterySaver: boolean;
   hideOnFullscreen: boolean;
@@ -251,6 +253,7 @@ export interface PerformanceSettings {
   stillInLowPower: boolean;
   restWhenAway: boolean;
   restAfterMinutes: number;
+  memorySaver: MemorySaver;
 }
 
 export interface IntegrationSettings {

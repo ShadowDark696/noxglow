@@ -150,6 +150,7 @@ export const mockSettings: Settings = {
     stillInLowPower: true,
     restWhenAway: true,
     restAfterMinutes: 0,
+    memorySaver: "balanced",
   },
   source: "auto",
   integrations: { lastfm: false, listenbrainz: false, discord: false },
