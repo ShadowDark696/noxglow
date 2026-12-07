@@ -1,6 +1,7 @@
-use crate::contract::{EdgeMotion, NowPlaying};
+use crate::contract::{EdgeMotion, NowPlaying, TraySettings};
 use crate::error::Result;
 use crate::state::AppState;
+use std::path::PathBuf;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -14,6 +15,9 @@ use super::tray_icon;
 pub const LABEL: &str = "tray";
 const TRAY_ID: &str = "noxglow";
 const TICK: Duration = Duration::from_millis(33);
+const IDLE_TICK: Duration = Duration::from_millis(250);
+
+type Ring = ([f32; 3], [f32; 3]);
 
 pub fn install(app: &AppHandle) -> Result<()> {
     if !is_lazy(app) {
@@ -107,8 +111,16 @@ pub fn create_popover(app: &AppHandle) -> Result<()> {
 }
 
 struct Look {
-    key: String,
+    artwork: PathBuf,
+    colors: Ring,
+    tray: TraySettings,
     icons: Vec<Image<'static>>,
+}
+
+struct Shown {
+    artwork: PathBuf,
+    colors: Ring,
+    step: usize,
 }
 
 #[derive(Default)]
@@ -156,15 +168,18 @@ fn show(app: &AppHandle, icon: Image<'static>) {
 
 fn spawn_pulse(app: AppHandle, mark: Image<'static>) {
     tokio::spawn(async move {
-        let mut interval = tokio::time::interval(TICK);
         let mut punch = Punch::default();
         let mut look: Option<Look> = None;
-        let mut shown: Option<(String, usize)> = None;
+        let mut shown: Option<Shown> = None;
         let mut tip = String::new();
         let mut step = 0;
         let mut stepped_at = Instant::now();
+        let mut woke_at = Instant::now();
         loop {
-            interval.tick().await;
+            let playing = app.state::<Arc<AppState>>().is_playing();
+            tokio::time::sleep(if playing { TICK } else { IDLE_TICK }).await;
+            let elapsed = woke_at.elapsed().as_secs_f32();
+            woke_at = Instant::now();
             let state = app.state::<Arc<AppState>>();
             let settings = state.settings();
             let now = state.now_playing();
@@ -173,7 +188,7 @@ fn spawn_pulse(app: AppHandle, mark: Image<'static>) {
                 .lock()
                 .map(|value| value.bass)
                 .unwrap_or_default();
-            let level = punch.read(bass, TICK.as_secs_f32());
+            let level = punch.read(bass, elapsed);
             let tray = &settings.tray;
             let pulses = settings.edge.motion == EdgeMotion::Music
                 && tray.ring
@@ -208,15 +223,18 @@ fn spawn_pulse(app: AppHandle, mark: Image<'static>) {
             };
             let palette = state.palette().unwrap_or_default();
             let colors = tray_icon::ring_colors(&settings, &palette);
-            let key = format!("{}|{colors:?}|{tray:?}", artwork.display());
-            if look.as_ref().map(|current| current.key.as_str()) != Some(key.as_str()) {
-                let tray = tray.clone();
+            let same_look = look.as_ref().is_some_and(|current| {
+                current.artwork == artwork && current.colors == colors && current.tray == *tray
+            });
+            if !same_look {
+                let paint_tray = tray.clone();
+                let paint_path = artwork.clone();
                 let painted = tokio::task::spawn_blocking(move || {
-                    let picture = tray_icon::load_artwork(&artwork)?;
+                    let picture = tray_icon::load_artwork(&paint_path)?;
                     Some(
                         tray_icon::BEATS
                             .iter()
-                            .map(|&beat| tray_icon::paint(&picture, colors, &tray, beat))
+                            .map(|&beat| tray_icon::paint(&picture, colors, &paint_tray, beat))
                             .collect::<Vec<_>>(),
                     )
                 })
@@ -231,18 +249,27 @@ fn spawn_pulse(app: AppHandle, mark: Image<'static>) {
                     continue;
                 };
                 look = Some(Look {
-                    key: key.clone(),
+                    artwork: artwork.clone(),
+                    colors,
+                    tray: tray.clone(),
                     icons,
                 });
+                shown = None;
             }
-            let wanted_shown = Some((key, step));
-            if shown == wanted_shown {
+            let already_shown = shown.as_ref().is_some_and(|current| {
+                current.artwork == artwork && current.colors == colors && current.step == step
+            });
+            if already_shown {
                 continue;
             }
             if let Some(icon) = look.as_ref().and_then(|current| current.icons.get(step)) {
                 show(&app, icon.clone());
             }
-            shown = wanted_shown;
+            shown = Some(Shown {
+                artwork: artwork.clone(),
+                colors,
+                step,
+            });
         }
     });
 }

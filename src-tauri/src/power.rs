@@ -56,8 +56,11 @@ pub fn spawn(app: AppHandle) {
 
 fn rest_after_idle(app: &AppHandle) -> Option<u64> {
     let state = app.state::<Arc<AppState>>();
-    let settings = state.settings();
-    let minutes = settings.performance.rest_after_minutes;
+    let minutes = state
+        .settings
+        .read()
+        .map(|settings| settings.performance.rest_after_minutes)
+        .unwrap_or(0);
     (minutes > 0).then(|| u64::from(minutes) * 60_000)
 }
 
