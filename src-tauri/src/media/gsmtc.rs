@@ -224,11 +224,7 @@ struct Timeline {
 fn timeline(session: &Session) -> Timeline {
     let now = now_ms();
     let Ok(timeline) = session.GetTimelineProperties() else {
-        return Timeline {
-            position_ms: 0,
-            duration_ms: 0,
-            updated_ms: now,
-        };
+        return span(0, 0, 0, None, now);
     };
     let start = timeline
         .StartTime()
@@ -236,10 +232,16 @@ fn timeline(session: &Session) -> Timeline {
         .unwrap_or(0);
     let end = timeline.EndTime().map(|value| value.Duration).unwrap_or(0);
     let position = timeline.Position().map(|value| value.Duration).unwrap_or(0);
-    let updated_ms = timeline
+    let updated = timeline
         .LastUpdatedTime()
-        .map(|value| (value.UniversalTime - UNIX_EPOCH_TICKS) / TICKS_PER_MS)
-        .ok()
+        .map(|value| value.UniversalTime)
+        .ok();
+    span(start, end, position, updated, now)
+}
+
+fn span(start: i64, end: i64, position: i64, updated: Option<i64>, now: i64) -> Timeline {
+    let updated_ms = updated
+        .map(|ticks| (ticks - UNIX_EPOCH_TICKS) / TICKS_PER_MS)
         .filter(|value| *value > 0 && *value <= now)
         .unwrap_or(now);
     Timeline {
@@ -270,7 +272,11 @@ fn app_name(session: &Session) -> String {
         .SourceAppUserModelId()
         .map(|value| value.to_string_lossy())
         .unwrap_or_default();
-    let tail = id.rsplit(['\\', '!']).next().unwrap_or(&id);
+    short_name(&id)
+}
+
+fn short_name(id: &str) -> String {
+    let tail = id.rsplit(['\\', '!']).next().unwrap_or(id);
     let name = tail.trim_end_matches(".exe").trim_end_matches(".EXE");
     let short = name.rsplit('.').next().unwrap_or(name);
     if short.is_empty() {
@@ -414,5 +420,60 @@ impl MediaSource for WindowsMedia {
         } else {
             Err(AppError::Message("repeat change rejected".into()))
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const NOW: i64 = 1_700_000_000_000;
+
+    #[test]
+    fn app_names_lose_paths_packages_and_extensions() {
+        assert_eq!(short_name("Spotify.exe"), "Spotify");
+        assert_eq!(short_name("C:\\Program Files\\VideoLAN\\vlc.EXE"), "vlc");
+        assert_eq!(
+            short_name("SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify"),
+            "Spotify"
+        );
+        assert_eq!(
+            short_name("Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic"),
+            "ZuneMusic"
+        );
+    }
+
+    #[test]
+    fn a_blank_app_id_still_gets_a_name() {
+        assert_eq!(short_name(""), "Otra app");
+    }
+
+    #[test]
+    fn position_and_duration_count_from_the_start_time() {
+        let ms = TICKS_PER_MS;
+        let timeline = span(10_000 * ms, 190_000 * ms, 15_000 * ms, None, NOW);
+        assert_eq!(timeline.position_ms, 5_000);
+        assert_eq!(timeline.duration_ms, 180_000);
+    }
+
+    #[test]
+    fn a_position_before_the_start_is_zero() {
+        let timeline = span(5_000 * TICKS_PER_MS, 0, 0, None, NOW);
+        assert_eq!(timeline.position_ms, 0);
+        assert_eq!(timeline.duration_ms, 0);
+    }
+
+    #[test]
+    fn the_update_time_comes_from_windows_ticks() {
+        let ticks = UNIX_EPOCH_TICKS + (NOW - 1_000) * TICKS_PER_MS;
+        assert_eq!(span(0, 0, 0, Some(ticks), NOW).updated_ms, NOW - 1_000);
+    }
+
+    #[test]
+    fn missing_or_future_update_times_fall_back_to_now() {
+        let future = UNIX_EPOCH_TICKS + (NOW + 60_000) * TICKS_PER_MS;
+        assert_eq!(span(0, 0, 0, None, NOW).updated_ms, NOW);
+        assert_eq!(span(0, 0, 0, Some(future), NOW).updated_ms, NOW);
+        assert_eq!(span(0, 0, 0, Some(0), NOW).updated_ms, NOW);
     }
 }
