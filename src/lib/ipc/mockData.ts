@@ -149,12 +149,14 @@ export const mockSettings: Settings = {
     lazyTray: true,
     stillInLowPower: true,
     restWhenAway: true,
+    restAfterMinutes: 0,
   },
   source: "auto",
   integrations: { lastfm: false, listenbrainz: false, discord: false },
   effects: { preset: "original", gains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
   playlist: { enabled: true, side: "left", tilt: 1, size: 0.4, rows: 8 },
   display: { main: null },
+  playback: { crossfadeMs: 3000 },
   tray: {
     artworkIcon: true,
     shape: "rounded",
@@ -176,6 +178,7 @@ export function initialNowPlaying(): NowPlaying {
     shuffle: false,
     repeat: "off",
     volume: 0.7,
+    trackGain: -2.4,
     liked: false,
   };
 }

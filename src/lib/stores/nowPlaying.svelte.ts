@@ -11,6 +11,7 @@ export const nowPlaying = $state<NowPlaying>({
   shuffle: false,
   repeat: "off",
   volume: 1,
+  trackGain: 0,
   liked: false,
 });
 

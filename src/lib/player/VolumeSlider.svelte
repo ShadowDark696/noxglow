@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "@/lib/i18n/index.svelte";
   import { setVolume } from "@/lib/ipc/client";
   import { nowPlaying } from "@/lib/stores/nowPlaying.svelte";
   import { clamp } from "@/lib/time";
@@ -18,6 +19,8 @@
 
   const level = $derived(clamp(nowPlaying.volume, 0, 1));
   const percent = $derived(Math.round(level * 100));
+  const gain = $derived(nowPlaying.trackGain);
+  const gainLabel = $derived(`${gain > 0 ? "+" : ""}${gain.toFixed(1)} dB`);
 
   function fromEvent(event: PointerEvent): number {
     const box = rail.getBoundingClientRect();
@@ -85,6 +88,9 @@
     <div class="knob"></div>
   </div>
   <span class="readout">{percent}</span>
+  {#if gain !== 0}
+    <span class="gain" title={t("trackGain")}>{gainLabel}</span>
+  {/if}
 </div>
 
 <style>
@@ -92,7 +98,7 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    width: 170px;
+    width: 216px;
   }
 
   .mute {
@@ -184,6 +190,18 @@
   .dragging .knob {
     transform: translate(-50%, -50%) scale(1.2);
     transition: transform 320ms var(--spring);
+  }
+
+  .gain {
+    flex: none;
+    padding: 2px 7px;
+    border-radius: var(--radius-pill);
+    background: rgba(255, 255, 255, 0.12);
+    color: var(--np-light);
+    font-size: 11px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    opacity: 0.85;
   }
 
   .readout {

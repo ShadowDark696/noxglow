@@ -764,6 +764,16 @@ export const sections: { id: SectionId; label: Key; icon: string; blurb: string;
         hint: "Only animate the tray icon while its menu is open.",
       },
       {
+        kind: "slider",
+        group: "playback",
+        key: "crossfadeMs",
+        label: "crossfade",
+        hint: "Fade between local songs, in milliseconds. 0 is off.",
+        min: 0,
+        max: 12000,
+        step: 500,
+      },
+      {
         kind: "select",
         group: "performance",
         key: "fpsCap",

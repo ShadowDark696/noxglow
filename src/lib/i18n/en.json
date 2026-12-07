@@ -110,6 +110,8 @@
   "chromatic": "Chromatic aberration",
   "blur": "Blur",
   "batterySaver": "Battery saver",
+  "crossfade": "Crossfade",
+  "trackGain": "Track level",
   "hideOnFullscreen": "Hide on fullscreen",
   "singleVideo": "Load the music video once",
   "edgeHalfRes": "Edge light at half resolution",

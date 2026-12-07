@@ -110,6 +110,8 @@
   "chromatic": "Aberración cromatica",
   "blur": "Desenfoque",
   "batterySaver": "Ahorro de bateria",
+  "crossfade": "Fundido",
+  "trackGain": "Nivel de la pista",
   "hideOnFullscreen": "Ocultar en pantalla completa",
   "singleVideo": "Cargar el video una sola vez",
   "edgeHalfRes": "Luz de borde a media resolucion",
