@@ -29,7 +29,7 @@ pub fn spawn(app: AppHandle) {
     tokio::spawn(async move {
         loop {
             let state = app.state::<Arc<AppState>>();
-            let playing = state.now_playing().is_playing;
+            let playing = state.is_playing();
             paused.store(!playing, Ordering::Relaxed);
             tokio::time::sleep(if playing {
                 Duration::from_millis(16)

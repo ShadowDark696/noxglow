@@ -3,6 +3,28 @@ use crate::error::{AppError, Result};
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 
+#[cfg(target_os = "windows")]
+const IDLE_POLL_MS: u64 = 250;
+
+#[cfg(target_os = "windows")]
+#[derive(Debug, PartialEq, Eq)]
+enum CaptureStep {
+    Read,
+    Resume,
+    Pause,
+    Idle,
+}
+
+#[cfg(target_os = "windows")]
+fn next_step(paused: bool, streaming: bool) -> CaptureStep {
+    match (paused, streaming) {
+        (false, true) => CaptureStep::Read,
+        (false, false) => CaptureStep::Resume,
+        (true, true) => CaptureStep::Pause,
+        (true, false) => CaptureStep::Idle,
+    }
+}
+
 pub static RECORD_TAP: Mutex<Option<Vec<f32>>> = Mutex::new(None);
 const TAP_LIMIT: usize = 48000 * 2 * 4;
 
@@ -147,7 +169,33 @@ fn run_loopback(
     let mut analyzer = Analyzer::new(48000.0);
     let mut buffer = vec![0u8; block_align * 1024];
     let mut mono: Vec<f32> = Vec::with_capacity(4096);
+    let mut streaming = true;
     loop {
+        let paused_now = paused.load(Ordering::Relaxed);
+        match next_step(paused_now, streaming) {
+            CaptureStep::Read => {}
+            CaptureStep::Pause => {
+                std::thread::sleep(std::time::Duration::from_millis(IDLE_POLL_MS));
+                if paused.load(Ordering::Relaxed) {
+                    let _ = client.stop_stream();
+                    streaming = false;
+                    tracing::debug!("system audio loopback paused");
+                }
+                continue;
+            }
+            CaptureStep::Idle => {
+                std::thread::sleep(std::time::Duration::from_millis(IDLE_POLL_MS));
+                continue;
+            }
+            CaptureStep::Resume => {
+                client
+                    .start_stream()
+                    .map_err(|error| AppError::Audio(error.to_string()))?;
+                analyzer = Analyzer::new(48000.0);
+                streaming = true;
+                tracing::debug!("system audio loopback resumed");
+            }
+        }
         event
             .wait_for_event(200)
             .map_err(|error| AppError::Audio(error.to_string()))?;
@@ -170,9 +218,6 @@ fn run_loopback(
                         }
                     }
                     crate::tv::audio::push(&buffer[..usable], block_align);
-                    if paused.load(Ordering::Relaxed) {
-                        continue;
-                    }
                     mono.clear();
                     for frame in buffer[..usable].chunks_exact(block_align) {
                         let left = f32::from_le_bytes([frame[0], frame[1], frame[2], frame[3]]);
@@ -208,4 +253,32 @@ pub fn start(_latest: Arc<Mutex<BeatFrame>>) -> Result<CaptureHandle> {
     Err(AppError::NotConfigured(
         "PipeWire monitor capture is not implemented yet".into(),
     ))
+}
+
+#[cfg(all(test, target_os = "windows"))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn silence_stops_the_stream_once() {
+        assert_eq!(next_step(true, true), CaptureStep::Pause);
+        assert_eq!(next_step(true, false), CaptureStep::Idle);
+    }
+
+    #[test]
+    fn music_starts_the_stream_again() {
+        assert_eq!(next_step(false, false), CaptureStep::Resume);
+        assert_eq!(next_step(false, true), CaptureStep::Read);
+    }
+
+    #[test]
+    fn reading_never_restarts_a_running_stream() {
+        let mut streaming = true;
+        for _ in 0..3 {
+            if next_step(false, streaming) == CaptureStep::Resume {
+                streaming = true;
+            }
+            assert_eq!(next_step(false, streaming), CaptureStep::Read);
+        }
+    }
 }

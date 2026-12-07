@@ -83,6 +83,13 @@ impl AppState {
             .unwrap_or_default()
     }
 
+    pub fn is_playing(&self) -> bool {
+        self.now_playing
+            .read()
+            .map(|value| value.is_playing)
+            .unwrap_or(false)
+    }
+
     pub fn settings(&self) -> Settings {
         self.settings
             .read()
