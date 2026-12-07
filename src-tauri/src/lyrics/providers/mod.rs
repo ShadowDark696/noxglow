@@ -262,6 +262,45 @@ pub fn main_artist(artist: &str) -> String {
     artist[..end].trim().to_string()
 }
 
+fn squash(text: &str) -> String {
+    text.chars()
+        .filter(|c| c.is_alphanumeric())
+        .flat_map(char::to_lowercase)
+        .collect()
+}
+
+fn channel_owner(artist: &str) -> String {
+    let mut name = squash(artist);
+    for suffix in ["vevo", "topic", "official", "oficial"] {
+        if let Some(rest) = name.strip_suffix(suffix) {
+            name = rest.to_string();
+        }
+    }
+    name
+}
+
+fn split_song(title: &str, artist: &str) -> Option<(String, String)> {
+    let (left, right) = [" - ", " \u{2013} ", " \u{2014} "]
+        .iter()
+        .find_map(|separator| title.split_once(separator))?;
+    let owner = channel_owner(artist);
+    let lead = squash(left);
+    let same = !owner.is_empty()
+        && !lead.is_empty()
+        && (lead.starts_with(&owner) || owner.starts_with(&lead));
+    let song = right.trim();
+    (same && !song.is_empty()).then(|| (left.trim().to_string(), song.to_string()))
+}
+
+pub fn as_song(track: &Track) -> Track {
+    let mut song = track.clone();
+    if let Some((artist, title)) = split_song(&track.title, &track.artist) {
+        song.artist = artist;
+        song.title = title;
+    }
+    song
+}
+
 pub fn same_song(wanted: &str, found: &str) -> bool {
     let normalize = |text: &str| {
         clean_title(text)
@@ -305,5 +344,30 @@ mod tests {
             "Blood in Your Eyes"
         ));
         assert!(!same_song("Blood In Your Eyes", "Bad Boy New Place"));
+    }
+
+    #[test]
+    fn channel_uploads_split_the_artist_out_of_the_title() {
+        use super::split_song;
+
+        assert_eq!(
+            split_song(
+                "Mariah Carey - All I Want for Christmas Is You (Make My Wish Come True Edition)",
+                "MariahCareyVEVO"
+            ),
+            Some((
+                "Mariah Carey".to_string(),
+                "All I Want for Christmas Is You (Make My Wish Come True Edition)".to_string()
+            ))
+        );
+        assert_eq!(
+            split_song("Daft Punk - Get Lucky", "Daft Punk - Topic"),
+            Some(("Daft Punk".to_string(), "Get Lucky".to_string()))
+        );
+        assert_eq!(split_song("Get Lucky - Radio Edit", "Daft Punk"), None);
+        assert_eq!(
+            split_song("All I Want for Christmas Is You", "Mariah Carey"),
+            None
+        );
     }
 }

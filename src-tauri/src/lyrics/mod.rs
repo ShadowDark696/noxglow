@@ -22,7 +22,7 @@ pub async fn publish(app: &AppHandle, state: &AppState, track: &Track, generatio
     let key = cache::key_for(&track.artist, &track.title, track.duration_ms);
     let mut lyrics = cache::get(state, &key);
     if lyrics.is_none() {
-        lyrics = providers::fetch(state, track).await;
+        lyrics = providers::fetch(state, &providers::as_song(track)).await;
         if let Some(value) = lyrics.as_ref() {
             if let Err(error) = cache::put(state, &key, value) {
                 tracing::warn!(%error, "lyrics cache write failed");
@@ -72,7 +72,7 @@ pub async fn search(state: &AppState, query: &str) -> Vec<Lyrics> {
     let track = state.now_playing().track;
     let (mut found, others) = tokio::join!(lrclib::search(&state.http, trimmed), async {
         match &track {
-            Some(track) => providers::every(&state.http, track).await,
+            Some(track) => providers::every(&state.http, &providers::as_song(track)).await,
             None => Vec::new(),
         }
     });
