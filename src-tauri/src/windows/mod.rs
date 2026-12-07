@@ -2,6 +2,7 @@ pub mod curtain;
 pub mod desktop;
 pub mod edge;
 pub mod monitors;
+pub mod rest;
 pub mod tray;
 mod tray_icon;
 pub mod wallpaper;

@@ -180,6 +180,7 @@ export async function mockInvoke<K extends keyof CommandMap>(
   const byCommand: Record<string, () => unknown> = {
     open_settings: () => undefined,
     open_logs: () => undefined,
+    replay_events: () => undefined,
     wallpaper_videos: () => [],
     wallpaper_add_video: () => null,
     wallpaper_remove_video: () => undefined,

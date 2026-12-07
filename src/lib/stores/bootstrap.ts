@@ -1,4 +1,4 @@
-import type { Unlisten } from "@/lib/ipc/client";
+import { invoke, type Unlisten } from "@/lib/ipc/client";
 import { startBeat } from "./beat";
 import { startLibrary } from "./library.svelte";
 import { startLyrics } from "./lyrics.svelte";
@@ -37,5 +37,6 @@ const starters: Record<StoreName, () => Promise<Unlisten | Unlisten[]> | Unliste
 
 export async function startStores(names: StoreName[]): Promise<() => void> {
   const stops = await Promise.all(names.map((name) => starters[name]()));
+  invoke("replay_events").catch(() => {});
   return () => stops.flat().forEach((stop) => stop());
 }

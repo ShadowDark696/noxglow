@@ -526,6 +526,7 @@ export interface CommandMap {
   play_pause: { args: void; result: void };
   open_settings: { args: void; result: void };
   open_logs: { args: void; result: void };
+  replay_events: { args: void; result: void };
   wallpaper_videos: { args: void; result: string[] };
   wallpaper_add_video: { args: void; result: string | null };
   wallpaper_remove_video: { args: { path: string }; result: void };

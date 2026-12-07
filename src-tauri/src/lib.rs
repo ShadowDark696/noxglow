@@ -71,6 +71,7 @@ pub fn run() {
             crate::events::install(app.handle());
             crate::queue_store::spawn(app.handle().clone());
             crate::windows::bootstrap(app.handle())?;
+            crate::windows::rest::spawn(app.handle().clone());
             crate::media::spawn(app.handle().clone());
             crate::audio::spawn(app.handle().clone());
             crate::power::spawn(app.handle().clone());
@@ -143,6 +144,7 @@ pub fn run() {
             commands::system::monitors,
             commands::system::open_settings,
             commands::system::open_logs,
+            commands::system::replay_events,
             commands::system::wallpaper_videos,
             commands::system::wallpaper_add_video,
             commands::system::wallpaper_remove_video,

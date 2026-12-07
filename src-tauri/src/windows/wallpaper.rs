@@ -7,11 +7,14 @@ use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder}
 pub const LABEL: &str = "wallpaper";
 
 pub fn create(app: &AppHandle) -> Result<()> {
-    if app.get_webview_window(LABEL).is_some() {
+    if app.get_webview_window(LABEL).is_some() || crate::windows::rest::is_parked() {
+        return Ok(());
+    }
+    let enabled = app.state::<Arc<AppState>>().settings().wallpaper.enabled;
+    if !enabled {
         return Ok(());
     }
     let (x, y, width, height) = monitors::main_geometry(app);
-    let enabled = app.state::<Arc<AppState>>().settings().wallpaper.enabled;
     let window = crate::windows::awake(WebviewWindowBuilder::new(
         app,
         LABEL,

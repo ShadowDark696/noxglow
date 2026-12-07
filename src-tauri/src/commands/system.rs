@@ -3,7 +3,15 @@ use crate::error::Result;
 use crate::state::AppState;
 use std::sync::Arc;
 use std::time::Duration;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Emitter, EventTarget, State, WebviewWindow};
+
+#[tauri::command]
+pub fn replay_events(window: WebviewWindow) {
+    let target = EventTarget::labeled(window.label());
+    for (name, payload) in crate::tv::latest() {
+        let _ = window.emit_to(target.clone(), name, payload);
+    }
+}
 
 #[tauri::command]
 pub fn monitors(app: AppHandle) -> Vec<MonitorInfo> {

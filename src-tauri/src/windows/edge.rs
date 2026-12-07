@@ -10,6 +10,9 @@ use tauri::{
 pub const PREFIX: &str = "edge-";
 
 pub fn sync(app: &AppHandle) -> Result<()> {
+    if crate::windows::rest::is_parked() {
+        return Ok(());
+    }
     let edge = app.state::<Arc<AppState>>().settings().edge;
     let screens = app.available_monitors().unwrap_or_default();
     let mut wanted = Vec::new();
@@ -24,6 +27,9 @@ pub fn sync(app: &AppHandle) -> Result<()> {
             let _ = window.set_size(LogicalSize::new(width, height));
             follow_owner(app, &window);
             set_window_visible(&window, enabled);
+            continue;
+        }
+        if !enabled {
             continue;
         }
         let window = crate::windows::awake(WebviewWindowBuilder::new(

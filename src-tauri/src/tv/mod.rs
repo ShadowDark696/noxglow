@@ -72,6 +72,19 @@ fn channel() -> &'static Channel {
     })
 }
 
+pub fn latest() -> Vec<(&'static str, Value)> {
+    channel()
+        .latest
+        .lock()
+        .map(|latest| {
+            latest
+                .iter()
+                .map(|(name, payload)| (*name, payload.clone()))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 pub fn publish(name: &'static str, payload: &Value) {
     if !SHARED_EVENTS.contains(&name) {
         return;

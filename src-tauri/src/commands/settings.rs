@@ -70,6 +70,8 @@ pub fn set_settings(
         } else {
             let _ = window.hide();
         }
+    } else if let Err(error) = crate::windows::wallpaper::create(&app) {
+        tracing::warn!(%error, "wallpaper window could not be created");
     }
     Ok(current)
 }
