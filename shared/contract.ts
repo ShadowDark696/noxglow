@@ -243,6 +243,8 @@ export interface PlaybackSettings {
 
 export type MemorySaver = "off" | "balanced" | "max";
 
+export type VisualQuality = "full" | "balanced" | "light";
+
 export interface PerformanceSettings {
   batterySaver: boolean;
   hideOnFullscreen: boolean;
@@ -254,6 +256,7 @@ export interface PerformanceSettings {
   restWhenAway: boolean;
   restAfterMinutes: number;
   memorySaver: MemorySaver;
+  visualQuality: VisualQuality;
 }
 
 export interface IntegrationSettings {

@@ -151,6 +151,7 @@ export const mockSettings: Settings = {
     restWhenAway: true,
     restAfterMinutes: 0,
     memorySaver: "balanced",
+    visualQuality: "balanced",
   },
   source: "auto",
   integrations: { lastfm: false, listenbrainz: false, discord: false },

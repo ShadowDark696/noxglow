@@ -727,6 +727,18 @@ export const sections: { id: SectionId; label: Key; icon: string; blurb: string;
         ],
       },
       {
+        kind: "select",
+        group: "performance",
+        key: "visualQuality",
+        label: "visualQuality",
+        hint: "How much the player moves while music plays. Balanced lets looping effects play once and then hold still. Light also skips transitions, blur on the lyrics and the glass distortion.",
+        options: [
+          { value: "full", label: "Full" },
+          { value: "balanced", label: "Balanced" },
+          { value: "light", label: "Light" },
+        ],
+      },
+      {
         kind: "toggle",
         group: "performance",
         key: "batterySaver",

@@ -695,6 +695,15 @@ pub enum MemorySaver {
     Max,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "kebab-case")]
+pub enum VisualQuality {
+    Full,
+    #[default]
+    Balanced,
+    Light,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PerformanceSettings {
@@ -715,6 +724,8 @@ pub struct PerformanceSettings {
     pub rest_after_minutes: u32,
     #[serde(default)]
     pub memory_saver: MemorySaver,
+    #[serde(default)]
+    pub visual_quality: VisualQuality,
 }
 
 fn enabled() -> bool {
@@ -874,6 +885,7 @@ impl Default for Settings {
                 rest_when_away: true,
                 rest_after_minutes: 0,
                 memory_saver: MemorySaver::Balanced,
+                visual_quality: VisualQuality::Balanced,
             },
             source: SourceId::Auto,
             integrations: IntegrationSettings {

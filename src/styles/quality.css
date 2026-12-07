@@ -1,0 +1,23 @@
+:root[data-quality="balanced"] *,
+:root[data-quality="balanced"] *::before,
+:root[data-quality="balanced"] *::after {
+  animation-iteration-count: 1 !important;
+}
+
+:root[data-quality="light"] *,
+:root[data-quality="light"] *::before,
+:root[data-quality="light"] *::after {
+  animation-duration: 1ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 1ms !important;
+  transition-delay: 0s !important;
+}
+
+:root[data-quality="light"] .desktop * {
+  filter: none !important;
+}
+
+:root[data-quality="light"] .glass-svg {
+  --glass-filter: blur(0) !important;
+}

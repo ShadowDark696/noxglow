@@ -15,13 +15,16 @@
   let canvas: HTMLCanvasElement;
   const filmLines = $derived(toFilmLines(lines));
   const rand = $derived(seeded(look.id));
+  let redraw = () => {};
 
   onMount(() => {
     const context = canvas.getContext("2d");
     if (!context) return;
     let fx: FilmFx | null = null;
     let paper: HTMLCanvasElement | null = null;
-    let frame = requestAnimationFrame(function draw() {
+    let frame = 0;
+    const draw = () => {
+      frame = 0;
       const ratio = window.devicePixelRatio || 1;
       const width = canvas.clientWidth;
       const height = canvas.clientHeight;
@@ -59,9 +62,27 @@
         context.clearRect(0, 0, canvas.width, canvas.height);
         context.drawImage(fx!.canvas, 0, 0);
       }
-      frame = requestAnimationFrame(draw);
-    });
-    return () => cancelAnimationFrame(frame);
+    };
+    redraw = () => {
+      if (frame === 0) frame = requestAnimationFrame(draw);
+    };
+    const observer = new ResizeObserver(() => redraw());
+    observer.observe(canvas);
+    redraw();
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      redraw = () => {};
+    };
+  });
+
+  $effect(() => {
+    void positionMs;
+    void look;
+    void filmLines;
+    void rand;
+    void size;
+    redraw();
   });
 </script>
 

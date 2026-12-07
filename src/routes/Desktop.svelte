@@ -14,12 +14,14 @@
   import Stickers from "@/lib/player/Stickers.svelte";
   import WelcomeTour from "@/lib/player/WelcomeTour.svelte";
   import { startStores } from "@/lib/stores/bootstrap";
+  import { powerState } from "@/lib/stores/power.svelte";
   import { settingsState } from "@/lib/stores/settings.svelte";
   import { shareEdge } from "@/lib/stores/shareEdge.svelte";
   import { closePanel, ui } from "@/lib/stores/ui.svelte";
   import { playerScale, viewport } from "@/lib/stores/viewport.svelte";
   import type { StickerSpot } from "@shared/contract";
   import "@/styles/glass.css";
+  import "@/styles/quality.css";
 
   let isReady = $state(false);
 
@@ -27,6 +29,12 @@
   const showPlayer = $derived(settingsState.current?.player.enabled ?? true);
   const wallpaper = $derived(settingsState.current?.wallpaper);
   const isCovered = $derived((settingsState.current?.performance.singleVideo ?? true) && showPlayer);
+  const quality = $derived.by(() => {
+    const performance = settingsState.current?.performance;
+    const unplugged = powerState.onBattery || powerState.energySaver;
+    if (performance?.batterySaver && unplugged) return "light";
+    return performance?.visualQuality ?? "balanced";
+  });
   const stickerSpots = $derived<StickerSpot[]>([
     ...(showPlayer ? (["player"] as const) : []),
     ...(showClock ? (["clock"] as const) : []),
@@ -38,6 +46,10 @@
     viewport.player = playerScale(player?.size ?? 0.45);
     const brightness = 0.7 + 0.5 * (player?.glassBrightness ?? 0.6);
     document.documentElement.style.setProperty("--glass-brightness", String(brightness));
+  });
+
+  $effect(() => {
+    document.documentElement.dataset.quality = quality;
   });
 
   onMount(() => {

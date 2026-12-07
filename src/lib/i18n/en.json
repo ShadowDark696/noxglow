@@ -117,6 +117,7 @@
   "edgeHalfRes": "Edge light at half resolution",
   "lazyTray": "Create the tray only when opened",
   "memorySaver": "Memory saver",
+  "visualQuality": "Visual quality",
   "fpsCap": "Frame rate cap",
   "format24h": "24 hour clock",
   "newTab": "Open songs in a new tab",
