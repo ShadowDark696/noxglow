@@ -192,11 +192,15 @@ pub fn run() {
         ])
         .build(tauri::generate_context!());
     match started {
-        Ok(app) => app.run(|handle, event| {
-            if let tauri::RunEvent::Exit = event {
+        Ok(app) => app.run(|handle, event| match event {
+            tauri::RunEvent::ExitRequested {
+                code: None, api, ..
+            } => api.prevent_exit(),
+            tauri::RunEvent::Exit => {
                 crate::guests::tunnel::shutdown();
                 crate::queue_store::flush(handle);
             }
+            _ => {}
         }),
         Err(error) => {
             tracing::error!(%error, "noxglow failed to start");
