@@ -1,8 +1,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { fade } from "svelte/transition";
-  import ShareEdge from "@/lib/gl/ShareEdge.svelte";
   import { syncVideo } from "@/lib/gl/videoSync";
+  import { playLive } from "@/lib/tv/liveAudio";
   import { next, playPause, previous } from "@/lib/ipc/client";
   import LyricsStage from "@/lib/lyrics/LyricsStage.svelte";
   import { startStores } from "@/lib/stores/bootstrap";
@@ -14,15 +14,17 @@
   let video = $state<HTMLVideoElement>();
   let failedUrl = $state<string | null>(null);
   let isReady = $state(false);
+  const token = new URLSearchParams(location.search).get("token") ?? "";
 
   const artwork = $derived(nowPlaying.track?.artworkUrl ?? null);
   const wanted = $derived(wallpaperState.media);
   const media = $derived(
-    wanted && wanted.url !== failedUrl && !wanted.url.includes("/embed?v=") ? wanted : null,
+    wanted && wanted.kind !== "video" && wanted.url !== failedUrl && !wanted.url.includes("/embed?v=")
+      ? wanted
+      : null,
   );
   const hasLyrics = $derived((lyricsState.current?.lines.length ?? 0) > 0);
   const darkness = $derived(settingsState.current?.wallpaper.darkness ?? 0.5);
-  const hasEdge = $derived(settingsState.current?.edge.enabled ?? false);
 
   const keys: Record<string, () => Promise<unknown>> = {
     Enter: playPause,
@@ -46,11 +48,11 @@
   });
 
   onMount(() => {
+    const stopAudio = token ? playLive(`/tv/audio?token=${encodeURIComponent(token)}`) : null;
     const stopping = startStores([
       "settings",
       "nowPlaying",
       "palette",
-      "beat",
       "lyrics",
       "wallpaper",
       "viewport",
@@ -68,6 +70,7 @@
     addEventListener("keydown", onKey);
     return () => {
       removeEventListener("keydown", onKey);
+      stopAudio?.();
       stopping.then((stop) => stop());
     };
   });
@@ -97,9 +100,6 @@
     </div>
   {/key}
   <div class="dim" style:opacity={0.8 * darkness}></div>
-  {#if isReady && hasEdge}
-    <ShareEdge />
-  {/if}
   {#if isReady && hasLyrics}
     <div class="stage" transition:fade={{ duration: 400 }}><LyricsStage /></div>
   {/if}
@@ -151,8 +151,31 @@
   }
 
   .blurred {
-    transform: scale(1.2);
-    filter: blur(60px) saturate(1.3);
+    width: 8%;
+    height: 8%;
+    transform: scale(15);
+    transform-origin: 0 0;
+    filter: blur(3px) saturate(1.3);
+  }
+
+  .stage :global(.line) {
+    filter: none !important;
+    transition: opacity 400ms ease !important;
+    transform: none !important;
+  }
+
+  .stage :global(.liquid) {
+    mask-image: none !important;
+  }
+
+  .stage :global(.word),
+  .stage :global(.letter) {
+    transform: none !important;
+    transition: none !important;
+  }
+
+  .stage :global(.glow .lead) {
+    filter: none !important;
   }
 
   .stage {

@@ -30,6 +30,8 @@
   const LEAD_MS = 200;
   const HOLD_LINE_MS = 100;
   const STALE_START_MS = 3000;
+  const TV_TICK_MS = 120;
+  const IS_TV = location.pathname === "/tv";
 
   let positionMs = $state(0);
 
@@ -186,7 +188,13 @@
     const clock = createClock();
     let trackId: string | null = null;
     let staleUpdate = -1;
+    let lastTick = 0;
     let frame = requestAnimationFrame(function tick(now) {
+      if (IS_TV && now - lastTick < TV_TICK_MS) {
+        frame = requestAnimationFrame(tick);
+        return;
+      }
+      lastTick = now;
       const id = nowPlaying.track?.id ?? null;
       if (id !== trackId) {
         const isSongChange = trackId !== null;
