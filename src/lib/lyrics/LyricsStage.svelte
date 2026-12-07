@@ -184,12 +184,17 @@
     return `0 ${(-0.18 * lift).toFixed(3)}em`;
   }
 
+  let wake = () => {};
+
   onMount(() => {
     const clock = createClock();
     let trackId: string | null = null;
     let staleUpdate = -1;
     let lastTick = 0;
-    let frame = requestAnimationFrame(function tick(now) {
+    let lastMs = -1;
+    let frame = 0;
+    function tick(now: number) {
+      frame = 0;
       if (IS_TV && now - lastTick < TV_TICK_MS) {
         frame = requestAnimationFrame(tick);
         return;
@@ -205,7 +210,7 @@
       if (staleUpdate >= 0 && nowPlaying.updatedAt === staleUpdate) {
         positionMs = 0;
         activeIndex = -1;
-        frame = requestAnimationFrame(tick);
+        if (nowPlaying.isPlaying) frame = requestAnimationFrame(tick);
         return;
       }
       staleUpdate = -1;
@@ -220,9 +225,26 @@
         positionMs,
         HOLD_LINE_MS,
       );
-      frame = requestAnimationFrame(tick);
-    });
-    return () => cancelAnimationFrame(frame);
+      if (playing || ms !== lastMs) frame = requestAnimationFrame(tick);
+      lastMs = ms;
+    }
+    wake = () => {
+      if (frame === 0) frame = requestAnimationFrame(tick);
+    };
+    wake();
+    return () => {
+      cancelAnimationFrame(frame);
+      wake = () => {};
+    };
+  });
+
+  $effect(() => {
+    void nowPlaying.isPlaying;
+    void nowPlaying.positionMs;
+    void nowPlaying.updatedAt;
+    void nowPlaying.track?.id;
+    void lines;
+    wake();
   });
 </script>
 
