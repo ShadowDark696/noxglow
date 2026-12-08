@@ -20,6 +20,10 @@ pub use capture::{answer, receive};
 static BUSY: AtomicBool = AtomicBool::new(false);
 
 pub fn ready(app: &AppHandle) -> bool {
+    #[cfg(feature = "native-sync")]
+    if native::ready() {
+        return true;
+    }
     vocals::available() || liquify::available() || engine::ready(app)
 }
 

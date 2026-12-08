@@ -50,6 +50,12 @@ pub async fn align(
     samples: &[i16],
     stage: impl Fn(&str),
 ) -> Result<(Lyrics, bool)> {
+    #[cfg(feature = "native-sync")]
+    if super::native::ready() {
+        if let Ok(native) = native_align(lyrics, samples, &stage).await {
+            return Ok(native);
+        }
+    }
     let python = python()
         .ok_or_else(|| AppError::Message("Falta Python con demucs y faster-whisper".into()))?;
     let work =
@@ -93,4 +99,69 @@ pub async fn align(
     }
     let aligned = liquify::into_lyrics(output, format!("{} + whisper", lyrics.source))?;
     Ok((aligned, is_trusted))
+}
+
+#[cfg(feature = "native-sync")]
+async fn native_align(
+    lyrics: &Lyrics,
+    samples: &[i16],
+    stage: &impl Fn(&str),
+) -> Result<(Lyrics, bool)> {
+    use super::native;
+    use super::pure;
+    stage("transcribir");
+    let owned = samples.to_vec();
+    let heard = tokio::task::spawn_blocking(move || native::transcribe(&owned, ""))
+        .await
+        .map_err(|_| AppError::Message("El motor de voz fallo".into()))??;
+    stage("alinear");
+    let lines: Vec<pure::SyncLine> = lyrics
+        .lines
+        .iter()
+        .filter(|line| !line.text.trim().is_empty())
+        .map(|line| pure::SyncLine {
+            text: line.text.trim().to_string(),
+            start_ms: Some(line.start_ms as f64),
+            end_ms: Some(line.end_ms as f64),
+        })
+        .collect();
+    let (output, ratio) = pure::fallback_result(&lines, &heard, lyrics.synced)
+        .ok_or_else(|| AppError::Message("no lyric word was heard in the song".into()))?;
+    let is_trusted = ratio >= pure::GOOD_MATCH;
+    if !is_trusted {
+        tracing::warn!("vocal aligner heard few lyric words, keeping provider line times");
+    }
+    let lines: Vec<crate::contract::LyricLine> = output
+        .into_iter()
+        .map(|line| crate::contract::LyricLine {
+            start_ms: line.start_ms.max(0.0) as u64,
+            end_ms: line.end_ms.max(line.start_ms + 1.0) as u64,
+            text: line.text,
+            words: Some(
+                line.words
+                    .into_iter()
+                    .map(|word| crate::contract::LyricWord {
+                        start_ms: word.start_ms.max(0.0) as u64,
+                        end_ms: word.end_ms.max(word.start_ms + 1.0) as u64,
+                        text: word.text,
+                        syllables: None,
+                    })
+                    .collect(),
+            ),
+            agent: None,
+            background: None,
+        })
+        .collect();
+    if lines.is_empty() {
+        return Err(AppError::Message("El alineador no devolvio lineas".into()));
+    }
+    Ok((
+        Lyrics {
+            synced: true,
+            lines,
+            source: format!("{} + whisper", lyrics.source),
+            timing_doubtful: None,
+        },
+        is_trusted,
+    ))
 }
