@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use std::process::Stdio;
 use std::sync::OnceLock;
 use std::time::Duration;
+use tauri::AppHandle;
 
 const BRIDGE: &str = include_str!("vocal_bridge.py");
 const LIMIT: Duration = Duration::from_secs(25 * 60);
@@ -46,16 +47,19 @@ pub fn available() -> bool {
 }
 
 pub async fn align(
+    app: &AppHandle,
     lyrics: &Lyrics,
     samples: &[i16],
     stage: impl Fn(&str),
 ) -> Result<(Lyrics, bool)> {
     #[cfg(feature = "native-sync")]
-    if super::native::ready() {
-        if let Ok(native) = native_align(lyrics, samples, &stage).await {
+    if super::native::ready(app) {
+        if let Ok(native) = native_align(app, lyrics, samples, &stage).await {
             return Ok(native);
         }
     }
+    #[cfg(not(feature = "native-sync"))]
+    let _ = app;
     let python = python()
         .ok_or_else(|| AppError::Message("Falta Python con demucs y faster-whisper".into()))?;
     let work =
@@ -103,6 +107,7 @@ pub async fn align(
 
 #[cfg(feature = "native-sync")]
 async fn native_align(
+    app: &AppHandle,
     lyrics: &Lyrics,
     samples: &[i16],
     stage: &impl Fn(&str),
@@ -111,7 +116,8 @@ async fn native_align(
     use super::pure;
     stage("transcribir");
     let owned = samples.to_vec();
-    let heard = tokio::task::spawn_blocking(move || native::transcribe(&owned, ""))
+    let app = app.clone();
+    let heard = tokio::task::spawn_blocking(move || native::transcribe(&app, &owned))
         .await
         .map_err(|_| AppError::Message("El motor de voz fallo".into()))??;
     stage("alinear");

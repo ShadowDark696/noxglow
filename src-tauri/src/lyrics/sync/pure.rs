@@ -52,13 +52,6 @@ pub struct OutLine {
     pub words: Vec<OutWord>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct EmitPayload {
-    pub lines: Vec<OutLine>,
-    pub verdict: String,
-    pub ratio: f64,
-}
-
 pub fn norm(text: &str) -> String {
     text.chars()
         .flat_map(char::to_lowercase)
@@ -472,18 +465,6 @@ pub fn ctc_finish(
     (output, score, good)
 }
 
-pub fn whisper_finish(
-    vocals: &[f32],
-    lines: &[SyncLine],
-    aligned: &mut [Vec<TimedWord>],
-) -> (Vec<OutLine>, f64, bool) {
-    let (level, floor) = envelope(vocals);
-    let (_, score, good) = aligned_result(lines, aligned, 0.35, None);
-    hold_notes(aligned, &[], &level, floor);
-    let (output, _, _) = aligned_result(lines, aligned, 0.0, None);
-    (output, score, good)
-}
-
 pub fn tokens(lines: &[SyncLine]) -> Vec<Token> {
     let mut flat = Vec::new();
     for (line_index, line) in lines.iter().enumerate() {
@@ -769,49 +750,6 @@ pub fn fallback_result(
         return None;
     }
     Some((build(lines, &flat), ratio))
-}
-
-pub fn read_lines(text: &str) -> Result<(Vec<SyncLine>, bool), serde_json::Error> {
-    let data: serde_json::Value = serde_json::from_str(text)?;
-    let mut lines = Vec::new();
-    for line in data
-        .get("lines")
-        .and_then(|value| value.as_array())
-        .cloned()
-        .unwrap_or_default()
-    {
-        let words = line
-            .get("text")
-            .and_then(|value| value.as_str())
-            .unwrap_or("")
-            .trim();
-        if words.is_empty() {
-            continue;
-        }
-        lines.push(SyncLine {
-            text: words.to_string(),
-            start_ms: line.get("startMs").and_then(|value| value.as_f64()),
-            end_ms: line.get("endMs").and_then(|value| value.as_f64()),
-        });
-    }
-    let synced = data
-        .get("synced")
-        .and_then(|value| value.as_bool())
-        .unwrap_or(false)
-        && lines.iter().all(|line| line.start_ms.is_some());
-    Ok((lines, synced))
-}
-
-pub fn emit(lines: Vec<OutLine>, good: bool, ratio: f64) -> String {
-    let payload = EmitPayload {
-        lines,
-        verdict: if good { "ok" } else { "dudosa" }.to_string(),
-        ratio,
-    };
-    format!(
-        "result:{}",
-        serde_json::to_string(&payload).unwrap_or_default()
-    )
 }
 
 pub fn forced_align_path(emission: &[Vec<f64>], targets: &[u32]) -> Vec<u32> {
@@ -1338,33 +1276,5 @@ mod tests {
         assert_eq!(token_ids("hola"), vec![15, 5, 12, 1]);
         assert_eq!(token_ids("*"), vec![28]);
         assert!(token_id('0').is_none());
-    }
-
-    #[test]
-    fn read_lines_and_emit_match_golden() {
-        let payload = r#"{"synced":true,"lines":[{"text":"  hola  ","startMs":1000.0,"endMs":2000.0},{"text":"","startMs":1,"endMs":2},{"text":"sol","startMs":null,"endMs":null}]}"#;
-        let (lines, synced) = read_lines(payload).expect("lines");
-        assert!(!synced);
-        assert_eq!(lines.len(), 2);
-        assert_eq!(lines[0].text, "hola");
-        assert_eq!(lines[1].start_ms, None);
-        let text = emit(
-            vec![OutLine {
-                start_ms: 900.0,
-                end_ms: 1900.0,
-                text: "hola".to_string(),
-                words: vec![OutWord {
-                    start_ms: 900.0,
-                    end_ms: 1200.0,
-                    text: "hola".to_string(),
-                }],
-            }],
-            true,
-            1.0,
-        );
-        assert!(text.starts_with("result:"));
-        assert!(text.contains("\"verdict\":\"ok\""));
-        assert!(text.contains("\"startMs\":900.0"));
-        assert!(emit(Vec::new(), false, 0.0).contains("\"verdict\":\"dudosa\""));
     }
 }

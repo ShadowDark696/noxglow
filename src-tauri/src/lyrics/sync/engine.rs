@@ -22,15 +22,15 @@ pub struct HeardWord {
     pub text: String,
 }
 
-fn home(app: &AppHandle) -> Result<PathBuf> {
+pub(super) fn home(app: &AppHandle) -> Result<PathBuf> {
     Ok(app.path().app_local_data_dir()?.join("whisper"))
 }
 
-fn binary(dir: &Path) -> PathBuf {
+pub(super) fn binary(dir: &Path) -> PathBuf {
     dir.join("Release").join("whisper-cli.exe")
 }
 
-fn model(dir: &Path) -> PathBuf {
+pub(super) fn model(dir: &Path) -> PathBuf {
     dir.join("ggml-small-q5_1.bin")
 }
 

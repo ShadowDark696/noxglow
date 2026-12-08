@@ -21,7 +21,7 @@ static BUSY: AtomicBool = AtomicBool::new(false);
 
 pub fn ready(app: &AppHandle) -> bool {
     #[cfg(feature = "native-sync")]
-    if native::ready() {
+    if native::ready(app) {
         return true;
     }
     vocals::available() || liquify::available() || engine::ready(app)
@@ -71,12 +71,45 @@ fn stage_report(app: &AppHandle) -> impl Fn(&str) + '_ {
     }
 }
 
+fn native_ready(app: &AppHandle) -> bool {
+    #[cfg(feature = "native-sync")]
+    {
+        native::ready(app)
+    }
+    #[cfg(not(feature = "native-sync"))]
+    {
+        let _ = app;
+        false
+    }
+}
+
+#[cfg(feature = "native-sync")]
+async fn native_setup(app: &AppHandle, state: &AppState) {
+    if native::ready(app) {
+        return;
+    }
+    report(app, LyricSyncStage::Download, 0.0, None);
+    let last = std::sync::atomic::AtomicU64::new(u64::MAX);
+    let installed = engine::install(app, &state.http, |value| {
+        let percent = (value * 100.0) as u64;
+        if last.swap(percent, Ordering::Relaxed) != percent {
+            report(app, LyricSyncStage::Download, value, None);
+        }
+    })
+    .await;
+    if let Err(error) = installed {
+        tracing::warn!(%error, "native voice models could not be installed, python takes over");
+    }
+}
+
 async fn steps(app: &AppHandle, state: &AppState, lyrics: &Lyrics) -> Result<(Lyrics, bool)> {
-    if vocals::available() {
+    #[cfg(feature = "native-sync")]
+    native_setup(app, state).await;
+    if vocals::available() || native_ready(app) {
         report(app, LyricSyncStage::Listen, 0.0, None);
         let samples = capture::request(state).await?;
         report(app, LyricSyncStage::Transcribe, 0.0, None);
-        return vocals::align(lyrics, &samples, stage_report(app)).await;
+        return vocals::align(app, lyrics, &samples, stage_report(app)).await;
     }
     legacy_steps(app, state, lyrics)
         .await
