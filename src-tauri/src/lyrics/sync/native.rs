@@ -142,7 +142,7 @@ pub fn transcribe(samples: &[i16], prompt: &str) -> Result<Vec<Heard>> {
     let threads = std::thread::available_parallelism()
         .map(|count| count.get().clamp(2, 8))
         .unwrap_or(4);
-    let hint: String = prompt.chars().take(220).collect();
+    let _ = prompt;
     let status = std::process::Command::new(binary(&dir))
         .current_dir(dir.join("Release"))
         .arg("-m")
@@ -151,8 +151,6 @@ pub fn transcribe(samples: &[i16], prompt: &str) -> Result<Vec<Heard>> {
         .arg(&input)
         .args(["-l", "auto", "-ml", "1", "-sow", "-oj", "-np", "-t"])
         .arg(threads.to_string())
-        .arg("--prompt")
-        .arg(hint)
         .arg("-of")
         .arg(&output)
         .status()
