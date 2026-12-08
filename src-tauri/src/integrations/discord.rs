@@ -8,8 +8,14 @@ pub struct Discord {
 }
 
 pub fn app_id() -> Option<String> {
-    super::keys::pick(&super::keys::get().discord_app_id, "NOXGLOW_DISCORD_APP_ID")
-        .filter(|value| value.chars().all(|letter| letter.is_ascii_digit()))
+    numeric_id(super::keys::pick(
+        &super::keys::get().discord_app_id,
+        "NOXGLOW_DISCORD_APP_ID",
+    ))
+}
+
+fn numeric_id(value: Option<String>) -> Option<String> {
+    value.filter(|value| !value.is_empty() && value.chars().all(|letter| letter.is_ascii_digit()))
 }
 
 impl Discord {
@@ -55,8 +61,71 @@ fn build(track: &Track) -> Activity<'static> {
         .details(track.title.clone())
         .state(track.artist.clone())
         .activity_type(discord_rich_presence::activity::ActivityType::Listening);
-    if let Some(url) = track.artwork_url.clone() {
+    if let Some(url) = track.artwork_url.clone().filter(|url| !url.is_empty()) {
         activity = activity.assets(Assets::new().large_image(url));
     }
     activity
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::contract::SourceId;
+
+    fn track(title: &str, artist: &str, artwork: Option<&str>) -> Track {
+        Track {
+            id: "ytmusic:abc".into(),
+            source: SourceId::Ytmusic,
+            title: title.into(),
+            artist: artist.into(),
+            album: "Album".into(),
+            artwork_url: artwork.map(str::to_string),
+            duration_ms: 200_000,
+            explicit: false,
+        }
+    }
+
+    fn payload(track: Track) -> serde_json::Value {
+        serde_json::to_value(build(&track)).expect("activity")
+    }
+
+    #[test]
+    fn an_app_id_must_be_all_digits() {
+        assert_eq!(
+            numeric_id(Some("1234567890".into())).as_deref(),
+            Some("1234567890")
+        );
+    }
+
+    #[test]
+    fn anything_else_is_not_an_app_id() {
+        assert!(numeric_id(Some("123abc".into())).is_none());
+        assert!(numeric_id(Some(" 123".into())).is_none());
+        assert!(numeric_id(Some("123 456".into())).is_none());
+        assert!(numeric_id(Some("+123".into())).is_none());
+        assert!(numeric_id(Some("١٢٣".into())).is_none());
+        assert!(numeric_id(Some(String::new())).is_none());
+        assert!(numeric_id(None).is_none());
+    }
+
+    #[test]
+    fn presence_says_what_is_playing_and_that_it_is_listening() {
+        let value = payload(track("One More Time", "Daft Punk", None));
+        assert_eq!(value["details"], "One More Time");
+        assert_eq!(value["state"], "Daft Punk");
+        assert_eq!(value["type"], serde_json::json!(2));
+        assert!(value.get("assets").is_none());
+    }
+
+    #[test]
+    fn artwork_becomes_the_large_image() {
+        let value = payload(track("Song", "Artist", Some("https://img/x.jpg")));
+        assert_eq!(value["assets"]["large_image"], "https://img/x.jpg");
+    }
+
+    #[test]
+    fn an_empty_artwork_is_not_sent() {
+        let value = payload(track("Song", "Artist", Some("")));
+        assert!(value.get("assets").is_none());
+    }
 }
