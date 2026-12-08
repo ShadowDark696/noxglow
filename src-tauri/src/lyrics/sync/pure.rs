@@ -814,6 +814,140 @@ pub fn emit(lines: Vec<OutLine>, good: bool, ratio: f64) -> String {
     )
 }
 
+pub fn forced_align_path(emission: &[Vec<f64>], targets: &[u32]) -> Vec<u32> {
+    let frames = emission.len();
+    let mut extended = vec![0u32];
+    for token in targets {
+        extended.push(*token);
+        extended.push(0);
+    }
+    let states = extended.len();
+    let mut previous = vec![f64::NEG_INFINITY; states];
+    let mut back = vec![vec![0u8; states]; frames];
+    previous[0] = emission[0][extended[0] as usize];
+    if states > 1 {
+        previous[1] = emission[0][extended[1] as usize];
+    }
+    for time in 1..frames {
+        let mut current = vec![f64::NEG_INFINITY; states];
+        for state in 0..states {
+            let mut best = previous[state];
+            let mut step = 0u8;
+            if state > 0 && previous[state - 1] > best {
+                best = previous[state - 1];
+                step = 1;
+            }
+            let skip = state > 1 && extended[state] != 0 && extended[state] != extended[state - 2];
+            if skip && previous[state - 2] > best {
+                best = previous[state - 2];
+                step = 2;
+            }
+            current[state] = emission[time][extended[state] as usize] + best;
+            back[time][state] = step;
+        }
+        previous = current;
+    }
+    let mut end = states - 1;
+    if states > 1 && previous[states - 2] > previous[states - 1] {
+        end = states - 2;
+    }
+    let mut path = vec![0u32; frames];
+    let mut state = end;
+    for time in (0..frames).rev() {
+        path[time] = extended[state];
+        state = state.saturating_sub(back[time][state] as usize);
+    }
+    path
+}
+
+pub fn merge_spans(emission: &[Vec<f64>], path: &[u32]) -> Vec<(u32, usize, usize, f64)> {
+    let mut spans = Vec::new();
+    let mut index = 0usize;
+    while index < path.len() {
+        let token = path[index];
+        let mut end = index + 1;
+        while end < path.len() && path[end] == token {
+            end += 1;
+        }
+        if token != 0 {
+            let score = emission[index..end]
+                .iter()
+                .map(|frame| frame[token as usize])
+                .sum::<f64>()
+                / (end - index) as f64;
+            spans.push((token, index, end, score));
+        }
+        index = end;
+    }
+    spans
+}
+
+pub fn ctc_align(emission: &[Vec<f64>], words: &[Vec<u32>], frame_s: f64) -> Vec<(f64, f64)> {
+    let flat: Vec<u32> = words.iter().flatten().copied().collect();
+    let path = forced_align_path(emission, &flat);
+    let spans = merge_spans(emission, &path);
+    let mut result = Vec::new();
+    let mut cursor = 0usize;
+    for word in words {
+        let mut start = None;
+        let mut end = None;
+        for _ in word {
+            if cursor < spans.len() {
+                if start.is_none() {
+                    start = Some(spans[cursor].1);
+                }
+                end = Some(spans[cursor].2);
+                cursor += 1;
+            }
+        }
+        result.push((
+            start.map_or(0.0, |value| value as f64 * frame_s),
+            end.map_or(0.0, |value| value as f64 * frame_s),
+        ));
+    }
+    result
+}
+
+
+pub fn token_id(letter: char) -> Option<u32> {
+    match letter {
+        '-' => Some(0),
+        'a' => Some(1),
+        'i' => Some(2),
+        'e' => Some(3),
+        'n' => Some(4),
+        'o' => Some(5),
+        'u' => Some(6),
+        't' => Some(7),
+        's' => Some(8),
+        'r' => Some(9),
+        'm' => Some(10),
+        'k' => Some(11),
+        'l' => Some(12),
+        'd' => Some(13),
+        'g' => Some(14),
+        'h' => Some(15),
+        'y' => Some(16),
+        'b' => Some(17),
+        'p' => Some(18),
+        'w' => Some(19),
+        'c' => Some(20),
+        'v' => Some(21),
+        'j' => Some(22),
+        'z' => Some(23),
+        'f' => Some(24),
+        ''' => Some(25),
+        'q' => Some(26),
+        'x' => Some(27),
+        '*' => Some(28),
+        _ => None,
+    }
+}
+
+pub fn token_ids(word: &str) -> Vec<u32> {
+    word.chars().filter_map(token_id).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1170,6 +1304,41 @@ mod tests {
         assert_eq!(output[0].end_ms, 3480.0);
         assert_eq!(output[1].words[1].text, "conmigo");
         assert!(fallback_result(&lines, &[], false).is_none());
+    }
+
+    #[test]
+    fn forced_align_matches_torchaudio_golden() {
+        let mut emission = vec![vec![-4.0f64; 4]; 10];
+        let peaks = [0u32, 1, 1, 0, 2, 2, 0, 0, 1, 0];
+        for (time, token) in peaks.iter().enumerate() {
+            emission[time][*token as usize] = 0.0;
+        }
+        let path = forced_align_path(&emission, &[1, 2]);
+        assert_eq!(path, vec![0, 1, 1, 0, 2, 2, 0, 0, 0, 0]);
+        let spans = merge_spans(&emission, &path);
+        assert_eq!(spans.len(), 2);
+        assert_eq!((spans[0].0, spans[0].1, spans[0].2), (1, 1, 3));
+        assert_eq!((spans[1].0, spans[1].1, spans[1].2), (2, 4, 6));
+    }
+
+    #[test]
+    fn ctc_align_groups_spans_per_word() {
+        let mut emission = vec![vec![-4.0f64; 29]; 12];
+        let peaks = [0u32, 1, 1, 0, 2, 0, 0, 5, 5, 0, 0, 0];
+        for (time, token) in peaks.iter().enumerate() {
+            emission[time][*token as usize] = 0.0;
+        }
+        let aligned = ctc_align(&emission, &[vec![1, 2], vec![5]], 0.02);
+        assert_eq!(aligned.len(), 2);
+        assert!(close(aligned[0].0, 0.02) && close(aligned[0].1, 0.10));
+        assert!(close(aligned[1].0, 0.14) && close(aligned[1].1, 0.18));
+    }
+
+    #[test]
+    fn tokenizer_matches_torchaudio_dictionary() {
+        assert_eq!(token_ids("hola"), vec![15, 5, 12, 1]);
+        assert_eq!(token_ids("*"), vec![28]);
+        assert!(token_id('0').is_none());
     }
 
     #[test]
