@@ -298,9 +298,10 @@ mod tests {
 
     #[test]
     fn a_missing_folder_is_an_error() {
-        let missing = temp_root("missing").join("gone");
-        let error = folder(&missing.to_string_lossy()).expect_err("missing");
+        let root = temp_root("missing");
+        let error = folder(&root.join("gone").to_string_lossy()).expect_err("missing");
         assert!(matches!(error, AppError::InvalidInput(_)));
+        std::fs::remove_dir_all(&root).ok();
     }
 
     #[test]
