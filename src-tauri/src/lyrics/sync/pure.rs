@@ -908,7 +908,6 @@ pub fn ctc_align(emission: &[Vec<f64>], words: &[Vec<u32>], frame_s: f64) -> Vec
     result
 }
 
-
 pub fn token_id(letter: char) -> Option<u32> {
     match letter {
         '-' => Some(0),
@@ -936,7 +935,7 @@ pub fn token_id(letter: char) -> Option<u32> {
         'j' => Some(22),
         'z' => Some(23),
         'f' => Some(24),
-        ''' => Some(25),
+        '\'' => Some(25),
         'q' => Some(26),
         'x' => Some(27),
         '*' => Some(28),
