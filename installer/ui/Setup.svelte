@@ -30,6 +30,7 @@
   let fit = $state(1);
   let timer: ReturnType<typeof setInterval> | undefined;
 
+  let lunation = $derived(phase === "installing" ? 1 + progress * 5 : phase === "done" ? 6 : 1);
   let energy = $derived(phase === "installing" ? 0.5 + progress * 0.5 : phase === "done" ? 1 : 0);
   let edge = $derived<"idle" | "working" | "done">(
     phase === "installing" ? "working" : phase === "done" ? "done" : "idle",
@@ -115,7 +116,7 @@
 <div class="stage" style="width:{WIDTH}px;height:{HEIGHT}px;--fit:{fit}">
   <div class="card" onpointermove={track} onpointerleave={rest} onmousedown={drag} role="presentation">
     <Nebula {pointerX} {pointerY} {energy} />
-    <Crescent {pointerX} {pointerY} {energy} bloom={phase === "done"} />
+    <Crescent {pointerX} {pointerY} {energy} {lunation} bloom={phase === "done"} />
     <span class="grain" aria-hidden="true"></span>
 
     <header>

@@ -18,3 +18,4 @@ plan.md
 /.git-docs/
 tv-app/build/
 installer/target/
+installer/art/

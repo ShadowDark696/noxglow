@@ -1,14 +1,21 @@
 <script lang="ts">
-  import moon from "../../src-tauri/icons/128x128@2x.png";
-
   interface Props {
     pointerX: number;
     pointerY: number;
     energy: number;
+    lunation: number;
     bloom: boolean;
   }
 
-  let { pointerX, pointerY, energy, bloom }: Props = $props();
+  let { pointerX, pointerY, energy, lunation, bloom }: Props = $props();
+
+  const frames = Object.entries(
+    import.meta.glob<string>("./phases/*.webp", { eager: true, import: "default" }),
+  )
+    .sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }))
+    .map(([, url]) => url);
+
+  const weight = (index: number) => Math.max(0, 1 - Math.abs(lunation - index));
 </script>
 
 <div
@@ -20,7 +27,9 @@
   <span class="ember"></span>
   <span class="frost"></span>
   <div class="body">
-    <img src={moon} alt="" draggable="false" />
+    {#each frames as frame, index (frame)}
+      <img src={frame} alt="" draggable="false" style="opacity:{weight(index)}" />
+    {/each}
   </div>
   <span class="flare"></span>
 </div>
@@ -28,11 +37,11 @@
 <style>
   .crescent {
     position: absolute;
-    left: -118px;
+    left: 24px;
     top: 50%;
-    width: 540px;
-    height: 540px;
-    margin-top: -270px;
+    width: 380px;
+    height: 380px;
+    margin-top: -190px;
     transform: translate3d(var(--shift-x), var(--shift-y), 0);
     transition: transform 0.9s cubic-bezier(0.2, 0.8, 0.25, 1);
     pointer-events: none;
@@ -45,20 +54,20 @@
   }
 
   .ember {
-    inset: 120px 150px 90px 170px;
+    inset: 70px;
     background: radial-gradient(
       circle,
-      rgba(255, 112, 52, 0.55),
-      rgba(255, 60, 90, 0.18) 55%,
+      rgba(255, 112, 52, 0.5),
+      rgba(255, 60, 90, 0.16) 55%,
       transparent 72%
     );
-    opacity: calc(0.65 + var(--energy) * 0.35);
+    opacity: calc(0.45 + var(--energy) * 0.55);
     animation: pulse 6s ease-in-out infinite;
   }
 
   .frost {
-    inset: 40px 60px 110px 40px;
-    background: radial-gradient(circle at 40% 35%, rgba(120, 150, 255, 0.35), transparent 62%);
+    inset: 0 30px 60px 0;
+    background: radial-gradient(circle at 40% 35%, rgba(120, 150, 255, 0.3), transparent 62%);
   }
 
   .body {
@@ -68,12 +77,13 @@
   }
 
   .body img {
+    position: absolute;
+    inset: 0;
     width: 100%;
     height: 100%;
+    object-fit: contain;
     user-select: none;
-    -webkit-mask: radial-gradient(circle at 50% 50%, #000 38%, rgba(0, 0, 0, 0.4) 45%, transparent 52%);
-    mask: radial-gradient(circle at 50% 50%, #000 38%, rgba(0, 0, 0, 0.4) 45%, transparent 52%);
-    mix-blend-mode: lighten;
+    transition: opacity 0.25s linear;
     animation: drift 14s ease-in-out infinite alternate;
   }
 
@@ -109,7 +119,7 @@
 
   @keyframes drift {
     to {
-      transform: rotate(6deg) scale(1.03);
+      transform: rotate(4deg) scale(1.02);
     }
   }
 
