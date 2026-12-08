@@ -47,6 +47,28 @@ fn playback_state(app: &str) -> String {
     tell(app, "player state as string").unwrap_or_else(|| "stopped".into())
 }
 
+fn seconds_to_ms(text: &str) -> u64 {
+    text.parse::<f64>()
+        .map(|value| (value * 1000.0) as u64)
+        .unwrap_or(0)
+}
+
+fn is_playing(state: &str) -> bool {
+    state == "playing"
+}
+
+fn source_of(app: &str) -> SourceId {
+    if app == SPOTIFY {
+        SourceId::Spotify
+    } else {
+        SourceId::Apple
+    }
+}
+
+fn seek_script(position_ms: u64) -> String {
+    format!("set player position to {}", position_ms as f64 / 1000.0)
+}
+
 impl MediaSource for AppleScriptMedia {
     fn now_playing(&self) -> Result<NowPlaying> {
         let app = active_app().ok_or(AppError::NoSession)?;
@@ -56,23 +78,14 @@ impl MediaSource for AppleScriptMedia {
         }
         let artist = track_field(app, "artist");
         let album = track_field(app, "album");
-        let duration_ms = track_field(app, "duration")
-            .parse::<f64>()
-            .map(|value| (value * 1000.0) as u64)
-            .unwrap_or(0);
-        let position_ms = tell(app, "player position as string")
-            .and_then(|value| value.parse::<f64>().ok())
-            .map(|value| (value * 1000.0) as u64)
-            .unwrap_or(0);
+        let duration_ms = seconds_to_ms(&track_field(app, "duration"));
+        let position_ms =
+            seconds_to_ms(&tell(app, "player position as string").unwrap_or_default());
         let state = playback_state(app);
         Ok(NowPlaying {
             track: Some(Track {
                 id: crate::art::cache::cache_key(&format!("{app}|{title}|{artist}|{album}")),
-                source: if app == SPOTIFY {
-                    SourceId::Spotify
-                } else {
-                    SourceId::Apple
-                },
+                source: source_of(app),
                 title,
                 artist,
                 album,
@@ -80,7 +93,7 @@ impl MediaSource for AppleScriptMedia {
                 duration_ms,
                 explicit: false,
             }),
-            is_playing: state == "playing",
+            is_playing: is_playing(&state),
             position_ms,
             updated_at: now_ms(),
             shuffle: tell(app, "shuffle enabled as string") == Some("true".into()),
@@ -115,8 +128,7 @@ impl MediaSource for AppleScriptMedia {
 
     fn seek(&self, position_ms: u64) -> Result<()> {
         let app = active_app().ok_or(AppError::NoSession)?;
-        let seconds = position_ms as f64 / 1000.0;
-        tell(app, &format!("set player position to {seconds}"))
+        tell(app, &seek_script(position_ms))
             .ok_or_else(|| AppError::Message("seek failed".into()))?;
         Ok(())
     }
@@ -130,5 +142,52 @@ impl MediaSource for AppleScriptMedia {
 
     fn set_repeat(&self, _value: RepeatMode) -> Result<()> {
         Err(AppError::NotConfigured("repeat on macOS".into()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_decimal_second_turns_into_milliseconds() {
+        assert_eq!(seconds_to_ms("214.5"), 214_500);
+        assert_eq!(seconds_to_ms("3"), 3_000);
+        assert_eq!(seconds_to_ms("0"), 0);
+    }
+
+    #[test]
+    fn a_broken_duration_counts_as_zero() {
+        assert_eq!(seconds_to_ms(""), 0);
+        assert_eq!(seconds_to_ms("unknown"), 0);
+        assert_eq!(seconds_to_ms("NaN"), 0);
+    }
+
+    #[test]
+    fn a_negative_position_never_wraps() {
+        assert_eq!(seconds_to_ms("-4.5"), 0);
+    }
+
+    #[test]
+    fn only_the_playing_state_counts_as_playing() {
+        assert!(is_playing("playing"));
+        assert!(!is_playing("paused"));
+        assert!(!is_playing("stopped"));
+        assert!(!is_playing("Playing"));
+    }
+
+    #[test]
+    fn only_the_music_app_counts_as_apple() {
+        assert_eq!(source_of("Spotify"), SourceId::Spotify);
+        assert_eq!(source_of("Music"), SourceId::Apple);
+        assert_eq!(source_of("Spotify Helper"), SourceId::Apple);
+    }
+
+    #[test]
+    fn the_seek_script_uses_seconds() {
+        assert_eq!(seek_script(1_500), "set player position to 1.5");
+        assert_eq!(seek_script(250), "set player position to 0.25");
+        assert_eq!(seek_script(2_000), "set player position to 2");
+        assert_eq!(seek_script(0), "set player position to 0");
     }
 }
