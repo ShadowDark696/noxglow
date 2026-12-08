@@ -134,33 +134,53 @@ async fn command(
     }
 }
 
-pub(crate) fn apply(app: &AppHandle, payload: &Command) -> crate::error::Result<()> {
-    match payload.action.as_str() {
-        "play_pause" => crate::commands::media::toggle_from(app),
-        "pause" => crate::commands::media::pause_from(app),
-        "next" => crate::commands::media::next_from(app),
-        "previous" => crate::commands::media::previous_from(app),
-        "volume" => match payload.value {
-            Some(value) => {
-                let state = app.state::<Arc<AppState>>().inner().clone();
-                let current = state.now_playing();
-                crate::commands::media::set_volume_from(app, value.clamp(0.0, 1.0), &current)
-            }
-            None => Err(AppError::InvalidInput("volume needs a value".into())),
-        },
-        "seek" => {
-            if let Some(value) = payload.value {
-                let state = app.state::<Arc<AppState>>().inner().clone();
-                crate::media::current()
-                    .seek(value.max(0.0) as u64)
-                    .or_else(|_| {
-                        crate::media::browser_bridge::send_seek(&state, value.max(0.0) as u64)
-                    })
-            } else {
-                Err(AppError::InvalidInput("seek needs a value".into()))
-            }
-        }
+#[derive(Debug, PartialEq)]
+pub(crate) enum Action {
+    PlayPause,
+    Pause,
+    Next,
+    Previous,
+    Volume(f64),
+    Seek(u64),
+}
+
+fn finite(action: &str, value: Option<f64>) -> crate::error::Result<f64> {
+    match value {
+        Some(value) if value.is_finite() => Ok(value),
+        Some(_) => Err(AppError::InvalidInput(format!("{action} must be a number"))),
+        None => Err(AppError::InvalidInput(format!("{action} needs a value"))),
+    }
+}
+
+pub(crate) fn parse_action(action: &str, value: Option<f64>) -> crate::error::Result<Action> {
+    match action {
+        "play_pause" => Ok(Action::PlayPause),
+        "pause" => Ok(Action::Pause),
+        "next" => Ok(Action::Next),
+        "previous" => Ok(Action::Previous),
+        "volume" => Ok(Action::Volume(finite(action, value)?.clamp(0.0, 1.0))),
+        "seek" => Ok(Action::Seek(finite(action, value)?.max(0.0) as u64)),
         other => Err(AppError::InvalidInput(format!("unknown action: {other}"))),
+    }
+}
+
+pub(crate) fn apply(app: &AppHandle, payload: &Command) -> crate::error::Result<()> {
+    match parse_action(&payload.action, payload.value)? {
+        Action::PlayPause => crate::commands::media::toggle_from(app),
+        Action::Pause => crate::commands::media::pause_from(app),
+        Action::Next => crate::commands::media::next_from(app),
+        Action::Previous => crate::commands::media::previous_from(app),
+        Action::Volume(volume) => {
+            let state = app.state::<Arc<AppState>>().inner().clone();
+            let current = state.now_playing();
+            crate::commands::media::set_volume_from(app, volume, &current)
+        }
+        Action::Seek(position_ms) => {
+            let state = app.state::<Arc<AppState>>().inner().clone();
+            crate::media::current()
+                .seek(position_ms)
+                .or_else(|_| crate::media::browser_bridge::send_seek(&state, position_ms))
+        }
     }
 }
 
@@ -253,6 +273,7 @@ fn read_token(app: &AppHandle) -> String {
 mod tests {
     use super::*;
     use axum::body::Body;
+    use axum::http::Uri;
 
     #[tokio::test]
     async fn every_response_carries_the_hardening_headers() {
@@ -269,5 +290,112 @@ mod tests {
         let address = lan_ip();
         assert!(address.parse::<std::net::IpAddr>().is_ok(), "{address}");
         assert!(!address.is_empty());
+    }
+
+    #[test]
+    fn the_token_is_read_from_the_query_string() {
+        let uri: Uri = "/?token=abc".parse().expect("uri");
+        let parsed = Query::<Auth>::try_from_uri(&uri).expect("query");
+        assert_eq!(parsed.0.token.as_deref(), Some("abc"));
+        let bare: Uri = "/state".parse().expect("uri");
+        assert_eq!(
+            Query::<Auth>::try_from_uri(&bare).expect("query").0.token,
+            None
+        );
+    }
+
+    #[test]
+    fn a_repeated_token_is_a_bad_request() {
+        let uri: Uri = "/?token=a&token=b".parse().expect("uri");
+        assert!(Query::<Auth>::try_from_uri(&uri).is_err());
+    }
+
+    #[test]
+    fn the_simple_actions_need_no_value() {
+        assert_eq!(parse_action("play_pause", None).unwrap(), Action::PlayPause);
+        assert_eq!(parse_action("pause", None).unwrap(), Action::Pause);
+        assert_eq!(parse_action("next", None).unwrap(), Action::Next);
+        assert_eq!(parse_action("previous", None).unwrap(), Action::Previous);
+    }
+
+    #[test]
+    fn an_unknown_action_is_refused_by_name() {
+        let error = parse_action("format_disk", None).expect_err("unknown");
+        assert!(error.to_string().contains("format_disk"));
+    }
+
+    #[test]
+    fn volume_without_a_value_is_refused() {
+        assert!(parse_action("volume", None).is_err());
+        assert!(parse_action("seek", None).is_err());
+    }
+
+    #[test]
+    fn volume_is_kept_between_zero_and_one() {
+        assert_eq!(
+            parse_action("volume", Some(0.4)).unwrap(),
+            Action::Volume(0.4)
+        );
+        assert_eq!(
+            parse_action("volume", Some(4.2)).unwrap(),
+            Action::Volume(1.0)
+        );
+        assert_eq!(
+            parse_action("volume", Some(-3.0)).unwrap(),
+            Action::Volume(0.0)
+        );
+    }
+
+    #[test]
+    fn a_volume_that_is_not_a_number_is_refused() {
+        assert!(parse_action("volume", Some(f64::NAN)).is_err());
+        assert!(parse_action("volume", Some(f64::INFINITY)).is_err());
+        assert!(parse_action("volume", Some(f64::NEG_INFINITY)).is_err());
+    }
+
+    #[test]
+    fn seek_never_goes_backwards_past_the_start() {
+        assert_eq!(
+            parse_action("seek", Some(-5000.0)).unwrap(),
+            Action::Seek(0)
+        );
+        assert_eq!(
+            parse_action("seek", Some(1234.9)).unwrap(),
+            Action::Seek(1234)
+        );
+    }
+
+    #[test]
+    fn a_seek_that_is_not_a_number_is_refused() {
+        assert!(parse_action("seek", Some(f64::NAN)).is_err());
+    }
+
+    #[test]
+    fn commands_accept_what_the_phone_sends() {
+        let call: Command = serde_json::from_str(r#"{"action":"next"}"#).expect("next");
+        assert_eq!(call.action, "next");
+        assert!(call.value.is_none());
+        let loud: Command =
+            serde_json::from_str(r#"{"action":"volume","value":0.4}"#).expect("volume");
+        assert_eq!(loud.value, Some(0.4));
+    }
+
+    #[test]
+    fn broken_commands_never_reach_the_player() {
+        assert!(serde_json::from_str::<Command>(r#"{"value":0.4}"#).is_err());
+        assert!(serde_json::from_str::<Command>(r#"{"action":"volume","value":"loud"}"#).is_err());
+        assert!(serde_json::from_str::<Command>("not json").is_err());
+    }
+
+    #[tokio::test]
+    async fn hardening_keeps_the_answer_headers() {
+        let mut response = axum::response::Response::new(Body::empty());
+        response.headers_mut().insert(
+            axum::http::header::CONTENT_TYPE,
+            axum::http::HeaderValue::from_static("text/html"),
+        );
+        let hardened = harden(response).await;
+        assert_eq!(hardened.headers()["content-type"], "text/html");
+        assert_eq!(hardened.headers()["x-frame-options"], "SAMEORIGIN");
     }
 }

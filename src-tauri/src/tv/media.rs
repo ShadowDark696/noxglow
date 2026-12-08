@@ -8,7 +8,7 @@ use percent_encoding::{percent_decode_str, utf8_percent_encode, NON_ALPHANUMERIC
 use serde::Deserialize;
 use serde_json::Value;
 use std::collections::HashSet;
-use std::path::PathBuf;
+use std::path::{Path as FsPath, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 use tauri::Manager;
 
@@ -60,11 +60,19 @@ fn shared_file_url(encoded: &str, token: &str) -> Option<String> {
     let decoded = percent_decode_str(encoded).decode_utf8().ok()?.into_owned();
     let shown = utf8_percent_encode(&decoded, NON_ALPHANUMERIC).to_string();
     let mut files = shared_files().lock().ok()?;
-    if files.len() >= MAX_SHARED_FILES {
-        files.clear();
-    }
-    files.insert(PathBuf::from(decoded));
+    remember(&mut files, PathBuf::from(decoded));
     Some(format!("/tv/file?token={token}&p={shown}"))
+}
+
+fn remember(shared: &mut HashSet<PathBuf>, path: PathBuf) {
+    if shared.len() >= MAX_SHARED_FILES {
+        shared.clear();
+    }
+    shared.insert(path);
+}
+
+fn may_serve(shared: &HashSet<PathBuf>, requested: &FsPath) -> bool {
+    shared.contains(requested)
 }
 
 pub(super) async fn file(
@@ -80,7 +88,7 @@ pub(super) async fn file(
     };
     let is_shared = shared_files()
         .lock()
-        .map(|files| files.contains(&path))
+        .map(|files| may_serve(&files, &path))
         .unwrap_or(false);
     if !is_shared {
         return StatusCode::FORBIDDEN.into_response();
@@ -190,12 +198,103 @@ pub(super) async fn proxy(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use axum::http::HeaderValue;
+    use serde_json::json;
+
+    async fn body_of(response: Response) -> Vec<u8> {
+        axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .expect("body")
+            .to_vec()
+    }
+
+    fn range(value: &'static str) -> HeaderMap {
+        let mut headers = HeaderMap::new();
+        headers.insert(header::RANGE, HeaderValue::from_static(value));
+        headers
+    }
 
     #[test]
     fn mime_types_follow_the_extension() {
         assert_eq!(mime_for(&PathBuf::from("a.MP4")), "video/mp4");
         assert_eq!(mime_for(&PathBuf::from("a.jpeg")), "image/jpeg");
         assert_eq!(mime_for(&PathBuf::from("a")), "application/octet-stream");
+    }
+
+    #[test]
+    fn every_shared_format_has_a_type() {
+        assert_eq!(mime_for(FsPath::new("a.png")), "image/png");
+        assert_eq!(mime_for(FsPath::new("a.webp")), "image/webp");
+        assert_eq!(mime_for(FsPath::new("a.gif")), "image/gif");
+        assert_eq!(mime_for(FsPath::new("a.m4v")), "video/mp4");
+        assert_eq!(mime_for(FsPath::new("a.mov")), "video/quicktime");
+        assert_eq!(mime_for(FsPath::new("a.webm")), "video/webm");
+        assert_eq!(mime_for(FsPath::new("a.txt")), "application/octet-stream");
+    }
+
+    #[tokio::test]
+    async fn a_plain_request_gets_the_whole_file() {
+        let response = ranged(b"abcdef".to_vec(), "video/mp4", &HeaderMap::new());
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(response.headers()[header::ACCEPT_RANGES], "bytes");
+        assert_eq!(body_of(response).await, b"abcdef");
+    }
+
+    #[tokio::test]
+    async fn a_range_gets_a_partial_answer() {
+        let response = ranged(b"abcdef".to_vec(), "video/mp4", &range("bytes=2-4"));
+        assert_eq!(response.status(), StatusCode::PARTIAL_CONTENT);
+        assert_eq!(response.headers()[header::CONTENT_RANGE], "bytes 2-4/6");
+        assert_eq!(body_of(response).await, b"cde");
+    }
+
+    #[tokio::test]
+    async fn an_open_range_stops_at_the_last_byte() {
+        let response = ranged(b"abcdef".to_vec(), "video/mp4", &range("bytes=4-"));
+        assert_eq!(response.status(), StatusCode::PARTIAL_CONTENT);
+        assert_eq!(response.headers()[header::CONTENT_RANGE], "bytes 4-5/6");
+        assert_eq!(body_of(response).await, b"ef");
+    }
+
+    #[tokio::test]
+    async fn an_end_past_the_file_is_clamped() {
+        let response = ranged(b"abcdef".to_vec(), "video/mp4", &range("bytes=4-99"));
+        assert_eq!(response.headers()[header::CONTENT_RANGE], "bytes 4-5/6");
+        assert_eq!(body_of(response).await, b"ef");
+    }
+
+    #[tokio::test]
+    async fn a_range_that_starts_past_the_end_is_refused() {
+        let response = ranged(b"abcdef".to_vec(), "video/mp4", &range("bytes=9-"));
+        assert_eq!(response.status(), StatusCode::RANGE_NOT_SATISFIABLE);
+    }
+
+    #[tokio::test]
+    async fn an_empty_file_is_not_found() {
+        let response = ranged(Vec::new(), "image/png", &HeaderMap::new());
+        assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    }
+
+    #[test]
+    fn only_files_announced_earlier_can_be_served() {
+        let mut shared = HashSet::new();
+        assert!(!may_serve(&shared, FsPath::new("C:/Windows/win.ini")));
+        assert!(!may_serve(&shared, FsPath::new("../../secret.mp4")));
+        remember(&mut shared, PathBuf::from("C:/clips/a.mp4"));
+        assert!(may_serve(&shared, FsPath::new("C:/clips/a.mp4")));
+        assert!(!may_serve(&shared, FsPath::new("C:/clips/a.mp4/../secret")));
+    }
+
+    #[test]
+    fn the_shared_list_stops_growing_at_the_cap() {
+        let mut shared = HashSet::new();
+        for index in 0..MAX_SHARED_FILES {
+            remember(&mut shared, PathBuf::from(format!("C:/a/{index}.mp4")));
+        }
+        assert_eq!(shared.len(), MAX_SHARED_FILES);
+        remember(&mut shared, PathBuf::from("C:/a/last.mp4"));
+        assert_eq!(shared.len(), 1);
+        assert!(may_serve(&shared, FsPath::new("C:/a/last.mp4")));
     }
 
     #[test]
@@ -221,5 +320,34 @@ mod tests {
             Some("/tv/proxy/motion/clip.mp4?token=abc")
         );
         crate::wallpaper::proxy::set_port_for_test(0);
+    }
+
+    #[test]
+    fn rewriting_walks_objects_and_arrays() {
+        let mut value = json!({
+            "a": ["http://asset.localhost/file%3A%2F%2Fx%2Fa.jpg"],
+            "b": { "c": "asset://localhost/x" },
+        });
+        rewrite(&mut value, "tok");
+        let rewritten = value["a"][0].as_str().expect("url");
+        assert!(
+            rewritten.starts_with("/tv/file?token=tok&p="),
+            "{rewritten}"
+        );
+        assert_eq!(value["b"]["c"], "asset://localhost/x");
+    }
+
+    #[test]
+    fn numbers_flags_and_nulls_survive_the_rewrite() {
+        let mut value = json!({ "n": 1, "t": true, "z": null });
+        rewrite(&mut value, "tok");
+        assert_eq!(value, json!({ "n": 1, "t": true, "z": null }));
+    }
+
+    #[test]
+    fn other_hosts_are_left_alone() {
+        let mut value = json!({ "u": "https://i.ytimg.com/a.jpg" });
+        rewrite(&mut value, "tok");
+        assert_eq!(value["u"], "https://i.ytimg.com/a.jpg");
     }
 }

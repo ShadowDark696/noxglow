@@ -175,11 +175,15 @@ async fn events(State(tv): State<Tv>, Query(auth): Query<Auth>) -> Response {
         .into_response()
 }
 
-fn sse_event(name: &str, mut payload: Value, token: &str) -> Event {
+fn sse_event(name: &str, payload: Value, token: &str) -> Event {
+    Event::default().data(sse_message(name, payload, token))
+}
+
+fn sse_message(name: &str, mut payload: Value, token: &str) -> String {
     if name != "beat" {
         media::rewrite(&mut payload, token);
     }
-    Event::default().data(json!({ "e": name, "p": payload }).to_string())
+    json!({ "e": name, "p": payload }).to_string()
 }
 
 const RECONNECT_ATTEMPTS: u32 = 6;
@@ -331,5 +335,62 @@ mod tests {
         assert!(!is_public_bundle_path("assets/../index.html"));
         assert!(!is_public_bundle_path(""));
         assert!(!is_public_bundle_path("tv"));
+    }
+
+    #[test]
+    fn the_bundle_never_climbs_out_of_its_folder() {
+        assert!(!is_public_bundle_path("assets/../../secret"));
+        assert!(!is_public_bundle_path("assets/a/../../index.html"));
+        assert!(!is_public_bundle_path("/assets/index.js"));
+        assert!(!is_public_bundle_path("assetsX/index.js"));
+        assert!(!is_public_bundle_path("assets/..%2Findex.html"));
+        assert!(is_public_bundle_path("assets/nested/deep.js"));
+    }
+
+    #[test]
+    fn events_carry_a_name_and_a_payload() {
+        let message = sse_message("now-playing", json!({ "isPlaying": true }), "tok");
+        let parsed: Value = serde_json::from_str(&message).expect("json");
+        assert_eq!(parsed["e"], "now-playing");
+        assert_eq!(parsed["p"]["isPlaying"], true);
+    }
+
+    #[test]
+    fn beats_are_sent_without_touching_their_payload() {
+        let payload = json!({ "url": "http://asset.localhost/file%3A%2F%2Fa.mp4" });
+        let message = sse_message("beat", payload, "tok");
+        assert!(message.contains("asset.localhost"));
+        assert!(!message.contains("/tv/file"));
+    }
+
+    #[test]
+    fn artwork_is_swapped_for_a_shared_link() {
+        let payload = json!({ "artworkUrl": "http://asset.localhost/file%3A%2F%2FC%3A%2Fa.jpg" });
+        let message = sse_message("now-playing", payload, "tok");
+        let parsed: Value = serde_json::from_str(&message).expect("json");
+        let url = parsed["p"]["artworkUrl"].as_str().expect("url");
+        assert!(url.starts_with("/tv/file?token=tok&p="), "{url}");
+    }
+
+    #[test]
+    fn the_newest_value_of_an_event_is_kept() {
+        publish("settings", &json!({ "clock": 1 }));
+        publish("settings", &json!({ "clock": 2 }));
+        let kept: Vec<Value> = latest()
+            .into_iter()
+            .filter(|(name, _)| *name == "settings")
+            .map(|(_, payload)| payload)
+            .collect();
+        assert_eq!(kept.len(), 1);
+        assert_eq!(kept[0]["clock"], 2);
+    }
+
+    #[test]
+    fn beats_and_unknown_events_are_never_replayed() {
+        publish("beat", &json!({ "energy": 0.5 }));
+        publish("not-an-event", &json!({}));
+        let kept = latest();
+        assert!(kept.iter().all(|(name, _)| *name != "beat"));
+        assert!(kept.iter().all(|(name, _)| *name != "not-an-event"));
     }
 }
