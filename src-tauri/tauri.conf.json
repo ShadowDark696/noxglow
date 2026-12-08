@@ -44,6 +44,11 @@
       "../browser-extension/popup.html": "browser-extension/popup.html",
       "../browser-extension/lib/*": "browser-extension/lib/",
       "../browser-extension/icons/*": "browser-extension/icons/"
+    },
+    "windows": {
+      "nsis": {
+        "installerIcon": "icons/icon.ico"
+      }
     }
   },
   "plugins": {

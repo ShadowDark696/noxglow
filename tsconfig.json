@@ -13,5 +13,12 @@
     "types": ["vite/client"],
     "paths": { "@shared/*": ["./shared/*"], "@/*": ["./src/*"] }
   },
-  "include": ["src/**/*.ts", "src/**/*.svelte", "shared/**/*.ts", "vite.config.ts"]
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.svelte",
+    "shared/**/*.ts",
+    "vite.config.ts",
+    "installer/ui/**/*.ts",
+    "installer/ui/**/*.svelte"
+  ]
 }

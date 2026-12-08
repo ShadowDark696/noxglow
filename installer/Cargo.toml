@@ -1,0 +1,25 @@
+[package]
+name = "noxglow-setup"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "noxglow-setup"
+path = "src/main.rs"
+
+[dependencies]
+tao = "=0.37.3"
+wry = "=0.57.3"
+serde_json = "=1.0.154"
+
+[build-dependencies]
+tauri-winres = "=0.3.7"
+serde_json = "=1.0.154"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
