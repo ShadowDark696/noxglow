@@ -298,6 +298,99 @@ mod tests {
         assert!(!valid_target(""));
         assert!(!valid_target("with space"));
         assert!(valid_target("pt-BR"));
+        assert!(valid_target("es"));
+        assert!(valid_target("zh_Hans"));
+        assert!(!valid_target("es.ES"));
+        assert!(!valid_target("a\u{f1}o"));
+        assert!(valid_target(&"a".repeat(16)));
+        assert!(!valid_target(&"a".repeat(17)));
+    }
+
+    fn always(status: &'static str, body: &'static str) -> (String, Arc<AtomicUsize>) {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
+        let address = listener.local_addr().expect("address");
+        let hits = Arc::new(AtomicUsize::new(0));
+        let counter = hits.clone();
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let Ok(mut stream) = stream else { continue };
+                let mut buffer = [0u8; 8192];
+                let _ = stream.read(&mut buffer);
+                counter.fetch_add(1, Ordering::SeqCst);
+                let response = format!(
+                    "HTTP/1.1 {status}\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+                let _ = stream.write_all(response.as_bytes());
+            }
+        });
+        (format!("http://{address}/translate"), hits)
+    }
+
+    #[test]
+    fn an_answer_with_the_wrong_number_of_lines_is_refused() {
+        let (url, hits) = always("200 OK", r#"{"translatedText":["solo una"]}"#);
+        let endpoint = Endpoint {
+            url,
+            key: String::new(),
+        };
+        let client = test_client();
+        let error = runtime()
+            .block_on(translate_text(
+                &client,
+                &endpoint,
+                &["one".to_string(), "two".to_string()],
+                "es",
+            ))
+            .expect_err("mismatch");
+        assert!(error.to_string().contains("1 lines for 2"), "{error}");
+        assert_eq!(hits.load(Ordering::SeqCst), ATTEMPTS);
+    }
+
+    #[test]
+    fn a_single_string_answer_is_accepted() {
+        let (url, _) = always("200 OK", r#"{"translatedText":"hola"}"#);
+        let endpoint = Endpoint {
+            url,
+            key: String::new(),
+        };
+        let client = test_client();
+        let lines = runtime()
+            .block_on(translate_text(
+                &client,
+                &endpoint,
+                &["hello".to_string()],
+                "es",
+            ))
+            .expect("single");
+        assert_eq!(lines, vec!["hola".to_string()]);
+    }
+
+    #[test]
+    fn a_service_that_never_answers_gives_up_after_three_tries() {
+        let (url, hits) = always("503 Service Unavailable", "{}");
+        let endpoint = Endpoint {
+            url,
+            key: String::new(),
+        };
+        let client = test_client();
+        let error = runtime()
+            .block_on(translate_text(
+                &client,
+                &endpoint,
+                &["hello".to_string()],
+                "es",
+            ))
+            .expect_err("down");
+        assert!(error.to_string().contains("503"), "{error}");
+        assert_eq!(hits.load(Ordering::SeqCst), ATTEMPTS);
+    }
+
+    #[test]
+    fn line_keys_are_sha256_hex() {
+        let key = line_key("hola", "en");
+        assert_eq!(key.len(), 64);
+        assert!(key.chars().all(|ch| ch.is_ascii_hexdigit()));
     }
 
     #[test]

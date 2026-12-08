@@ -324,7 +324,263 @@ pub fn seconds(track: &Track) -> u64 {
 
 #[cfg(test)]
 mod tests {
-    use super::{clean_title, main_artist, same_song};
+    use super::*;
+    use crate::contract::{LyricLine, Lyrics, SourceId, Track};
+
+    fn track(title: &str, artist: &str, duration_ms: u64) -> Track {
+        Track {
+            id: "x".into(),
+            source: SourceId::Ytmusic,
+            title: title.into(),
+            artist: artist.into(),
+            album: String::new(),
+            artwork_url: None,
+            duration_ms,
+            explicit: false,
+        }
+    }
+
+    fn line(start_ms: u64, end_ms: u64, text: &str) -> LyricLine {
+        LyricLine {
+            start_ms,
+            end_ms,
+            text: text.into(),
+            words: None,
+            agent: None,
+            background: None,
+        }
+    }
+
+    fn synced(lines: Vec<LyricLine>) -> Lyrics {
+        Lyrics {
+            synced: true,
+            lines,
+            source: "test".into(),
+            timing_doubtful: None,
+        }
+    }
+
+    #[test]
+    fn plain_text_becomes_unsynced_lines() {
+        let lyrics = from_plain("one\n\n  two  \n", "genius").expect("plain");
+        assert!(!lyrics.synced);
+        assert_eq!(lyrics.source, "genius");
+        assert_eq!(lyrics.lines.len(), 2);
+        assert_eq!(lyrics.lines[1].text, "two");
+    }
+
+    #[test]
+    fn blank_plain_text_is_nothing() {
+        assert!(from_plain("   \n\n", "genius").is_none());
+    }
+
+    #[test]
+    fn lrc_text_keeps_its_times() {
+        let lyrics = from_lrc("[00:01.00]one\n[00:02.50]two\n", "lrclib").expect("lrc");
+        assert!(lyrics.synced);
+        assert_eq!(lyrics.source, "lrclib");
+        assert_eq!(lyrics.lines[0].start_ms, 1000);
+        assert_eq!(lyrics.lines[1].start_ms, 2500);
+    }
+
+    #[test]
+    fn lrc_without_times_is_nothing() {
+        assert!(from_lrc("just words\n", "lrclib").is_none());
+    }
+
+    #[test]
+    fn the_query_joins_the_clean_title_and_the_main_artist() {
+        assert_eq!(
+            query(&track("Song (Remastered 2011)", "Band feat. Someone", 0)),
+            "Song Band"
+        );
+        assert_eq!(query(&track("Song", "", 0)), "Song");
+    }
+
+    #[test]
+    fn clean_title_keeps_brackets_that_say_something() {
+        assert_eq!(clean_title("Song (Reprise)"), "Song (Reprise)");
+        assert_eq!(clean_title("Song [Part Two]"), "Song [Part Two]");
+    }
+
+    #[test]
+    fn clean_title_drops_live_and_remaster_tails() {
+        assert_eq!(clean_title("Song - Live"), "Song");
+        assert_eq!(clean_title("Song - 2011 Remaster"), "Song");
+        assert_eq!(clean_title("Song - Radio Edit"), "Song");
+        assert_eq!(
+            clean_title("Song - Something Else"),
+            "Song - Something Else"
+        );
+    }
+
+    #[test]
+    fn clean_title_squeezes_spaces() {
+        assert_eq!(clean_title("  Song   (feat. X)  "), "Song");
+    }
+
+    #[test]
+    fn main_artist_stops_at_every_usual_separator() {
+        for artist in [
+            "Tove Lo y Otro",
+            "Tove Lo & Otro",
+            "Tove Lo, Otro",
+            "Tove Lo feat. Otro",
+            "Tove Lo ft. Otro",
+            "Tove Lo x Otro",
+            "Tove Lo and Otro",
+            "Tove Lo con Otro",
+        ] {
+            assert_eq!(main_artist(artist), "Tove Lo");
+        }
+        assert_eq!(main_artist("Tove Lo"), "Tove Lo");
+        assert_eq!(main_artist(""), "");
+    }
+
+    #[test]
+    fn same_song_ignores_punctuation_and_case() {
+        assert!(same_song("Don't Stop Me Now!", "dont stop me now"));
+        assert!(same_song(
+            "Blood In Your Eyes (from GTAVI)",
+            "Blood in Your Eyes"
+        ));
+        assert!(!same_song("Hello", "Goodbye"));
+        assert!(!same_song("", "anything"));
+        assert!(!same_song("anything", ""));
+        assert!(!same_song("!!!", "???"));
+    }
+
+    #[test]
+    fn durations_within_six_seconds_are_close() {
+        let song = track("Song", "Band", 200_000);
+        assert!(close_duration(&song, 200_000));
+        assert!(close_duration(&song, 206_000));
+        assert!(!close_duration(&song, 207_000));
+        assert!(close_duration(&track("Song", "Band", 0), 300_000));
+        assert!(close_duration(&song, 0));
+    }
+
+    #[test]
+    fn a_channel_upload_becomes_a_song() {
+        let channel = track(
+            "Mariah Carey - All I Want for Christmas",
+            "MariahCareyVEVO",
+            0,
+        );
+        let song = as_song(&channel);
+        assert_eq!(song.artist, "Mariah Carey");
+        assert_eq!(song.title, "All I Want for Christmas");
+        assert_eq!(song.id, channel.id);
+    }
+
+    #[test]
+    fn a_normal_track_is_not_touched() {
+        let normal = track("All I Want for Christmas", "Mariah Carey", 0);
+        let song = as_song(&normal);
+        assert_eq!(song.artist, "Mariah Carey");
+        assert_eq!(song.title, "All I Want for Christmas");
+    }
+
+    #[test]
+    fn seconds_floor_the_duration() {
+        assert_eq!(seconds(&track("S", "A", 1999)), 1);
+        assert_eq!(seconds(&track("S", "A", 0)), 0);
+    }
+
+    #[test]
+    fn a_timeline_fits_only_if_its_end_matches_the_song() {
+        let song = track("Song", "Band", 200_000);
+        assert!(fits_duration(&synced(vec![line(0, 200_000, "a")]), &song));
+        assert!(!fits_duration(&synced(vec![line(0, 300_000, "a")]), &song));
+        let mut unsynced = synced(vec![line(0, 300_000, "a")]);
+        unsynced.synced = false;
+        assert!(fits_duration(&unsynced, &song));
+        assert!(fits_duration(&synced(Vec::new()), &song));
+    }
+
+    #[test]
+    fn word_timing_needs_more_than_one_word() {
+        let mut one = synced(vec![line(0, 100, "hello")]);
+        one.lines[0].words = Some(vec![crate::contract::LyricWord {
+            start_ms: 0,
+            end_ms: 100,
+            text: "hello".into(),
+            syllables: None,
+        }]);
+        assert!(!has_words(&one));
+        let mut two = one.clone();
+        if let Some(words) = two.lines[0].words.as_mut() {
+            words.push(crate::contract::LyricWord {
+                start_ms: 100,
+                end_ms: 200,
+                text: "world".into(),
+                syllables: None,
+            });
+        }
+        assert!(has_words(&two));
+        two.synced = false;
+        assert!(!has_words(&two));
+        assert!(!has_words(&synced(vec![line(0, 1, "plain")])));
+    }
+
+    #[test]
+    fn asian_letters_are_counted_against_all_letters() {
+        assert_eq!(asian_share("\u{3053}\u{3093}\u{306b}\u{3061}\u{306f}"), 1.0);
+        assert_eq!(asian_share("hello"), 0.0);
+        assert_eq!(asian_share("1234"), 0.0);
+        assert_eq!(asian_share(""), 0.0);
+    }
+
+    #[test]
+    fn the_share_of_lines_with_asian_text_is_measured() {
+        let mixed = synced(vec![line(0, 1, "\u{3053}\u{3093}"), line(1, 2, "hello")]);
+        assert!((lyrics_asian_share(&mixed) - 0.5).abs() < 0.001);
+        assert_eq!(lyrics_asian_share(&synced(Vec::new())), 0.0);
+        assert_eq!(lyrics_asian_share(&synced(vec![line(0, 1, "hello")])), 0.0);
+    }
+
+    #[test]
+    fn the_provider_order_is_respected() {
+        let first = synced(vec![line(0, 1, "a")]);
+        let second = synced(vec![line(0, 1, "b")]);
+        let found = [
+            ("a", Some(first.clone())),
+            ("b", Some(second.clone())),
+            ("c", None),
+            ("d", None),
+            ("e", None),
+            ("f", None),
+            ("g", None),
+            ("h", None),
+            ("i", None),
+        ];
+        let picked = ordered(&["b".into(), "a".into()], found);
+        assert_eq!(picked.len(), 2);
+        assert_eq!(
+            picked[0].as_ref().map(|l| l.lines[0].text.as_str()),
+            Some("b")
+        );
+        assert_eq!(
+            picked[1].as_ref().map(|l| l.lines[0].text.as_str()),
+            Some("a")
+        );
+    }
+
+    #[test]
+    fn providers_outside_the_order_are_dropped() {
+        let found = [
+            ("a", Some(synced(vec![line(0, 1, "a")]))),
+            ("b", None),
+            ("c", None),
+            ("d", None),
+            ("e", None),
+            ("f", None),
+            ("g", None),
+            ("h", None),
+            ("i", None),
+        ];
+        assert!(ordered(&["zzz".into()], found).is_empty());
+    }
 
     #[test]
     fn cleans_youtube_music_names() {
