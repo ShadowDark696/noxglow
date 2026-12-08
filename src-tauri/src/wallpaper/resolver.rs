@@ -102,25 +102,29 @@ pub async fn other_clip(state: &AppState, track: &Track) -> Option<WallpaperMedi
 }
 
 async fn youtube(state: &AppState, track: &Track) -> Option<WallpaperMedia> {
-    let own = video_id(track).filter(|_| track.source != SourceId::Ytmusic);
-    let id = match own {
+    if let Some(id) = video_id(track) {
+        if let Some(media) = media_for(state, &id).await {
+            return Some(media);
+        }
+        if track.source != SourceId::Ytmusic {
+            return None;
+        }
+        tracing::info!(id, "own video is a still cover, searching for the clip");
+    }
+    let key = chosen_key(track);
+    let known = CHOSEN
+        .lock()
+        .ok()
+        .and_then(|chosen| chosen.get(&key).cloned());
+    let id = match known {
         Some(id) => id,
         None => {
-            let key = format!("{}|{}", track.title, track.artist).to_lowercase();
-            let known = CHOSEN
-                .lock()
-                .ok()
-                .and_then(|chosen| chosen.get(&key).cloned());
-            match known {
-                Some(id) => id,
-                None => {
-                    let id = youtube_video::search_id(&state.http, track).await?;
-                    if let Ok(mut chosen) = CHOSEN.lock() {
-                        chosen.insert(key, id.clone());
-                    }
-                    id
-                }
+            let song = crate::lyrics::providers::as_song(track);
+            let id = youtube_video::search_id(&state.http, &song).await?;
+            if let Ok(mut chosen) = CHOSEN.lock() {
+                chosen.insert(key, id.clone());
             }
+            id
         }
     };
     media_for(state, &id).await
@@ -248,5 +252,25 @@ mod tests {
         assert!(has_side_bars(&picture));
         let full = image::GrayImage::from_pixel(480, 360, image::Luma([120]));
         assert!(!has_side_bars(&full));
+    }
+
+    #[test]
+    fn a_watch_page_keeps_its_own_video() {
+        let track = crate::contract::Track {
+            id: "ytmusic:aAkMkVFwAoo".to_string(),
+            source: crate::contract::SourceId::Ytmusic,
+            title:
+                "Mariah Carey - All I Want for Christmas Is You (Make My Wish Come True Edition)"
+                    .to_string(),
+            artist: "MariahCareyVEVO".to_string(),
+            album: String::new(),
+            artwork_url: None,
+            duration_ms: 241_000,
+            explicit: false,
+        };
+        assert_eq!(super::video_id(&track).as_deref(), Some("aAkMkVFwAoo"));
+        let song = crate::lyrics::providers::as_song(&track);
+        assert_eq!(song.artist, "Mariah Carey");
+        assert!(song.title.starts_with("All I Want for Christmas Is You"));
     }
 }
