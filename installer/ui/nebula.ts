@@ -50,22 +50,21 @@ void main() {
   );
   float n = fbm(drift * 1.7 + r * 2.0);
 
-  vec3 night = vec3(0.022, 0.018, 0.055);
-  vec3 ember = vec3(1.0, 0.46, 0.16);
-  vec3 rose = vec3(0.93, 0.2, 0.55);
-  vec3 tide = vec3(0.22, 0.3, 1.0);
-  vec3 violet = vec3(0.5, 0.28, 1.0);
+  vec3 night = vec3(0.016, 0.026, 0.085);
+  vec3 deep = vec3(0.06, 0.11, 0.38);
+  vec3 tide = vec3(0.22, 0.34, 0.95);
+  vec3 ember = vec3(1.0, 0.45, 0.2);
+  vec3 rose = vec3(0.85, 0.22, 0.45);
 
   vec3 shade = night;
-  shade = mix(shade, tide * 0.5, smoothstep(0.35, 0.85, r.y) * 0.85);
-  shade = mix(shade, violet * 0.45, smoothstep(0.5, 0.9, q.y) * 0.6);
-  shade = mix(shade, rose * 0.65, smoothstep(0.45, 0.88, n) * 0.75);
-  shade = mix(shade, ember * 0.9, smoothstep(0.55, 0.95, n * q.x * 1.7) * 0.75);
-  shade *= 0.95 + 0.45 * uEnergy;
+  shade = mix(shade, deep, smoothstep(0.25, 0.85, r.y) * 0.9);
+  shade = mix(shade, tide * 0.55, smoothstep(0.55, 0.95, n) * 0.6);
+  shade = mix(shade, rose * 0.35, smoothstep(0.62, 0.95, q.x * n * 1.6) * 0.5);
+  shade *= 0.9 + 0.35 * uEnergy;
 
   vec2 focus = (uFocus - 0.5) * vec2(uSize.x / uSize.y, 1.0);
-  float glow = exp(-length(p - focus) * 3.2);
-  shade += mix(ember, rose, 0.5 + 0.5 * sin(uTime * 0.6)) * glow * (0.18 + 0.35 * uEnergy);
+  float glow = exp(-length(p - focus) * 2.6);
+  shade += mix(ember, rose, 0.5 + 0.5 * sin(uTime * 0.5)) * glow * (0.14 + 0.3 * uEnergy);
 
   shade *= smoothstep(1.35, 0.2, length(p * vec2(0.85, 1.15)));
 

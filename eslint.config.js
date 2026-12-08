@@ -2,7 +2,18 @@ import svelte from "eslint-plugin-svelte";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: ["dist", "node_modules", "src-tauri", "research", "browser-extension", "icon-build.cjs"] },
+  {
+    ignores: [
+      "dist",
+      "node_modules",
+      "src-tauri",
+      "research",
+      "browser-extension",
+      "icon-build.cjs",
+      "installer/ui/dist",
+      "installer/target",
+    ],
+  },
   ...tseslint.configs.recommended,
   ...svelte.configs["flat/recommended"],
   {

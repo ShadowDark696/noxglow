@@ -5,7 +5,7 @@ mod install;
 use std::borrow::Cow;
 
 use serde_json::json;
-use tao::dpi::LogicalSize;
+use tao::dpi::{LogicalSize, PhysicalPosition};
 use tao::event::{Event, WindowEvent};
 use tao::event_loop::{ControlFlow, EventLoopBuilder, EventLoopProxy};
 use tao::platform::windows::IconExtWindows;
@@ -17,6 +17,8 @@ use wry::{WebContext, WebView, WebViewBuilder};
 const INDEX: &[u8] = include_bytes!("../ui/dist/index.html");
 const SCRIPT: &[u8] = include_bytes!("../ui/dist/app.js");
 const STYLE: &[u8] = include_bytes!("../ui/dist/app.css");
+
+const SIZE: LogicalSize<f64> = LogicalSize::new(820.0, 540.0);
 
 pub enum Signal {
     Progress(f64, &'static str),
@@ -43,6 +45,18 @@ fn asset(request: Request<Vec<u8>>) -> Response<Cow<'static, [u8]>> {
         .header(CONTENT_TYPE, kind)
         .body(Cow::Borrowed(body))
         .unwrap_or_else(|_| Response::new(Cow::Borrowed(&[])))
+}
+
+fn center(window: &Window) {
+    let Some(monitor) = window.current_monitor() else {
+        return;
+    };
+    let area = monitor.size();
+    let origin = monitor.position();
+    let outer = window.outer_size();
+    let x = origin.x + (area.width.saturating_sub(outer.width) / 2) as i32;
+    let y = origin.y + (area.height.saturating_sub(outer.height) / 2) as i32;
+    window.set_outer_position(PhysicalPosition::new(x, y));
 }
 
 fn boot_script() -> String {
@@ -124,7 +138,9 @@ fn main() {
     let proxy = event_loop.create_proxy();
     let window = WindowBuilder::new()
         .with_title("Noxglow Setup")
-        .with_inner_size(LogicalSize::new(820.0, 540.0))
+        .with_inner_size(SIZE)
+        .with_min_inner_size(SIZE)
+        .with_max_inner_size(SIZE)
         .with_resizable(false)
         .with_maximizable(false)
         .with_decorations(false)
@@ -132,6 +148,7 @@ fn main() {
         .with_window_icon(Icon::from_resource(32512, None).ok())
         .build(&event_loop)
         .expect("setup window");
+    center(&window);
     let mut context = WebContext::new(Some(std::env::temp_dir().join("noxglow-setup-webview")));
     let ipc = proxy.clone();
     let webview = WebViewBuilder::new_with_web_context(&mut context)

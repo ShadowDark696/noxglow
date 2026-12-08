@@ -14,7 +14,7 @@
 
   onMount(() => {
     nebula = startNebula(canvas);
-    nebula?.setFocus(0.3, 0.5);
+    nebula?.setFocus(0.24, 0.5);
     return () => nebula?.destroy();
   });
 
@@ -42,7 +42,7 @@
     position: absolute;
     inset: 0;
     overflow: hidden;
-    background: linear-gradient(160deg, #0b0720 0%, #120a2c 45%, #06040f 100%);
+    background: radial-gradient(90% 90% at 25% 50%, #0f1c5c 0%, #081038 45%, #040716 100%);
     animation: dawn 1.4s ease-out backwards;
   }
 
@@ -67,7 +67,7 @@
     height: 560px;
     left: -120px;
     top: 120px;
-    background: radial-gradient(circle, rgba(255, 128, 48, 0.75) 0%, rgba(255, 96, 32, 0) 65%);
+    background: radial-gradient(circle, rgba(255, 128, 60, 0.35) 0%, rgba(255, 96, 32, 0) 65%);
     animation: drift-a 18s ease-in-out infinite alternate;
   }
 
@@ -76,7 +76,7 @@
     height: 480px;
     left: 220px;
     top: 260px;
-    background: radial-gradient(circle, rgba(236, 52, 140, 0.7) 0%, rgba(236, 52, 140, 0) 65%);
+    background: radial-gradient(circle, rgba(200, 60, 120, 0.3) 0%, rgba(236, 52, 140, 0) 65%);
     animation: drift-b 22s ease-in-out infinite alternate;
   }
 
@@ -85,7 +85,7 @@
     height: 680px;
     right: -200px;
     top: -280px;
-    background: radial-gradient(circle, rgba(60, 100, 255, 0.65) 0%, rgba(60, 100, 255, 0) 65%);
+    background: radial-gradient(circle, rgba(60, 100, 255, 0.5) 0%, rgba(60, 100, 255, 0) 65%);
     animation: drift-c 26s ease-in-out infinite alternate;
   }
 
@@ -94,7 +94,7 @@
     height: 460px;
     right: 20px;
     bottom: -200px;
-    background: radial-gradient(circle, rgba(150, 80, 255, 0.6) 0%, rgba(150, 80, 255, 0) 65%);
+    background: radial-gradient(circle, rgba(90, 80, 255, 0.35) 0%, rgba(150, 80, 255, 0) 65%);
     animation: drift-a 20s ease-in-out infinite alternate-reverse;
   }
 

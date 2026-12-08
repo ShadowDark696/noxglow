@@ -28,7 +28,7 @@
     --edge-tail: 72%;
     animation: spin var(--edge-speed) linear infinite;
     transition: opacity 0.8s ease;
-    opacity: 0.55;
+    opacity: 0.4;
   }
 
   .edge.working {
@@ -52,10 +52,11 @@
     background: conic-gradient(
       from var(--edge-angle),
       transparent 0 var(--edge-tail),
-      #ffb347,
-      #ff3d8b,
-      #7b61ff,
-      #4f8bff
+      #ffffff,
+      #ffc59a,
+      #ff6a5c,
+      #c04dff,
+      #6f8cff
     );
     -webkit-mask:
       linear-gradient(#000 0 0) content-box,
