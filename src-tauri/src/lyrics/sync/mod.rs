@@ -3,6 +3,8 @@ mod anchor;
 mod capture;
 mod engine;
 mod liquify;
+#[cfg(feature = "native-sync")]
+pub mod native;
 pub mod pure;
 mod vocals;
 
