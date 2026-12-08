@@ -1,4 +1,5 @@
-use super::capture::{push_frames, RECORD_TAP};
+use super::capture::common::push_frames;
+use super::capture::{tap_limit, RECORD_TAP};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 pub static ACTIVE: AtomicBool = AtomicBool::new(false);
@@ -80,7 +81,12 @@ fn capture(run: u64) -> Result<(), String> {
                 .map_err(|error| error.to_string())?;
             if let Ok(mut tap) = RECORD_TAP.lock() {
                 if let Some(samples) = tap.as_mut() {
-                    push_frames(samples, &buffer[..read as usize * block_align], block_align);
+                    push_frames(
+                        samples,
+                        &buffer[..read as usize * block_align],
+                        block_align,
+                        tap_limit(),
+                    );
                 }
             }
         }

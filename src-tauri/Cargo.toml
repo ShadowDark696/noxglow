@@ -54,6 +54,9 @@ symphonia = { version = "=0.5.4", default-features = false, features = ["mp3", "
 notify = "=8.2.0"
 tauri-plugin-notification = "=2.8.1"
 
+[target.'cfg(target_os = "macos")'.dependencies]
+screencapturekit = { version = "=11.1.2", features = ["macos_13_0"] }
+
 [target.'cfg(windows)'.dependencies]
 windows = { version = "=0.62.2", features = [
   "Foundation",
