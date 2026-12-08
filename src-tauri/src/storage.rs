@@ -358,6 +358,134 @@ mod tests {
     }
 
     #[test]
+    fn a_missing_folder_counts_as_zero() {
+        let missing = std::env::temp_dir().join(format!("noxglow-nope-{}", crate::state::now_ms()));
+        assert_eq!(dir_size(&missing), 0);
+    }
+
+    #[test]
+    fn the_database_size_adds_its_sidecar_files() {
+        let dir = temp_dir("sidecars");
+        let db = dir.join("noxglow.db");
+        fs::write(&db, vec![0u8; 300]).expect("db");
+        fs::write(dir.join("noxglow.db-wal"), vec![0u8; 40]).expect("wal");
+        fs::write(dir.join("noxglow.db-shm"), vec![0u8; 60]).expect("shm");
+        assert_eq!(database_bytes(&db), 400);
+        fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn a_database_that_is_not_there_weighs_nothing() {
+        let dir = temp_dir("no-db");
+        assert_eq!(database_bytes(&dir.join("missing.db")), 0);
+        fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn a_corrupt_file_fails_the_integrity_check() {
+        let dir = temp_dir("corrupt");
+        let path = dir.join("noxglow.db");
+        fs::write(&path, b"definitely not a database").expect("file");
+        if let Ok(connection) = Connection::open(&path) {
+            assert!(!integrity_ok(&connection));
+        }
+        fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn an_empty_database_is_not_backed_up() {
+        let dir = temp_dir("empty-backup");
+        let path = dir.join("noxglow.db");
+        fs::write(&path, b"").expect("file");
+        assert_eq!(backup_database(&path).expect("backup"), None);
+        assert!(!dir.join("backups").exists());
+        fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn a_database_with_content_is_copied_into_the_backups_folder() {
+        let dir = temp_dir("backup");
+        let path = dir.join("noxglow.db");
+        fs::write(&path, vec![7u8; 64]).expect("file");
+        let saved = backup_database(&path).expect("backup").expect("some");
+        assert!(saved.exists());
+        assert_eq!(
+            saved.parent().and_then(|parent| parent.file_name()),
+            Some(std::ffi::OsStr::new("backups"))
+        );
+        assert_eq!(std::fs::metadata(&saved).expect("metadata").len(), 64);
+        fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn rotating_with_room_to_spare_deletes_nothing() {
+        let dir = temp_dir("rotate-room");
+        fs::write(dir.join("a.db"), b"a").expect("a");
+        fs::write(dir.join("b.db"), b"b").expect("b");
+        rotate(&dir, BACKUPS);
+        assert_eq!(dir_size(&dir), 2);
+        fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn quarantine_takes_the_sidecars_with_it() {
+        let dir = temp_dir("quarantine-sidecars");
+        let path = dir.join("noxglow.db");
+        fs::write(&path, b"broken").expect("db");
+        fs::write(dir.join("noxglow.db-wal"), b"wal").expect("wal");
+        fs::write(dir.join("noxglow.db-shm"), b"shm").expect("shm");
+        let moved = quarantine(&path).expect("quarantine");
+        assert!(moved.to_string_lossy().contains("corrupt"));
+        assert!(!dir.join("noxglow.db-wal").exists());
+        assert!(!dir.join("noxglow.db-shm").exists());
+        fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn logs_below_the_budget_are_left_alone() {
+        let dir = temp_dir("logs-room");
+        fs::write(dir.join("noxglow.log"), vec![0u8; 100]).expect("log");
+        prune_logs(&dir, 700);
+        assert!(dir.join("noxglow.log").exists());
+        fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn trimming_zero_lyrics_empties_the_table() {
+        let dir = temp_dir("lyrics-zero");
+        let connection = Connection::open(dir.join("noxglow.db")).expect("open");
+        connection
+            .execute_batch(
+                "CREATE TABLE lyrics_cache (key TEXT PRIMARY KEY, payload TEXT NOT NULL, fetched_at INTEGER NOT NULL);
+                 INSERT INTO lyrics_cache VALUES ('a', 'x', 1), ('b', 'y', 2);",
+            )
+            .expect("schema");
+        assert_eq!(trim_lyrics(&connection, 0).expect("trim"), 2);
+        let left: i64 = connection
+            .query_row("SELECT COUNT(*) FROM lyrics_cache", [], |row| row.get(0))
+            .expect("count");
+        assert_eq!(left, 0);
+        fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn a_stale_stamp_lets_the_vacuum_run_once() {
+        let dir = temp_dir("vacuum-stale");
+        let stamp = dir.join("vacuum.stamp");
+        fs::write(&stamp, "1").expect("stamp");
+        let connection = Connection::open(dir.join("noxglow.db")).expect("open");
+        let before = (crate::state::now_ms() / 1000) as u64;
+        vacuum_if_due(&connection, &stamp);
+        let written: u64 = fs::read_to_string(&stamp)
+            .expect("read")
+            .trim()
+            .parse()
+            .expect("number");
+        assert!(written >= before);
+        fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
     fn a_fresh_stamp_skips_the_vacuum() {
         let dir = temp_dir("vacuum");
         let stamp = dir.join("vacuum.stamp");
