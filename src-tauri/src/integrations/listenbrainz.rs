@@ -99,3 +99,45 @@ pub async fn validate(client: &reqwest::Client, token: &str) -> Result<String> {
     }
     Ok(body["user_name"].as_str().unwrap_or_default().to_string())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::contract::SourceId;
+
+    fn track() -> Track {
+        Track {
+            id: "x".into(),
+            source: SourceId::Spotify,
+            title: "Song".into(),
+            artist: "Band".into(),
+            album: "Album".into(),
+            artwork_url: None,
+            duration_ms: 200_000,
+            explicit: false,
+        }
+    }
+
+    #[test]
+    fn the_payload_names_the_artist_and_the_song() {
+        let payload = metadata(&track());
+        assert_eq!(payload["artist_name"], "Band");
+        assert_eq!(payload["track_name"], "Song");
+        assert_eq!(payload["release_name"], "Album");
+        assert_eq!(payload["additional_info"]["duration_ms"], 200_000);
+    }
+
+    #[test]
+    fn a_track_without_an_album_leaves_the_release_out() {
+        let mut song = track();
+        song.album = String::new();
+        assert!(metadata(&song).get("release_name").is_none());
+    }
+
+    #[test]
+    fn a_track_without_a_duration_leaves_the_extra_info_out() {
+        let mut song = track();
+        song.duration_ms = 0;
+        assert!(metadata(&song).get("additional_info").is_none());
+    }
+}
