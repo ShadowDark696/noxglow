@@ -3,6 +3,7 @@ mod anchor;
 mod capture;
 mod engine;
 mod liquify;
+pub mod pure;
 mod vocals;
 
 use crate::contract::{LyricSyncStage, LyricSyncStatus, Lyrics};
