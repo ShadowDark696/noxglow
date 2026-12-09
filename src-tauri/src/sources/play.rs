@@ -274,6 +274,23 @@ fn should_restart_at_end(repeat: RepeatMode, has_track: bool) -> bool {
     repeat == RepeatMode::One && has_track
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum EndOfSong {
+    Keep,
+    Restart,
+    Stop,
+}
+
+fn end_of_song(ended: bool, deck_empty: bool, repeat: RepeatMode, has_track: bool) -> EndOfSong {
+    if ended && should_restart_at_end(repeat, has_track) {
+        return EndOfSong::Restart;
+    }
+    if deck_empty {
+        return EndOfSong::Stop;
+    }
+    EndOfSong::Keep
+}
+
 pub fn spawn_monitor(app: AppHandle) {
     tokio::spawn(async move {
         let mut interval = tokio::time::interval(Duration::from_millis(1000));
@@ -301,6 +318,12 @@ pub fn spawn_monitor(app: AppHandle) {
             );
             let ended = status.finished || status.position_ms >= duration_ms.max(1);
             let finished = ended || status.position_ms + 1500 >= duration_ms.max(1);
+            let end = end_of_song(
+                ended,
+                status.finished,
+                current.repeat,
+                current.track.is_some(),
+            );
             if status.is_playing && !finished {
                 let remaining = duration_ms.saturating_sub(status.position_ms);
                 if let Some(fade_ms) =
@@ -361,15 +384,14 @@ pub fn spawn_monitor(app: AppHandle) {
             }
             events::emit(&app, Event::NowPlaying(updated));
             if finished {
-                if ended
-                    && should_restart_at_end(current.repeat, current.track.is_some())
-                    && play_local(&app, &state, track, None).is_ok()
-                {
+                if end == EndOfSong::Restart && play_local(&app, &state, track, None).is_ok() {
                     continue;
                 }
-                state
-                    .local_active
-                    .store(false, std::sync::atomic::Ordering::SeqCst);
+                if end != EndOfSong::Keep {
+                    state
+                        .local_active
+                        .store(false, std::sync::atomic::Ordering::SeqCst);
+                }
             }
         }
     });
@@ -385,6 +407,39 @@ mod tests {
         assert!(!should_restart_at_end(RepeatMode::One, false));
         assert!(!should_restart_at_end(RepeatMode::Off, true));
         assert!(!should_restart_at_end(RepeatMode::All, true));
+    }
+
+    #[test]
+    fn repeat_one_without_crossfade_restarts_when_the_deck_empties() {
+        assert_eq!(crossfade::fade_for(0, 0), None);
+        assert_eq!(
+            end_of_song(true, true, RepeatMode::One, true),
+            EndOfSong::Restart
+        );
+    }
+
+    #[test]
+    fn the_last_seconds_do_not_end_the_song_before_the_deck_empties() {
+        assert_eq!(
+            end_of_song(false, false, RepeatMode::One, true),
+            EndOfSong::Keep
+        );
+        assert_eq!(
+            end_of_song(false, false, RepeatMode::Off, true),
+            EndOfSong::Keep
+        );
+    }
+
+    #[test]
+    fn a_finished_song_stops_the_local_player_without_repeat() {
+        assert_eq!(
+            end_of_song(true, true, RepeatMode::Off, true),
+            EndOfSong::Stop
+        );
+        assert_eq!(
+            end_of_song(true, true, RepeatMode::One, false),
+            EndOfSong::Stop
+        );
     }
 
     #[test]
