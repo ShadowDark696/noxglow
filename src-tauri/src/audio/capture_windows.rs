@@ -1,4 +1,7 @@
-use super::common::{next_step, push_frames, to_mono, CaptureStep, IDLE_POLL_MS};
+use super::common::{
+    next_step, now_ms, push_frames, restart_delay_ms, run_was_healthy, stalled, to_mono,
+    CaptureStep, IDLE_POLL_MS,
+};
 use super::{tap_limit, CaptureHandle, RECORD_TAP};
 use crate::audio::analyzer::Analyzer;
 use crate::contract::BeatFrame;
@@ -16,7 +19,9 @@ pub fn start(latest: Arc<Mutex<BeatFrame>>) -> Result<CaptureHandle> {
         .name("noxglow-loopback".into())
         .spawn(move || {
             let mut reported = false;
+            let mut failures = 0u32;
             loop {
+                let began = std::time::Instant::now();
                 match run_loopback(&latest, &flag, &ready_tx, &mut reported) {
                     Ok(()) => break,
                     Err(error) => {
@@ -24,8 +29,13 @@ pub fn start(latest: Arc<Mutex<BeatFrame>>) -> Result<CaptureHandle> {
                             let _ = ready_tx.send(Err(error.to_string()));
                             reported = true;
                         }
-                        tracing::warn!(%error, "loopback capture restarting");
-                        std::thread::sleep(std::time::Duration::from_secs(2));
+                        if run_was_healthy(began.elapsed().as_millis() as u64) {
+                            failures = 0;
+                        }
+                        let delay = restart_delay_ms(failures);
+                        failures = failures.saturating_add(1);
+                        tracing::warn!(%error, delay_ms = delay, "loopback capture restarting");
+                        std::thread::sleep(std::time::Duration::from_millis(delay));
                     }
                 }
             }
@@ -91,8 +101,12 @@ fn run_loopback(
     let mut buffer = vec![0u8; block_align * 1024];
     let mut mono: Vec<f32> = Vec::with_capacity(4096);
     let mut streaming = true;
+    let mut last_sample = now_ms();
     loop {
         let paused_now = paused.load(Ordering::Relaxed);
+        if stalled(last_sample, now_ms(), streaming, paused_now) {
+            return Err(AppError::Audio("loopback stream stalled".into()));
+        }
         match next_step(paused_now, streaming) {
             CaptureStep::Read => {}
             CaptureStep::Pause => {
@@ -113,6 +127,7 @@ fn run_loopback(
                     .start_stream()
                     .map_err(|error| AppError::Audio(error.to_string()))?;
                 analyzer = Analyzer::new(48000.0);
+                last_sample = now_ms();
                 streaming = true;
                 tracing::debug!("system audio loopback resumed");
             }
@@ -131,6 +146,7 @@ fn run_loopback(
                         .read_from_device(&mut buffer[..needed])
                         .map_err(|error| AppError::Audio(error.to_string()))?;
                     let usable = frames_read as usize * block_align;
+                    last_sample = now_ms();
                     if super::system_tap_open() {
                         if let Ok(mut tap) = RECORD_TAP.lock() {
                             if let Some(samples) = tap.as_mut() {

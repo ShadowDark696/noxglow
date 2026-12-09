@@ -1,9 +1,12 @@
-use super::common::{next_step, push_frames, to_mono, CaptureStep, IDLE_POLL_MS};
+use super::common::{
+    next_step, now_ms, push_frames, restart_delay_ms, run_was_healthy, stalled, to_mono,
+    CaptureStep, IDLE_POLL_MS,
+};
 use super::{system_tap_open, tap_limit, CaptureHandle, RECORD_TAP};
 use crate::audio::analyzer::Analyzer;
 use crate::contract::BeatFrame;
 use crate::error::{AppError, Result};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 const SAMPLE_RATE: f32 = 48000.0;
@@ -18,7 +21,9 @@ pub fn start(latest: Arc<Mutex<BeatFrame>>) -> Result<CaptureHandle> {
         .name("noxglow-screencapturekit".into())
         .spawn(move || {
             let mut reported = false;
+            let mut failures = 0u32;
             loop {
+                let began = std::time::Instant::now();
                 match run_capture(&latest, &flag, &ready_tx, &mut reported) {
                     Ok(()) => break,
                     Err(error) => {
@@ -26,8 +31,13 @@ pub fn start(latest: Arc<Mutex<BeatFrame>>) -> Result<CaptureHandle> {
                             let _ = ready_tx.send(Err(error.to_string()));
                             reported = true;
                         }
-                        tracing::warn!(%error, "screencapturekit capture restarting");
-                        std::thread::sleep(std::time::Duration::from_secs(2));
+                        if run_was_healthy(began.elapsed().as_millis() as u64) {
+                            failures = 0;
+                        }
+                        let delay = restart_delay_ms(failures);
+                        failures = failures.saturating_add(1);
+                        tracing::warn!(%error, delay_ms = delay, "screencapturekit capture restarting");
+                        std::thread::sleep(std::time::Duration::from_millis(delay));
                     }
                 }
             }
@@ -48,6 +58,7 @@ struct AudioSink {
     latest: Arc<Mutex<BeatFrame>>,
     analyzer: Mutex<Analyzer>,
     mono: Mutex<Vec<f32>>,
+    last_sample: AtomicU64,
 }
 
 impl AudioSink {
@@ -55,6 +66,7 @@ impl AudioSink {
         if block_align < 4 || bytes.len() < block_align {
             return;
         }
+        self.last_sample.store(now_ms(), Ordering::Relaxed);
         if system_tap_open() {
             if let Ok(mut tap) = RECORD_TAP.lock() {
                 if let Some(samples) = tap.as_mut() {
@@ -163,6 +175,7 @@ fn run_capture(
         latest: latest.clone(),
         analyzer: Mutex::new(Analyzer::new(SAMPLE_RATE)),
         mono: Mutex::new(Vec::with_capacity(4096)),
+        last_sample: AtomicU64::new(now_ms()),
     });
     let content = SCShareableContent::get()
         .map_err(|error| AppError::Audio(format!("shareable content: {error:?}")))?;
@@ -222,9 +235,19 @@ fn run_capture(
                     .lock()
                     .map_err(|_| AppError::Audio("analyzer lock".into()))? =
                     Analyzer::new(SAMPLE_RATE);
+                sink.last_sample.store(now_ms(), Ordering::Relaxed);
                 streaming = true;
                 tracing::debug!("screencapturekit capture resumed");
             }
+        }
+        if stalled(
+            sink.last_sample.load(Ordering::Relaxed),
+            now_ms(),
+            streaming,
+            paused_now,
+        ) {
+            let _ = stream.stop_capture();
+            return Err(AppError::Audio("capture stream stalled".into()));
         }
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
