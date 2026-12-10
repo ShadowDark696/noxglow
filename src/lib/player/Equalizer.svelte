@@ -1,11 +1,12 @@
 <script lang="ts">
-  import type { EffectPreset } from "@shared/contract";
+  import type { EffectPreset, EffectsSettings, LimiterSettings } from "@shared/contract";
   import { onMount } from "svelte";
   import { glass } from "@/lib/glass/glassAction";
   import { t, type Key } from "@/lib/i18n/index.svelte";
   import { setSettings } from "@/lib/ipc/client";
   import { beat } from "@/lib/stores/beat";
   import { settingsState } from "@/lib/stores/settings.svelte";
+  import { curveFor, curvePath, EQ_BANDS, formatHz } from "./eqCurves";
 
   const PRESETS: { id: EffectPreset; label: Key }[] = [
     { id: "original", label: "fxOriginal" },
@@ -18,27 +19,56 @@
     { id: "pop", label: "fxPop" },
     { id: "rock", label: "fxRock" },
     { id: "late-night", label: "fxLateNight" },
+    { id: "next-room", label: "fxNextRoom" },
+    { id: "custom", label: "fxCustom" },
+  ];
+  const SHAPES: { id: EffectPreset; label: Key }[] = [
     { id: "nightcore", label: "fxNightcore" },
     { id: "slowed", label: "fxSlowed" },
     { id: "eight-d", label: "fxEightD" },
-    { id: "next-room", label: "fxNextRoom" },
     { id: "wide-stereo", label: "fxWide" },
     { id: "echo", label: "fxEcho" },
-    { id: "custom", label: "fxCustom" },
   ];
-  const BANDS = ["32", "64", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"];
+  const DEFAULTS = {
+    preset: "original",
+    gains: EQ_BANDS.map(() => 0),
+    frequencies: [],
+    normalize: false,
+    limiter: { enabled: true, ceiling: 1 },
+  } satisfies EffectsSettings;
 
-  const effects = $derived(
-    settingsState.current?.effects ?? { preset: "original" as EffectPreset, gains: [] },
+  const effects = $derived(settingsState.current?.effects ?? DEFAULTS);
+  const bands = $derived(
+    EQ_BANDS.map((hz, index) => ({
+      hz,
+      gain: effects.gains[index] ?? 0,
+      at: effects.frequencies?.[index] ?? hz,
+    })),
   );
+  const curve = $derived(curveFor(effects.preset, effects.gains));
+  const limiter: LimiterSettings = $derived(effects.limiter ?? DEFAULTS.limiter);
 
-  function choose(preset: EffectPreset) {
-    setSettings({ effects: { ...effects, preset } });
+  function patch(next: Partial<EffectsSettings>): void {
+    setSettings({ effects: { ...DEFAULTS, ...effects, ...next } });
   }
 
-  function setGain(index: number, value: number) {
-    const gains = BANDS.map((_, band) => (band === index ? value : (effects.gains[band] ?? 0)));
-    setSettings({ effects: { preset: "custom", gains } });
+  function choose(preset: EffectPreset): void {
+    if (preset === "custom") {
+      patch({ preset, gains: effects.gains.length ? effects.gains : DEFAULTS.gains });
+      return;
+    }
+    const shaped = SHAPES.some((shape) => shape.id === preset);
+    const gains = shaped ? effects.gains : curveFor(preset, effects.gains);
+    patch({ preset, gains });
+  }
+
+  function setGain(index: number, value: number): void {
+    const gains = EQ_BANDS.map((_, band) => (band === index ? value : (effects.gains[band] ?? 0)));
+    patch({ preset: "custom", gains });
+  }
+
+  function reset(): void {
+    setSettings({ effects: { ...DEFAULTS, gains: [...DEFAULTS.gains] } });
   }
 
   const BAR_COUNT = 18;
@@ -72,31 +102,96 @@
       </span>
     {/each}
   </div>
+
   <div class="controls">
+    <div class="head">
+      <div class="title">
+        <strong>{t("fxEqTitle")}</strong>
+        <span>{t("fxBands")}</span>
+      </div>
+      <button type="button" class="reset" onclick={reset}>{t("fxReset")}</button>
+    </div>
+
+    <svg class="curve" viewBox="0 0 300 60" preserveAspectRatio="none" aria-hidden="true">
+      <line x1="0" y1="30" x2="300" y2="30" />
+      <path d={curvePath(curve, 300, 60)} />
+    </svg>
+
     <div class="presets">
       {#each PRESETS as preset (preset.id)}
+        <button type="button" class:active={effects.preset === preset.id} onclick={() => choose(preset.id)}>
+          <svg viewBox="0 0 40 16" preserveAspectRatio="none" aria-hidden="true">
+            <path d={curvePath(curveFor(preset.id, effects.gains), 40, 16)} />
+          </svg>
+          <span>{t(preset.label)}</span>
+        </button>
+      {/each}
+    </div>
+
+    <div class="gains">
+      {#each bands as band, index (band.hz)}
+        <label class="gain">
+          <input
+            type="range"
+            min="-12"
+            max="12"
+            step="1"
+            value={band.gain}
+            aria-label={`${formatHz(band.at)} Hz`}
+            oninput={(event) => setGain(index, Number(event.currentTarget.value))}
+          />
+          <span class="value">{band.gain > 0 ? `+${band.gain}` : band.gain}</span>
+          <span class="hz">{formatHz(band.at)}</span>
+        </label>
+      {/each}
+    </div>
+
+    <div class="chain">
+      <label class="toggle">
+        <input
+          type="checkbox"
+          checked={effects.normalize ?? false}
+          onchange={(event) => patch({ normalize: event.currentTarget.checked })}
+        />
+        <span>
+          <strong>{t("fxNormalize")}</strong>
+          <em>{t("fxNormalizeHint")}</em>
+        </span>
+      </label>
+      <label class="toggle">
+        <input
+          type="checkbox"
+          checked={limiter.enabled}
+          onchange={(event) => patch({ limiter: { ...limiter, enabled: event.currentTarget.checked } })}
+        />
+        <span>
+          <strong>{t("fxLimiter")}</strong>
+          <em>{t("fxLimiterHint")}</em>
+        </span>
+      </label>
+      <label class="ceiling" class:off={!limiter.enabled}>
+        <span>{t("fxCeiling")}</span>
+        <input
+          type="range"
+          min="0.5"
+          max="1"
+          step="0.05"
+          value={limiter.ceiling}
+          disabled={!limiter.enabled}
+          oninput={(event) => patch({ limiter: { ...limiter, ceiling: Number(event.currentTarget.value) } })}
+        />
+        <strong>{Math.round(limiter.ceiling * 100)}%</strong>
+      </label>
+    </div>
+
+    <div class="shapes">
+      {#each SHAPES as preset (preset.id)}
         <button type="button" class:active={effects.preset === preset.id} onclick={() => choose(preset.id)}>
           {t(preset.label)}
         </button>
       {/each}
     </div>
-    {#if effects.preset === "custom"}
-      <div class="gains">
-        {#each BANDS as band, index (band)}
-          <label class="gain">
-            <input
-              type="range"
-              min="-12"
-              max="12"
-              step="1"
-              value={effects.gains[index] ?? 0}
-              oninput={(event) => setGain(index, Number(event.currentTarget.value))}
-            />
-            <span>{band}</span>
-          </label>
-        {/each}
-      </div>
-    {/if}
+
     <p class="note">{t("fxNote")}</p>
   </div>
 </div>
@@ -114,7 +209,64 @@
 
   .controls {
     display: grid;
+    gap: 10px;
+  }
+
+  .head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .title {
+    display: flex;
     gap: 8px;
+    align-items: baseline;
+  }
+
+  .title strong {
+    font-size: 13px;
+    letter-spacing: 0.02em;
+  }
+
+  .title span {
+    font-size: 11px;
+    opacity: 0.55;
+  }
+
+  .reset {
+    padding: 4px 12px;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: rgba(255, 255, 255, 0.12);
+    color: inherit;
+    font: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .reset:hover {
+    background: rgba(255, 255, 255, 0.22);
+  }
+
+  .curve {
+    width: 100%;
+    height: 46px;
+    overflow: visible;
+  }
+
+  .curve line {
+    stroke: rgba(255, 255, 255, 0.18);
+    stroke-width: 1;
+  }
+
+  .curve path {
+    fill: none;
+    stroke: var(--np-accent, #fff);
+    stroke-width: 2;
+    stroke-linejoin: round;
   }
 
   .bars {
@@ -156,24 +308,39 @@
   }
 
   .presets {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
     gap: 6px;
   }
 
   .presets button {
-    padding: 5px 11px;
+    display: grid;
+    gap: 3px;
+    padding: 5px 8px 6px;
     border: 0;
-    border-radius: var(--radius-pill);
+    border-radius: 12px;
     background: rgba(255, 255, 255, 0.1);
     color: inherit;
     font: inherit;
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 600;
+    text-align: left;
     cursor: pointer;
     transition:
       background 160ms ease,
       color 160ms ease;
+  }
+
+  .presets button svg {
+    width: 100%;
+    height: 14px;
+  }
+
+  .presets button path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.4;
+    opacity: 0.75;
   }
 
   .presets button:hover {
@@ -189,14 +356,14 @@
     display: grid;
     grid-template-columns: repeat(10, 1fr);
     gap: 4px;
-    height: 70px;
+    height: 84px;
   }
 
   .gain {
     display: grid;
-    grid-template-rows: 1fr auto;
+    grid-template-rows: 1fr auto auto;
     justify-items: center;
-    gap: 4px;
+    gap: 2px;
     font-size: 10px;
     opacity: 0.85;
   }
@@ -211,10 +378,112 @@
     align-self: center;
   }
 
+  .value {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hz {
+    opacity: 0.6;
+  }
+
+  .chain {
+    display: grid;
+    grid-template-columns: 1fr 1fr 180px;
+    gap: 8px;
+    align-items: stretch;
+  }
+
+  .toggle {
+    display: flex;
+    gap: 8px;
+    align-items: start;
+    padding: 8px 10px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.06);
+    cursor: pointer;
+  }
+
+  .toggle input {
+    margin-top: 2px;
+    accent-color: var(--np-accent, #fff);
+  }
+
+  .toggle span {
+    display: grid;
+    gap: 2px;
+  }
+
+  .toggle strong {
+    font-size: 11px;
+  }
+
+  .toggle em {
+    font-style: normal;
+    font-size: 10px;
+    opacity: 0.55;
+  }
+
+  .ceiling {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 8px;
+    align-items: center;
+    padding: 0 10px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.06);
+    font-size: 11px;
+  }
+
+  .ceiling input {
+    width: 100%;
+    accent-color: var(--np-accent, #fff);
+  }
+
+  .ceiling strong {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ceiling.off {
+    opacity: 0.5;
+  }
+
+  .shapes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .shapes button {
+    padding: 4px 10px;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 11px;
+    cursor: pointer;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+  }
+
+  .shapes button.active {
+    background: rgba(255, 255, 255, 0.9);
+    color: #111;
+  }
+
   .note {
     margin: 0;
     font-size: 11px;
     opacity: 0.55;
+  }
+
+  @media (max-width: 720px) {
+    .eq {
+      grid-template-columns: 1fr;
+    }
+
+    .chain {
+      grid-template-columns: 1fr;
+    }
   }
 
   @keyframes column-in {

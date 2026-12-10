@@ -262,6 +262,30 @@ pub struct Playlist {
     pub read_only: bool,
 }
 
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct SmartRules {
+    pub genre: Option<String>,
+    pub year_min: Option<i64>,
+    pub year_max: Option<i64>,
+    pub duration_min_ms: Option<u64>,
+    pub duration_max_ms: Option<u64>,
+    pub plays_min: Option<i64>,
+    pub plays_max: Option<i64>,
+    pub never_played: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SmartList {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub rules: SmartRules,
+    #[serde(default)]
+    pub count: usize,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "kebab-case")]
 pub enum PlayerDesign {
@@ -366,6 +390,8 @@ pub struct EffectsSettings {
     pub frequencies: Vec<f64>,
     #[serde(default)]
     pub normalize: bool,
+    #[serde(default)]
+    pub limiter: LimiterSettings,
 }
 
 impl Default for EffectsSettings {
@@ -375,6 +401,23 @@ impl Default for EffectsSettings {
             gains: vec![0.0; 10],
             frequencies: Vec::new(),
             normalize: false,
+            limiter: LimiterSettings::default(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LimiterSettings {
+    pub enabled: bool,
+    pub ceiling: f64,
+}
+
+impl Default for LimiterSettings {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            ceiling: 1.0,
         }
     }
 }

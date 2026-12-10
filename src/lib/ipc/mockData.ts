@@ -160,6 +160,7 @@ export const mockSettings: Settings = {
     gains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
     frequencies: [],
     normalize: false,
+    limiter: { enabled: true, ceiling: 1 },
   },
   playlist: { enabled: true, side: "left", tilt: 1, size: 0.4, rows: 8 },
   display: { main: null },

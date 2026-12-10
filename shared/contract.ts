@@ -112,6 +112,24 @@ export interface Playlist {
   readOnly?: boolean;
 }
 
+export interface SmartRules {
+  genre?: string | null;
+  yearMin?: number | null;
+  yearMax?: number | null;
+  durationMinMs?: number | null;
+  durationMaxMs?: number | null;
+  playsMin?: number | null;
+  playsMax?: number | null;
+  neverPlayed?: boolean;
+}
+
+export interface SmartList {
+  id: string;
+  name: string;
+  rules: SmartRules;
+  count?: number;
+}
+
 export type PlayerDesign =
   | "albums"
   | "albums-dark"
@@ -284,11 +302,17 @@ export type EffectPreset =
   | "echo"
   | "custom";
 
+export interface LimiterSettings {
+  enabled: boolean;
+  ceiling: number;
+}
+
 export interface EffectsSettings {
   preset: EffectPreset;
   gains: number[];
   frequencies?: number[];
   normalize?: boolean;
+  limiter?: LimiterSettings;
 }
 
 export interface PlaylistSettings {
@@ -593,6 +617,10 @@ export interface CommandMap {
     result: number;
   };
   playlists_web_sync: { args: void; result: Playlist[] };
+  smart_lists: { args: void; result: SmartList[] };
+  smart_list_save: { args: { list: SmartList }; result: SmartList[] };
+  smart_list_delete: { args: { id: string }; result: SmartList[] };
+  smart_list_tracks: { args: { id: string }; result: Track[] };
   local_add_folder: { args: { path: string }; result: Track[] };
   local_pick_folder: { args: void; result: Track[] };
   reveal_in_folder: { args: { path: string }; result: void };

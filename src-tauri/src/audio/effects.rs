@@ -10,6 +10,8 @@ use std::time::Duration;
 const BLOCK: usize = 512;
 const BUF_FRAMES: usize = BLOCK + 8;
 const LIMIT_KNEE: f32 = 0.9;
+const LIMIT_CEILING: f32 = 1.0;
+const MIN_CEILING: f32 = 0.1;
 
 const NORM_TARGET: f32 = 0.1;
 const NORM_ATTACK: f32 = 0.02;
@@ -76,14 +78,27 @@ pub fn equal_power(progress: f32) -> (f32, f32) {
     (angle.cos(), angle.sin())
 }
 
-pub fn limit(value: f32) -> f32 {
+pub fn ceiling_for(ceiling: f64) -> f32 {
+    if !ceiling.is_finite() {
+        return LIMIT_CEILING;
+    }
+    (ceiling as f32).clamp(MIN_CEILING, LIMIT_CEILING)
+}
+
+pub fn limit_at(value: f32, ceiling: f32) -> f32 {
+    let ceiling = ceiling.clamp(MIN_CEILING, LIMIT_CEILING);
+    let knee = ceiling * LIMIT_KNEE;
     let level = value.abs();
-    if level <= LIMIT_KNEE {
+    if level <= knee {
         return value;
     }
-    let bent = LIMIT_KNEE
-        + (1.0 - LIMIT_KNEE) * (1.0 - (-(level - LIMIT_KNEE) / (1.0 - LIMIT_KNEE)).exp());
+    let bend = ceiling - knee;
+    let bent = knee + bend * (1.0 - (-(level - knee) / bend).exp());
     value.signum() * bent
+}
+
+pub fn limit(value: f32) -> f32 {
+    limit_at(value, LIMIT_CEILING)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -144,6 +159,8 @@ pub struct EffectsConfig {
     pub gains: [f32; 10],
     pub frequencies: [f32; 10],
     pub normalize: bool,
+    pub limiter: bool,
+    pub ceiling: f32,
     pub shape: Shape,
 }
 
@@ -153,6 +170,8 @@ impl Default for EffectsConfig {
             gains: [0.0; 10],
             frequencies: default_bands(),
             normalize: false,
+            limiter: true,
+            ceiling: LIMIT_CEILING,
             shape: Shape::default(),
         }
     }
@@ -163,6 +182,8 @@ pub fn config_for(settings: &EffectsSettings) -> EffectsConfig {
         gains: gains_from_settings(settings).map(|gain| gain as f32),
         frequencies: bands_for(settings),
         normalize: settings.normalize,
+        limiter: settings.limiter.enabled,
+        ceiling: ceiling_for(settings.limiter.ceiling),
         shape: shape_for(settings.preset),
     }
 }
@@ -627,8 +648,14 @@ where
             self.out[0] = dry_left + echo_left * gain.echo + reverb_left * gain.reverb;
             self.out[1] = dry_right + echo_right * gain.echo + reverb_right * gain.reverb;
         }
+        let ceiling = self.config.ceiling;
+        let limiter = self.config.limiter;
         for value in &self.out {
-            self.pending.push_back(limit(*value));
+            self.pending.push_back(if limiter {
+                limit_at(*value, ceiling)
+            } else {
+                *value
+            });
         }
     }
 
@@ -937,6 +964,60 @@ mod tests {
         let input = vec![0.0; 4_410];
         let output = normalized_run(&input);
         assert!(output.iter().all(|value| *value == 0.0));
+    }
+
+    #[test]
+    fn the_limiter_ceiling_moves_with_the_setting() {
+        for value in [1.5, 4.0, -2.0] {
+            let bent = limit_at(value, 0.5);
+            assert!(bent.abs() <= 0.5);
+            assert_eq!(bent.signum(), value.signum());
+        }
+        assert_eq!(limit_at(0.4, 0.5), 0.4);
+        assert_eq!(ceiling_for(4.0), LIMIT_CEILING);
+        assert_eq!(ceiling_for(0.0), MIN_CEILING);
+        assert_eq!(ceiling_for(f64::NAN), LIMIT_CEILING);
+    }
+
+    #[test]
+    fn the_chain_caps_at_the_chosen_ceiling() {
+        let input = scaled(&sine_pair(44_100.0, 440.0, 44_100), 3.6);
+        let config = EffectsConfig {
+            gains: [12.0; 10],
+            ceiling: 0.5,
+            ..EffectsConfig::default()
+        };
+        let output = run(config, &input);
+        assert!(output.iter().all(|value| value.abs() <= 0.5));
+    }
+
+    #[test]
+    fn the_chain_passes_over_one_when_the_limiter_is_off() {
+        let input = scaled(&sine_pair(44_100.0, 440.0, 4_410), 3.6);
+        let config = EffectsConfig {
+            gains: [12.0; 10],
+            limiter: false,
+            ..EffectsConfig::default()
+        };
+        let output = run(config, &input);
+        assert!(output.iter().any(|value| value.abs() > 1.0));
+    }
+
+    #[test]
+    fn the_settings_default_keeps_the_limiter_on() {
+        let config = config_for(&EffectsSettings::default());
+        assert!(config.limiter);
+        assert_eq!(config.ceiling, LIMIT_CEILING);
+        let off = EffectsSettings {
+            limiter: crate::contract::LimiterSettings {
+                enabled: false,
+                ceiling: 4.0,
+            },
+            ..EffectsSettings::default()
+        };
+        let config = config_for(&off);
+        assert!(!config.limiter);
+        assert_eq!(config.ceiling, LIMIT_CEILING);
     }
 
     #[test]
