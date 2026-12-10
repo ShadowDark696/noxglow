@@ -632,6 +632,7 @@ mod tests {
     use super::*;
     use crate::contract::SourceId;
     use std::fs;
+    use std::time::Instant;
 
     fn temp_root(name: &str) -> PathBuf {
         let path = std::env::temp_dir().join(format!(
@@ -1053,6 +1054,114 @@ mod tests {
         local::collect(&root, 0, &mut files);
         assert_eq!(files.len(), 2);
         fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn the_load_test_stays_inside_its_budgets() {
+        const TRACKS: usize = 50_000;
+        const SEARCHES: usize = 100;
+        const READS: usize = 1_000;
+        const INDEX_SECONDS: f64 = 30.0;
+        const SEARCH_SECONDS: f64 = 45.0;
+        const READ_SECONDS: f64 = 3.0;
+        const MEMORY_MIB: f64 = 256.0;
+
+        let connection = memory();
+        let root = Path::new("C:/music");
+        let paths: Vec<PathBuf> = (0..TRACKS)
+            .map(|index| {
+                root.join(format!(
+                    "artist {:03}/album {:03}/track {index:05}.flac",
+                    index % 400,
+                    index % 40
+                ))
+            })
+            .collect();
+        let stamps: Vec<(i64, i64)> = (0..TRACKS)
+            .map(|index| (4_000_000 + index as i64, 1_700_000_000_000))
+            .collect();
+        use std::cell::Cell;
+        let cursor = Cell::new(0usize);
+        let mut stat = |_path: &Path| {
+            let index = cursor.get();
+            let value = *stamps.get(index)?;
+            cursor.set(index + 1);
+            Some(value)
+        };
+        let mut read = |path: &Path| {
+            let name = path
+                .file_stem()
+                .map(|value| value.to_string_lossy().to_string())
+                .unwrap_or_default();
+            Some((
+                Track {
+                    id: format!("local:{name}"),
+                    source: SourceId::Local,
+                    title: name,
+                    artist: "Load test".into(),
+                    album: "Album".into(),
+                    artwork_url: None,
+                    duration_ms: 180_000,
+                    explicit: false,
+                },
+                "rock".into(),
+                Some(2001),
+            ))
+        };
+
+        let baseline = crate::mem::live_bytes();
+        let started = Instant::now();
+        let transaction = connection.unchecked_transaction().expect("transaction");
+        let counts = index_paths(&transaction, &paths, &mut stat, &mut read).expect("index");
+        transaction.commit().expect("commit");
+        let index_seconds = started.elapsed().as_secs_f64();
+        assert_eq!(counts.indexed, TRACKS);
+        let index_memory = crate::mem::megabytes(crate::mem::live_bytes().saturating_sub(baseline));
+
+        let started = Instant::now();
+        let mut hits = 0usize;
+        for round in 0..SEARCHES {
+            let needle = fold(&format!("track {round:03}"));
+            hits += rank_in(&connection, &needle, 50).expect("search").len();
+        }
+        let search_seconds = started.elapsed().as_secs_f64();
+
+        let started = Instant::now();
+        let mut statement = connection
+            .prepare("SELECT payload FROM local_tracks WHERE id = ?1")
+            .expect("prepare");
+        for index in 0..READS {
+            let payload: String = statement
+                .query_row([format!("local:track {index:05}")], |row| row.get(0))
+                .expect("read");
+            let track: Track = serde_json::from_str(&payload).expect("parse");
+            assert_eq!(track.duration_ms, 180_000);
+        }
+        let read_seconds = started.elapsed().as_secs_f64();
+
+        println!(
+            "load test: index {TRACKS} tracks in {index_seconds:.2} s, {SEARCHES} searches in {:.2} s, {READS} reads in {:.3} s, index memory {index_memory:.1} MiB, peak {:.1} MiB",
+            search_seconds,
+            read_seconds,
+            crate::mem::megabytes(crate::mem::peak_bytes())
+        );
+        assert!(hits > 0, "no search hit");
+        assert!(
+            index_seconds < INDEX_SECONDS,
+            "index took {index_seconds:.2} s"
+        );
+        assert!(
+            search_seconds < SEARCH_SECONDS,
+            "searches took {search_seconds:.2} s"
+        );
+        assert!(
+            read_seconds < READ_SECONDS,
+            "reads took {read_seconds:.3} s"
+        );
+        assert!(
+            index_memory < MEMORY_MIB,
+            "index memory {index_memory:.1} MiB"
+        );
     }
 
     #[test]
