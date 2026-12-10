@@ -362,6 +362,10 @@ pub enum EffectPreset {
 pub struct EffectsSettings {
     pub preset: EffectPreset,
     pub gains: Vec<f64>,
+    #[serde(default)]
+    pub frequencies: Vec<f64>,
+    #[serde(default)]
+    pub normalize: bool,
 }
 
 impl Default for EffectsSettings {
@@ -369,6 +373,8 @@ impl Default for EffectsSettings {
         Self {
             preset: EffectPreset::Original,
             gains: vec![0.0; 10],
+            frequencies: Vec::new(),
+            normalize: false,
         }
     }
 }

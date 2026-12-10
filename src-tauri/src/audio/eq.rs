@@ -4,6 +4,30 @@ const BANDS: [f32; 10] = [
     32.0, 64.0, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0,
 ];
 const Q: f32 = 1.1;
+const MIN_BAND_HZ: f64 = 20.0;
+const MAX_BAND_HZ: f64 = 20_000.0;
+
+pub(crate) fn default_bands() -> [f32; 10] {
+    BANDS
+}
+
+pub fn bands_for(settings: &EffectsSettings) -> [f32; 10] {
+    let wanted = &settings.frequencies;
+    if wanted.len() != BANDS.len() {
+        return BANDS;
+    }
+    let mut bands = BANDS;
+    for (slot, value) in bands.iter_mut().zip(wanted.iter()) {
+        if !value.is_finite() || *value < MIN_BAND_HZ || *value > MAX_BAND_HZ {
+            return BANDS;
+        }
+        *slot = *value as f32;
+    }
+    if bands.windows(2).any(|pair| pair[0] >= pair[1]) {
+        return BANDS;
+    }
+    bands
+}
 
 const ORIGINAL: [f64; 10] = [0.0; 10];
 const BASS_BOOST: [f64; 10] = [7.0, 6.0, 5.0, 3.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0];
@@ -157,15 +181,15 @@ pub(crate) struct EqBank {
 }
 
 impl EqBank {
-    pub(crate) fn build(rate: f32, gains: [f32; 10]) -> Self {
+    pub(crate) fn build(rate: f32, gains: [f32; 10], bands: [f32; 10]) -> Self {
         let mut filters = [Biquad::default(); 10];
         for (index, filter) in filters.iter_mut().enumerate() {
             *filter = match index {
-                0 => Biquad::shelf(rate, BANDS[0], gains[0], false),
+                0 => Biquad::shelf(rate, bands[0], gains[0], false),
                 last if last == BANDS.len() - 1 => {
-                    Biquad::shelf(rate, BANDS[last], gains[last], true)
+                    Biquad::shelf(rate, bands[last], gains[last], true)
                 }
-                band => Biquad::peaking(rate, BANDS[band], gains[band]),
+                band => Biquad::peaking(rate, bands[band], gains[band]),
             };
         }
         Self { filters }
@@ -212,7 +236,7 @@ mod tests {
     }
 
     fn run(gains: [f64; 10], rate: f32, samples: &[f32]) -> Vec<f32> {
-        let mut bank = EqBank::build(rate, gains.map(|value| value as f32));
+        let mut bank = EqBank::build(rate, gains.map(|value| value as f32), BANDS);
         samples.iter().map(|sample| bank.process(*sample)).collect()
     }
 
@@ -255,11 +279,61 @@ mod tests {
         let rate = 44_100.0;
         let mut gains = [0.0f32; 10];
         gains[5] = 12.0;
-        let bank = EqBank::build(rate, gains);
+        let bank = EqBank::build(rate, gains, BANDS);
         let at_band = db(bank.magnitude_at(rate, 1000.0));
         let far = db(bank.magnitude_at(rate, 60.0));
         assert!((at_band - 12.0).abs() < 1.0, "at band {at_band} dB");
         assert!(far.abs() < 1.0, "far from band {far} dB");
+    }
+
+    fn with_bands(frequencies: Vec<f64>) -> EffectsSettings {
+        EffectsSettings {
+            frequencies,
+            ..EffectsSettings::default()
+        }
+    }
+
+    #[test]
+    fn custom_frequencies_move_the_band() {
+        let rate = 44_100.0;
+        let mut frequencies: Vec<f64> = BANDS.iter().map(|band| *band as f64).collect();
+        frequencies[5] = 1800.0;
+        let settings = with_bands(frequencies);
+        let mut gains = [0.0f32; 10];
+        gains[5] = 12.0;
+        let bank = EqBank::build(rate, gains, bands_for(&settings));
+        let at_band = db(bank.magnitude_at(rate, 1800.0));
+        let near = db(bank.magnitude_at(rate, 1000.0));
+        assert!((at_band - 12.0).abs() < 1.0, "at band {at_band} dB");
+        assert!(near.abs() < at_band, "near band {near} dB");
+    }
+
+    #[test]
+    fn bad_frequencies_fall_back_to_the_defaults() {
+        assert_eq!(bands_for(&with_bands(vec![100.0; 10])), BANDS);
+        assert_eq!(bands_for(&with_bands(vec![40.0; 7])), BANDS);
+        assert_eq!(
+            bands_for(&with_bands(
+                (0..10).map(|band| 10.0 + band as f64).collect()
+            )),
+            BANDS
+        );
+        assert_eq!(
+            bands_for(&with_bands(
+                (0..10).map(|band| 30_000.0 + band as f64).collect()
+            )),
+            BANDS
+        );
+        assert_eq!(bands_for(&EffectsSettings::default()), BANDS);
+    }
+
+    #[test]
+    fn frequencies_from_settings_keep_a_valid_ladder() {
+        let ladder: [f32; 10] = [
+            31.0, 63.0, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0,
+        ];
+        let wanted = ladder.iter().map(|band| *band as f64).collect();
+        assert_eq!(bands_for(&with_bands(wanted)), ladder);
     }
 
     #[test]

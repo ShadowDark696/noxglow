@@ -155,7 +155,12 @@ export const mockSettings: Settings = {
   },
   source: "auto",
   integrations: { lastfm: false, listenbrainz: false, discord: false },
-  effects: { preset: "original", gains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
+  effects: {
+    preset: "original",
+    gains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    frequencies: [],
+    normalize: false,
+  },
   playlist: { enabled: true, side: "left", tilt: 1, size: 0.4, rows: 8 },
   display: { main: null },
   playback: { crossfadeMs: 3000 },

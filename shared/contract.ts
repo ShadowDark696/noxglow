@@ -287,6 +287,8 @@ export type EffectPreset =
 export interface EffectsSettings {
   preset: EffectPreset;
   gains: number[];
+  frequencies?: number[];
+  normalize?: boolean;
 }
 
 export interface PlaylistSettings {

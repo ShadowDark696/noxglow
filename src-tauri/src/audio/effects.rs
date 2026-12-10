@@ -1,4 +1,4 @@
-use crate::audio::eq::{gains_from_settings, EqBank};
+use crate::audio::eq::{bands_for, default_bands, gains_from_settings, EqBank};
 use crate::contract::{EffectPreset, EffectsSettings};
 use rodio::source::SeekError;
 use rodio::{ChannelCount, Sample, SampleRate, Source};
@@ -10,6 +10,53 @@ use std::time::Duration;
 const BLOCK: usize = 512;
 const BUF_FRAMES: usize = BLOCK + 8;
 const LIMIT_KNEE: f32 = 0.9;
+
+const NORM_TARGET: f32 = 0.1;
+const NORM_ATTACK: f32 = 0.02;
+const NORM_RELEASE: f32 = 0.002;
+const NORM_MAX_GAIN: f32 = 4.0;
+const NORM_MIN_GAIN: f32 = 0.1;
+const NORM_FALL: f32 = 0.9995;
+
+struct Normalizer {
+    gain: f32,
+    envelope: f32,
+}
+
+impl Normalizer {
+    fn new() -> Self {
+        Self {
+            gain: 1.0,
+            envelope: 0.0,
+        }
+    }
+
+    fn gain_for(&mut self, level: f32) -> f32 {
+        if !level.is_finite() {
+            return self.gain;
+        }
+        self.envelope = if level > self.envelope {
+            level
+        } else {
+            self.envelope * NORM_FALL
+        };
+        if self.envelope > 1e-4 {
+            let wanted = (NORM_TARGET / self.envelope).clamp(NORM_MIN_GAIN, NORM_MAX_GAIN);
+            let step = if wanted < self.gain {
+                NORM_ATTACK
+            } else {
+                NORM_RELEASE
+            };
+            self.gain += (wanted - self.gain) * step;
+        }
+        self.gain
+    }
+
+    fn reset(&mut self) {
+        self.gain = 1.0;
+        self.envelope = 0.0;
+    }
+}
 
 const ECHO_DELAY_MS: f32 = 320.0;
 const ECHO_FEEDBACK: f32 = 0.35;
@@ -95,6 +142,8 @@ pub fn shape_for(preset: EffectPreset) -> Shape {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct EffectsConfig {
     pub gains: [f32; 10],
+    pub frequencies: [f32; 10],
+    pub normalize: bool,
     pub shape: Shape,
 }
 
@@ -102,6 +151,8 @@ impl Default for EffectsConfig {
     fn default() -> Self {
         Self {
             gains: [0.0; 10],
+            frequencies: default_bands(),
+            normalize: false,
             shape: Shape::default(),
         }
     }
@@ -110,6 +161,8 @@ impl Default for EffectsConfig {
 pub fn config_for(settings: &EffectsSettings) -> EffectsConfig {
     EffectsConfig {
         gains: gains_from_settings(settings).map(|gain| gain as f32),
+        frequencies: bands_for(settings),
+        normalize: settings.normalize,
         shape: shape_for(settings.preset),
     }
 }
@@ -362,6 +415,7 @@ pub struct EffectsSource<S> {
     ended: bool,
     echo: Option<Echo>,
     reverb: Option<Reverb>,
+    normalizer: Normalizer,
 }
 
 impl<S> EffectsSource<S>
@@ -374,7 +428,7 @@ where
         let rate = inner.sample_rate().get();
         let (config, version) = shared.snapshot();
         let eq = (0..channels)
-            .map(|_| EqBank::build(rate as f32, config.gains))
+            .map(|_| EqBank::build(rate as f32, config.gains, config.frequencies))
             .collect();
         Self {
             inner,
@@ -398,6 +452,7 @@ where
             ended: false,
             echo: (channels == 2).then(|| Echo::new(rate)),
             reverb: (channels == 2).then(|| Reverb::new(rate)),
+            normalizer: Normalizer::new(),
         }
     }
 
@@ -409,7 +464,10 @@ where
         self.version = version;
         self.config = config;
         for bank in &mut self.eq {
-            *bank = EqBank::build(self.rate as f32, config.gains);
+            *bank = EqBank::build(self.rate as f32, config.gains, config.frequencies);
+        }
+        if !config.normalize {
+            self.normalizer.reset();
         }
     }
 
@@ -544,6 +602,16 @@ where
             let input = self.frame[channel.min(source_channels - 1)];
             self.out[channel] = self.eq[channel].process(input);
         }
+        if self.config.normalize {
+            let level = self
+                .out
+                .iter()
+                .fold(0.0f32, |peak, value| peak.max(value.abs()));
+            let gain = self.normalizer.gain_for(level);
+            for value in &mut self.out {
+                *value *= gain;
+            }
+        }
         if channels == 2 {
             let (left, right) = self.pan_frame(self.out[0], self.out[1]);
             let (dry_left, dry_right) = self.widen_frame(left, right);
@@ -587,6 +655,7 @@ where
         for bank in &mut self.eq {
             bank.reset();
         }
+        self.normalizer.reset();
         if let Some(echo) = self.echo.as_mut() {
             echo.clear();
         }
@@ -816,6 +885,132 @@ mod tests {
             let bent = limit(value);
             assert!(bent.abs() <= 1.0);
             assert_eq!(bent.signum(), value.signum());
+        }
+    }
+
+    fn peak(samples: &[f32]) -> f32 {
+        samples
+            .iter()
+            .fold(0.0f32, |top, value| top.max(value.abs()))
+    }
+
+    fn scaled(samples: &[f32], factor: f32) -> Vec<f32> {
+        samples.iter().map(|value| value * factor).collect()
+    }
+
+    fn normalized_run(input: &[f32]) -> Vec<f32> {
+        let config = EffectsConfig {
+            normalize: true,
+            ..EffectsConfig::default()
+        };
+        let output = run(config, input);
+        assert!(output.iter().all(|value| value.is_finite()));
+        output
+    }
+
+    #[test]
+    fn normalization_lifts_a_quiet_signal() {
+        let input = scaled(&sine_pair(44_100.0, 440.0, 88_200), 0.2);
+        let output = normalized_run(&input);
+        let tail = peak(&output[output.len() / 2..]);
+        assert!((tail - NORM_TARGET).abs() < 0.02, "peak {tail}");
+    }
+
+    #[test]
+    fn normalization_pulls_a_loud_signal_down() {
+        let input = scaled(&sine_pair(44_100.0, 440.0, 88_200), 3.2);
+        let output = normalized_run(&input);
+        let tail = peak(&output[output.len() / 2..]);
+        assert!((tail - NORM_TARGET).abs() < 0.02, "peak {tail}");
+    }
+
+    #[test]
+    fn normalization_leaves_a_signal_at_the_target_alone() {
+        let input = scaled(&sine_pair(44_100.0, 440.0, 44_100), 0.4);
+        let output = normalized_run(&input);
+        let tail = peak(&output[output.len() / 2..]);
+        assert!((tail - NORM_TARGET).abs() < 0.02, "peak {tail}");
+    }
+
+    #[test]
+    fn silence_does_not_drive_the_normalizer() {
+        let input = vec![0.0; 4_410];
+        let output = normalized_run(&input);
+        assert!(output.iter().all(|value| *value == 0.0));
+    }
+
+    #[test]
+    fn a_boosted_chain_stays_inside_the_limiter() {
+        let input = scaled(&sine_pair(44_100.0, 440.0, 44_100), 3.6);
+        let config = EffectsConfig {
+            gains: [12.0; 10],
+            normalize: true,
+            ..EffectsConfig::default()
+        };
+        let output = run(config, &input);
+        assert!(output.iter().all(|value| value.is_finite()));
+        assert!(output.iter().all(|value| value.abs() <= 1.0));
+    }
+
+    #[test]
+    fn moving_the_bands_lifts_a_second_frequency() {
+        let mut frequencies = default_bands();
+        frequencies[5] = 2_000.0;
+        let mut gains = [0.0f32; 10];
+        gains[5] = 12.0;
+        let config = EffectsConfig {
+            gains,
+            frequencies,
+            ..EffectsConfig::default()
+        };
+        let moved = run(config, &sine_pair(44_100.0, 2_000.0, 44_100));
+        let untouched = run(config, &sine_pair(44_100.0, 8_000.0, 44_100));
+        let moved_rms = rms_between(&moved, 2, 0, 22_050, 44_100);
+        let untouched_rms = rms_between(&untouched, 2, 0, 22_050, 44_100);
+        assert!(
+            moved_rms > untouched_rms * 2.0,
+            "{moved_rms} vs {untouched_rms}"
+        );
+    }
+
+    #[test]
+    #[ignore = "benchmark, run with --ignored --nocapture"]
+    fn eq_chain_block_cost() {
+        use std::time::Instant;
+
+        let rate = 44_100.0f32;
+        let frames = 44_100 * 60;
+        let input = sine_pair(rate, 440.0, frames);
+        let rock = crate::audio::eq::gains_for(EffectPreset::Rock, &[]).map(|gain| gain as f32);
+        let cases = [
+            ("flat", EffectsConfig::default()),
+            (
+                "ten bands",
+                EffectsConfig {
+                    gains: rock,
+                    ..EffectsConfig::default()
+                },
+            ),
+            (
+                "ten bands and normalize",
+                EffectsConfig {
+                    gains: rock,
+                    normalize: true,
+                    ..EffectsConfig::default()
+                },
+            ),
+        ];
+        let blocks = frames / BLOCK;
+        for (name, config) in cases {
+            let started = Instant::now();
+            let output = run(config, &input);
+            let elapsed = started.elapsed().as_secs_f64();
+            assert!(output.iter().all(|value| value.is_finite()));
+            println!(
+                "{name}: {blocks} blocks of {BLOCK} frames in {elapsed:.3} s, {:.1} us per block, {:.2} percent of one core",
+                elapsed * 1e6 / blocks as f64,
+                elapsed / 60.0 * 100.0
+            );
         }
     }
 
