@@ -1,7 +1,7 @@
 use crate::art::cache;
 use crate::contract::{Album, AlbumKind, SearchResult, SourceId, Track};
 use crate::error::{AppError, Result};
-use crate::state::{now_ms, AppState};
+use crate::state::AppState;
 use lofty::prelude::*;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -9,8 +9,8 @@ use std::path::{Path, PathBuf};
 const AUDIO_EXTENSIONS: [&str; 9] = [
     "mp3", "flac", "m4a", "aac", "ogg", "opus", "wav", "wma", "aiff",
 ];
-const MAX_FILES: usize = 8000;
-const MAX_DEPTH: usize = 8;
+const MAX_FILES: usize = 200_000;
+const MAX_DEPTH: usize = 16;
 
 pub fn folder(root: &str) -> Result<PathBuf> {
     let path = PathBuf::from(root);
@@ -22,28 +22,9 @@ pub fn folder(root: &str) -> Result<PathBuf> {
 
 pub fn add_folder(state: &AppState, root: &str) -> Result<Vec<Track>> {
     let path = folder(root)?;
-    let mut files = Vec::new();
-    collect(&path, 0, &mut files);
-    let mut tracks = Vec::new();
-    let connection = state.db()?;
-    for file in files.into_iter().take(MAX_FILES) {
-        if let Some(track) = read_track(state, &file) {
-            let payload = serde_json::to_string(&track)?;
-            connection.execute(
-                "INSERT INTO local_tracks (id, path, payload, added_at) VALUES (?1, ?2, ?3, ?4)
-                 ON CONFLICT(id) DO UPDATE SET path = excluded.path, payload = excluded.payload",
-                rusqlite::params![
-                    track.id.clone(),
-                    file.to_string_lossy().to_string(),
-                    payload,
-                    now_ms()
-                ],
-            )?;
-            tracks.push(track);
-        }
-    }
-    tracing::info!(count = tracks.len(), "local folder indexed");
-    Ok(tracks)
+    let added = crate::sources::library::scan_root(state, &path)?.added;
+    tracing::info!(count = added.len(), "local folder indexed");
+    Ok(added)
 }
 
 pub fn collect(directory: &Path, depth: usize, out: &mut Vec<PathBuf>) {
@@ -115,18 +96,8 @@ pub fn read_track(state: &AppState, path: &Path) -> Option<Track> {
 }
 
 pub fn search(state: &AppState, query: &str) -> SearchResult {
-    let needle = query.to_ascii_lowercase();
-    let tracks: Vec<Track> = all_tracks(state)
-        .into_iter()
-        .filter(|track| {
-            track.title.to_ascii_lowercase().contains(&needle)
-                || track.artist.to_ascii_lowercase().contains(&needle)
-                || track.album.to_ascii_lowercase().contains(&needle)
-        })
-        .take(40)
-        .collect();
     SearchResult {
-        top: tracks,
+        top: crate::sources::library::search(state, query),
         artists: Vec::new(),
         albums: Vec::new(),
     }
@@ -172,10 +143,19 @@ pub fn artist_albums(state: &AppState, track: &Track) -> Vec<Album> {
 }
 
 pub fn up_next(state: &AppState, track: &Track) -> Vec<Track> {
-    all_tracks(state)
-        .into_iter()
-        .filter(|candidate| candidate.id != track.id)
-        .take(12)
+    let Ok(connection) = state.db() else {
+        return Vec::new();
+    };
+    let Ok(mut statement) = connection
+        .prepare("SELECT payload FROM local_tracks WHERE id != ?1 ORDER BY rowid DESC LIMIT 12")
+    else {
+        return Vec::new();
+    };
+    let Ok(rows) = statement.query_map([&track.id], |row| row.get::<_, String>(0)) else {
+        return Vec::new();
+    };
+    rows.flatten()
+        .filter_map(|payload| serde_json::from_str::<Track>(&payload).ok())
         .collect()
 }
 
@@ -183,17 +163,13 @@ pub fn is_indexed(state: &AppState, path: &Path) -> bool {
     let Ok(connection) = state.db() else {
         return false;
     };
-    let Ok(mut statement) = connection.prepare("SELECT path FROM local_tracks") else {
-        return false;
-    };
-    let Ok(rows) = statement.query_map([], |row| row.get::<_, String>(0)) else {
-        return false;
-    };
-    let stored: Vec<String> = rows.flatten().collect();
-    let wanted = path.to_string_lossy().to_lowercase();
-    stored
-        .iter()
-        .any(|entry| Path::new(entry) == path || entry.to_lowercase() == wanted)
+    connection
+        .query_row(
+            "SELECT 1 FROM local_tracks WHERE path = ?1 COLLATE NOCASE",
+            [path.to_string_lossy().to_string()],
+            |_| Ok(()),
+        )
+        .is_ok()
 }
 
 pub fn path_for(state: &AppState, track_id: &str) -> Option<PathBuf> {
