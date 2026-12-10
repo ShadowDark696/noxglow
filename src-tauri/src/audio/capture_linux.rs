@@ -14,6 +14,13 @@ use std::time::Duration;
 
 const BLOCK_ALIGN: usize = 8;
 
+static APP_TAP_ACTIVE: AtomicBool = AtomicBool::new(false);
+static APP_TAP_CHILD: Mutex<Option<Child>> = Mutex::new(None);
+
+pub(crate) fn app_tap_active() -> bool {
+    APP_TAP_ACTIVE.load(Ordering::Relaxed)
+}
+
 pub fn start(latest: Arc<Mutex<BeatFrame>>) -> Result<CaptureHandle> {
     use std::sync::mpsc;
 
@@ -253,26 +260,65 @@ fn run_capture(
     Err(AppError::Audio("capture process exited".into()))
 }
 
+fn app_tap_args(tool: &str, target: Option<&str>) -> Vec<String> {
+    if tool == "parecord" {
+        return vec![
+            "--rate=48000".into(),
+            "--channels=2".into(),
+            "--format=float32le".into(),
+            format!("--device={}", target.unwrap_or("@DEFAULT_MONITOR@")),
+        ];
+    }
+    vec![
+        "--raw".into(),
+        "--rate".into(),
+        "48000".into(),
+        "--channels".into(),
+        "2".into(),
+        "--format".into(),
+        "f32".into(),
+        "--target".into(),
+        target.unwrap_or("@DEFAULT_SINK@").into(),
+        "-".into(),
+    ]
+}
+
+fn app_tap_command(target: Option<&str>) -> Option<(&'static str, Vec<String>)> {
+    if which("pw-record") {
+        return Some(("pw-record", app_tap_args("pw-record", target)));
+    }
+    if which("parecord") {
+        return Some(("parecord", app_tap_args("parecord", target)));
+    }
+    None
+}
+
+pub(crate) fn app_tap_stop() {
+    APP_TAP_ACTIVE.store(false, Ordering::Relaxed);
+    let child = APP_TAP_CHILD.lock().ok().and_then(|mut slot| slot.take());
+    if let Some(mut child) = child {
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+}
+
 pub(crate) fn app_tap_start() {
+    if app_tap_active() {
+        return;
+    }
     std::thread::Builder::new()
         .name("noxglow-pipewire-app-tap".into())
         .spawn(|| {
-            let target = find_app_target().unwrap_or_else(|| "@DEFAULT_SINK@".into());
-            let mut child = match Command::new("pw-record")
-                .args([
-                    "--raw",
-                    "--rate",
-                    "48000",
-                    "--channels",
-                    "2",
-                    "--format",
-                    "f32",
-                    "--target",
-                    &target,
-                    "-",
-                ])
+            let target = find_app_target();
+            let Some((tool, args)) = app_tap_command(target.as_deref()) else {
+                tracing::warn!("no pipewire or pulseaudio tool for the playing app, using system audio");
+                return;
+            };
+            let mut child = match Command::new(tool)
+                .args(&args)
                 .stdin(Stdio::null())
                 .stdout(Stdio::piped())
+                .stderr(Stdio::null())
                 .spawn()
             {
                 Ok(child) => child,
@@ -285,7 +331,11 @@ pub(crate) fn app_tap_start() {
                 Some(stdout) => stdout,
                 None => return,
             };
-            tracing::info!(target, "recording audio from the playing app only");
+            if let Ok(mut slot) = APP_TAP_CHILD.lock() {
+                *slot = Some(child);
+            }
+            APP_TAP_ACTIVE.store(true, Ordering::Relaxed);
+            tracing::info!(target = target.as_deref().unwrap_or("default"), "recording audio from the playing app only");
             let mut buffer = vec![0u8; BLOCK_ALIGN * 1024];
             loop {
                 match stdout.read(&mut buffer) {
@@ -309,7 +359,7 @@ pub(crate) fn app_tap_start() {
                     Err(_) => break,
                 }
             }
-            let _ = child.kill();
+            app_tap_stop();
         })
         .ok();
 }
@@ -358,6 +408,30 @@ mod tests {
         ]);
         assert!(app_target_from_dump(&value).is_none());
         assert!(app_target_from_dump(&serde_json::Value::Null).is_none());
+    }
+
+    #[test]
+    fn app_tap_args_follow_the_chosen_tool() {
+        let pipewire = app_tap_args("pw-record", Some("41"));
+        assert!(pipewire.iter().any(|arg| arg == "41"));
+        assert!(pipewire.iter().any(|arg| arg == "--target"));
+        let pulse = app_tap_args("parecord", Some("41"));
+        assert!(pulse.iter().any(|arg| arg == "--device=41"));
+        let default = app_tap_args("parecord", None);
+        assert!(default
+            .iter()
+            .any(|arg| arg == "--device=@DEFAULT_MONITOR@"));
+        let default_pipewire = app_tap_args("pw-record", None);
+        assert!(default_pipewire.iter().any(|arg| arg == "@DEFAULT_SINK@"));
+    }
+
+    #[test]
+    fn the_app_tap_marks_the_system_tap_closed() {
+        assert!(!app_tap_active());
+        APP_TAP_ACTIVE.store(true, Ordering::Relaxed);
+        assert!(app_tap_active());
+        app_tap_stop();
+        assert!(!app_tap_active());
     }
 
     #[test]

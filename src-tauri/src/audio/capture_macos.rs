@@ -113,11 +113,14 @@ impl screencapturekit::prelude::SCStreamOutputTrait for Handler {
             .collect();
         let interleaved = interleave(&buffers);
         let bytes = bytes_of(&interleaved);
-        self.0.ingest(&bytes, BLOCK_ALIGN);
+        self.0.ingest(&bytes, block_align(&buffers));
     }
 }
 
-const BLOCK_ALIGN: usize = 8;
+pub(crate) fn block_align(buffers: &[(u32, Vec<u8>)]) -> usize {
+    let channels: u32 = buffers.iter().map(|(count, _)| *count).sum::<u32>().min(2);
+    (channels.max(1) as usize) * 4
+}
 
 pub(crate) fn interleave(buffers: &[(u32, Vec<u8>)]) -> Vec<f32> {
     let mut output = Vec::new();
@@ -177,8 +180,11 @@ fn run_capture(
         mono: Mutex::new(Vec::with_capacity(4096)),
         last_sample: AtomicU64::new(now_ms()),
     });
-    let content = SCShareableContent::get()
-        .map_err(|error| AppError::Audio(format!("shareable content: {error:?}")))?;
+    let content = SCShareableContent::get().map_err(|error| {
+        AppError::Audio(format!(
+            "shareable content: {error:?} (grant Screen Recording to Noxglow in System Settings, Privacy and Security)"
+        ))
+    })?;
     let displays = content.displays();
     let display = displays
         .first()
@@ -284,6 +290,15 @@ mod tests {
     #[test]
     fn interleave_empty_is_empty() {
         assert!(interleave(&[]).is_empty());
+    }
+
+    #[test]
+    fn the_block_align_follows_the_stream_channels() {
+        assert_eq!(block_align(&[]), 4);
+        assert_eq!(block_align(&[(1, Vec::new())]), 4);
+        assert_eq!(block_align(&[(2, Vec::new())]), 8);
+        assert_eq!(block_align(&[(1, Vec::new()), (1, Vec::new())]), 8);
+        assert_eq!(block_align(&[(6, Vec::new())]), 8);
     }
 
     #[test]

@@ -25,7 +25,9 @@ pub(crate) fn tap_limit() -> usize {
 pub(crate) fn system_tap_open() -> bool {
     #[cfg(target_os = "windows")]
     return !super::app_tap::ACTIVE.load(std::sync::atomic::Ordering::Relaxed);
-    #[cfg(not(target_os = "windows"))]
+    #[cfg(target_os = "linux")]
+    return !linux::app_tap_active();
+    #[cfg(not(any(target_os = "windows", target_os = "linux")))]
     true
 }
 
@@ -35,11 +37,15 @@ pub fn tap_start() {
     }
     #[cfg(target_os = "windows")]
     super::app_tap::start();
+    #[cfg(target_os = "linux")]
+    linux::app_tap_start();
 }
 
 pub fn tap_stop() {
     #[cfg(target_os = "windows")]
     super::app_tap::stop();
+    #[cfg(target_os = "linux")]
+    linux::app_tap_stop();
     if let Ok(mut tap) = RECORD_TAP.lock() {
         *tap = None;
     }
