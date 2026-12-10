@@ -179,6 +179,27 @@ pub fn apply_offset(lyrics: &mut Lyrics, offset_ms: i64) {
     }
 }
 
+pub fn file_stamp(state: &AppState, track_key: &str) -> Option<i64> {
+    let connection = state.db().ok()?;
+    let value: String = connection
+        .query_row(
+            "SELECT value FROM lyrics_meta WHERE key = ?1",
+            [format!("file:{track_key}")],
+            |row| row.get(0),
+        )
+        .ok()?;
+    value.parse().ok()
+}
+
+pub fn set_file_stamp(state: &AppState, track_key: &str, stamp: i64) -> Result<()> {
+    let connection = state.db()?;
+    connection.execute(
+        "INSERT OR REPLACE INTO lyrics_meta (key, value) VALUES (?1, ?2)",
+        rusqlite::params![format!("file:{track_key}"), stamp.to_string()],
+    )?;
+    Ok(())
+}
+
 pub fn key_for(artist: &str, title: &str, duration_ms: u64) -> String {
     format!(
         "v8|{}|{}|{}",

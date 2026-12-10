@@ -6,10 +6,70 @@ pub mod sync;
 pub mod translate;
 pub mod words;
 
-use crate::contract::{Lyrics, Track};
+use crate::contract::{Lyrics, SourceId, Track};
 use crate::events::{self, Event};
+use crate::sources::local;
 use crate::state::AppState;
+use std::path::{Path, PathBuf};
+use std::time::UNIX_EPOCH;
 use tauri::AppHandle;
+
+const SIDECAR_FOLDER: &str = "lyrics";
+
+pub(crate) fn sidecar_candidates(audio: &Path) -> Vec<PathBuf> {
+    let mut candidates = Vec::new();
+    let Some(stem) = audio.file_stem() else {
+        return candidates;
+    };
+    candidates.push(audio.with_extension("lrc"));
+    if let Some(parent) = audio.parent() {
+        candidates.push(parent.join(SIDECAR_FOLDER).join(stem).with_extension("lrc"));
+    }
+    candidates
+}
+
+fn modified_ms(path: &Path) -> i64 {
+    std::fs::metadata(path)
+        .ok()
+        .and_then(|metadata| metadata.modified().ok())
+        .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
+        .map(|elapsed| elapsed.as_millis() as i64)
+        .unwrap_or(0)
+}
+
+fn sidecar(state: &AppState, track: &Track) -> Option<(String, i64)> {
+    if track.source != SourceId::Local {
+        return None;
+    }
+    let audio = local::path_for(state, &track.id)?;
+    for candidate in sidecar_candidates(&audio) {
+        let Ok(text) = std::fs::read_to_string(&candidate) else {
+            continue;
+        };
+        if text.trim().is_empty() {
+            continue;
+        }
+        return Some((text, modified_ms(&candidate)));
+    }
+    None
+}
+
+fn sidecar_lyrics(state: &AppState, track: &Track, key: &str) -> Option<Lyrics> {
+    let (text, stamp) = sidecar(state, track)?;
+    if let Some(cached) = cache::get(state, key) {
+        if cache::file_stamp(state, key) == Some(stamp) {
+            return Some(cached);
+        }
+    }
+    let parsed = lrc::parse_named(&text, "file");
+    if let Err(error) = cache::put(state, key, &parsed) {
+        tracing::warn!(%error, "lyrics cache write failed");
+    }
+    if let Err(error) = cache::set_file_stamp(state, key, stamp) {
+        tracing::warn!(%error, "lyrics file stamp write failed");
+    }
+    Some(parsed)
+}
 
 pub async fn publish(app: &AppHandle, state: &AppState, track: &Track, generation: u64) {
     let settings = state.settings();
@@ -20,7 +80,13 @@ pub async fn publish(app: &AppHandle, state: &AppState, track: &Track, generatio
         return;
     }
     let key = cache::key_for(&track.artist, &track.title, track.duration_ms);
-    let mut lyrics = cache::get(state, &key);
+    let mut lyrics = sidecar_lyrics(state, track, &key);
+    if lyrics.is_none() {
+        lyrics = cache::get(state, &key);
+        if lyrics.as_ref().is_some_and(|value| value.source == "file") {
+            lyrics = None;
+        }
+    }
     if lyrics.is_none() {
         lyrics = providers::fetch(state, &providers::as_song(track)).await;
         if let Some(value) = lyrics.as_ref() {
@@ -78,4 +144,48 @@ pub async fn search(state: &AppState, query: &str) -> Vec<Lyrics> {
     });
     found.splice(0..0, others);
     found
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sidecar_candidates_sit_next_to_the_song() {
+        let candidates = sidecar_candidates(Path::new("C:/music/Album/Song.flac"));
+        assert_eq!(candidates[0], PathBuf::from("C:/music/Album/Song.lrc"));
+        assert_eq!(
+            candidates[1],
+            PathBuf::from("C:/music/Album/lyrics/Song.lrc")
+        );
+    }
+
+    #[test]
+    fn a_path_without_a_stem_has_no_candidates() {
+        assert!(sidecar_candidates(Path::new("C:/")).is_empty());
+        assert!(sidecar_candidates(Path::new("")).is_empty());
+    }
+
+    #[test]
+    fn a_sidecar_file_is_read_and_timed() {
+        let dir = std::env::temp_dir().join(format!(
+            "noxglow-lrc-{}-{}",
+            std::process::id(),
+            crate::state::now_ms()
+        ));
+        std::fs::create_dir_all(&dir).expect("temp dir");
+        let audio = dir.join("Song.flac");
+        let sidecar = dir.join("Song.lrc");
+        std::fs::write(&audio, b"x").expect("audio");
+        std::fs::write(&sidecar, "[00:01.00]Line").expect("lrc");
+        let found = sidecar_candidates(&audio)
+            .into_iter()
+            .find(|candidate| candidate.is_file())
+            .expect("sidecar");
+        assert_eq!(found, sidecar);
+        assert!(modified_ms(&found) > 0);
+        let text = std::fs::read_to_string(&found).expect("read");
+        assert_eq!(lrc::parse_named(&text, "file").lines.len(), 1);
+        let _ = std::fs::remove_dir_all(dir);
+    }
 }

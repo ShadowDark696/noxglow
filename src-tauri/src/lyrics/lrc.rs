@@ -3,6 +3,11 @@ use crate::contract::{LyricLine, LyricWord, Lyrics};
 const DEFAULT_LINE_MS: u64 = 6000;
 
 pub fn parse(text: &str) -> Lyrics {
+    parse_named(text, "lrclib")
+}
+
+pub fn parse_named(text: &str, source: &str) -> Lyrics {
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let mut lines: Vec<LyricLine> = Vec::new();
     for raw in text.lines() {
         let (stamps, content) = split_stamps(raw);
@@ -31,7 +36,7 @@ pub fn parse(text: &str) -> Lyrics {
     Lyrics {
         synced: !lines.is_empty(),
         lines,
-        source: "lrclib".into(),
+        source: source.into(),
         timing_doubtful: None,
     }
 }
@@ -224,5 +229,72 @@ mod tests {
         let lyrics = parse("[00:01.00][00:05.00]Chorus");
         assert_eq!(lyrics.lines.len(), 2);
         assert_eq!(lyrics.lines[1].start_ms, 5_000);
+    }
+
+    #[test]
+    fn metadata_only_is_unsynced() {
+        let lyrics = parse(
+            "[ar:Noxglow]\n[ti:Test]\n[al:Album]\n[by:Someone]\n[length:03:20]\n[re:SomeRemix]",
+        );
+        assert!(!lyrics.synced);
+        assert!(lyrics.lines.is_empty());
+    }
+
+    #[test]
+    fn empty_and_blank_lines_are_skipped() {
+        let lyrics = parse("[00:01.00]\n\n[00:02.00]   \n[00:03.00]Real line\n\n");
+        assert_eq!(lyrics.lines.len(), 1);
+        assert_eq!(lyrics.lines[0].text, "Real line");
+        assert_eq!(lyrics.lines[0].start_ms, 3_000);
+    }
+
+    #[test]
+    fn a_byte_order_mark_is_not_a_lyric() {
+        let lyrics = parse("\u{feff}[00:01.00]First\n[00:02.00]Second");
+        assert_eq!(lyrics.lines.len(), 2);
+        assert_eq!(lyrics.lines[0].text, "First");
+    }
+
+    #[test]
+    fn windows_line_endings_parse_the_same() {
+        let lyrics = parse("[00:01.00]First\r\n[00:02.50]Second\r\n");
+        assert_eq!(lyrics.lines.len(), 2);
+        assert_eq!(lyrics.lines[1].text, "Second");
+        assert_eq!(lyrics.lines[1].start_ms, 2_500);
+    }
+
+    #[test]
+    fn timestamps_without_a_fraction_still_work() {
+        let lyrics = parse("[00:07]Seven\n[01:03]Hundred");
+        assert_eq!(lyrics.lines[0].start_ms, 7_000);
+        assert_eq!(lyrics.lines[1].start_ms, 63_000);
+    }
+
+    #[test]
+    fn unsorted_stamps_come_out_sorted() {
+        let lyrics = parse("[00:30.00]Third\n[00:10.00]First\n[00:20.00]Second");
+        let texts: Vec<&str> = lyrics.lines.iter().map(|line| line.text.as_str()).collect();
+        assert_eq!(texts, vec!["First", "Second", "Third"]);
+        assert_eq!(lyrics.lines[2].end_ms, 36_000);
+    }
+
+    #[test]
+    fn duplicate_stamps_keep_one_line() {
+        let lyrics = parse("[00:01.00]Same\n[00:01.00]Same");
+        assert_eq!(lyrics.lines.len(), 1);
+    }
+
+    #[test]
+    fn garbage_timestamps_do_not_eat_the_line() {
+        let lyrics = parse("[aa:bb]Not a stamp\n[00:02.00]Real line");
+        assert_eq!(lyrics.lines.len(), 1);
+        assert_eq!(lyrics.lines[0].text, "Real line");
+    }
+
+    #[test]
+    fn the_source_is_kept() {
+        let lyrics = parse_named("[00:01.00]Line", "file");
+        assert_eq!(lyrics.source, "file");
+        assert_eq!(parse("[00:01.00]Line").source, "lrclib");
     }
 }
