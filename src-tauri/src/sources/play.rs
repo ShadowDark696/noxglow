@@ -73,13 +73,16 @@ fn play_local(
         .and_then(|connection| crate::audio::loudness::cached_gain(&connection, &track.id));
     match fade_ms {
         Some(ms) => {
-            if !state.local_player.crossfade(path.clone(), ms)? {
+            if !state
+                .local_player
+                .crossfade(path.clone(), track.duration_ms, ms)?
+            {
                 return Err(AppError::Audio(
                     "the next local track could not start".into(),
                 ));
             }
         }
-        None => state.local_player.play(path.clone())?,
+        None => state.local_player.play(path.clone(), track.duration_ms)?,
     }
     if let Some(gain) = cached_gain {
         state.local_player.set_track_gain(gain)?;
@@ -103,10 +106,7 @@ fn play_local(
     }
     let mut playing = state.now_playing();
     if let Some(entry) = playing.track.as_mut() {
-        entry.duration_ms = crate::audio::effects::scaled_duration_ms(
-            entry.duration_ms,
-            state.local_player.speed(),
-        );
+        entry.duration_ms = state.local_player.duration_ms();
     }
     events::emit(app, Event::NowPlaying(playing));
     crate::media::pipeline::spawn(app.clone(), track.clone(), None, generation, token);
@@ -291,6 +291,22 @@ fn end_of_song(ended: bool, deck_empty: bool, repeat: RepeatMode, has_track: boo
     EndOfSong::Keep
 }
 
+struct SongProgress {
+    remaining_ms: u64,
+    ended: bool,
+    finished: bool,
+}
+
+fn song_progress(duration_ms: u64, position_ms: u64, deck_empty: bool) -> SongProgress {
+    let ended = deck_empty || position_ms >= duration_ms.max(1);
+    let finished = ended || position_ms + 1500 >= duration_ms.max(1);
+    SongProgress {
+        remaining_ms: duration_ms.saturating_sub(position_ms),
+        ended,
+        finished,
+    }
+}
+
 pub fn spawn_monitor(app: AppHandle) {
     tokio::spawn(async move {
         let mut interval = tokio::time::interval(Duration::from_millis(1000));
@@ -312,23 +328,20 @@ pub fn spawn_monitor(app: AppHandle) {
                 continue;
             }
             let status = state.local_player.status();
-            let duration_ms = crate::audio::effects::scaled_duration_ms(
-                track.duration_ms,
-                state.local_player.speed(),
-            );
-            let ended = status.finished || status.position_ms >= duration_ms.max(1);
-            let finished = ended || status.position_ms + 1500 >= duration_ms.max(1);
+            let duration_ms = state.local_player.duration_ms();
+            let progress = song_progress(duration_ms, status.position_ms, status.finished);
+            let finished = progress.finished;
             let end = end_of_song(
-                ended,
+                progress.ended,
                 status.finished,
                 current.repeat,
                 current.track.is_some(),
             );
             if status.is_playing && !finished {
-                let remaining = duration_ms.saturating_sub(status.position_ms);
-                if let Some(fade_ms) =
-                    crossfade::fade_for(remaining, state.settings().playback.crossfade_ms)
-                {
+                if let Some(fade_ms) = crossfade::fade_for(
+                    progress.remaining_ms,
+                    state.settings().playback.crossfade_ms,
+                ) {
                     let peeked = local_peek(&state);
                     let decision = crossfade::follow(current.repeat, peeked.is_some());
                     let peeked = match decision {
@@ -440,6 +453,34 @@ mod tests {
             end_of_song(true, true, RepeatMode::One, false),
             EndOfSong::Stop
         );
+    }
+
+    #[test]
+    fn a_speed_change_scales_the_duration_once() {
+        let media_ms = 180_000;
+        let duration_ms = crate::audio::effects::scaled_duration_ms(media_ms, 1.25);
+        assert_eq!(duration_ms, 144_000);
+        assert_ne!(
+            crate::audio::effects::scaled_duration_ms(duration_ms, 1.25),
+            duration_ms
+        );
+        let near = song_progress(duration_ms, 143_000, false);
+        assert!(near.finished);
+        assert!(!near.ended);
+        assert_eq!(near.remaining_ms, 1_000);
+        let at_end = song_progress(duration_ms, 144_000, false);
+        assert!(at_end.finished);
+        assert!(at_end.ended);
+        assert_eq!(at_end.remaining_ms, 0);
+    }
+
+    #[test]
+    fn a_slow_rate_stretches_the_duration_once() {
+        let duration_ms = crate::audio::effects::scaled_duration_ms(180_000, 0.85);
+        assert_eq!(duration_ms, 211_765);
+        let at_end = song_progress(duration_ms, 211_765, false);
+        assert!(at_end.ended);
+        assert!(!song_progress(duration_ms, 210_000, false).ended);
     }
 
     #[test]

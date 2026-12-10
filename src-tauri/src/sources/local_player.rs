@@ -4,6 +4,7 @@ use crate::contract::EffectsSettings;
 use crate::error::{AppError, Result};
 use rodio::Player;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::sync::Arc;
 use std::time::Duration;
@@ -16,8 +17,8 @@ pub struct Status {
 }
 
 enum Command {
-    Play(PathBuf, Sender<bool>),
-    Crossfade(PathBuf, u32, Sender<bool>),
+    Play(PathBuf, u64, Sender<bool>),
+    Crossfade(PathBuf, u64, u32, Sender<bool>),
     Pause,
     Resume,
     Seek(u64),
@@ -31,6 +32,7 @@ pub struct LocalPlayer {
     sender: Sender<Command>,
     effects: Arc<EffectsShared>,
     ended: Arc<tokio::sync::Notify>,
+    media_ms: Arc<AtomicU64>,
 }
 
 #[derive(Default)]
@@ -61,16 +63,19 @@ impl LocalPlayer {
         let (sender, receiver) = std::sync::mpsc::channel();
         let effects = Arc::new(EffectsShared::new());
         let ended = Arc::new(tokio::sync::Notify::new());
+        let media_ms = Arc::new(AtomicU64::new(0));
         let shared = effects.clone();
         let signal = ended.clone();
+        let length = media_ms.clone();
         std::thread::Builder::new()
             .name("noxglow-local-player".into())
-            .spawn(move || run(receiver, shared, signal))
+            .spawn(move || run(receiver, shared, signal, length))
             .ok();
         Self {
             sender,
             effects,
             ended,
+            media_ms,
         }
     }
 
@@ -86,9 +91,13 @@ impl LocalPlayer {
         self.effects.speed()
     }
 
-    pub fn play(&self, path: PathBuf) -> Result<()> {
+    pub fn duration_ms(&self) -> u64 {
+        effects::scaled_duration_ms(self.media_ms.load(Ordering::SeqCst), self.speed())
+    }
+
+    pub fn play(&self, path: PathBuf, media_ms: u64) -> Result<()> {
         let (sender, receiver) = std::sync::mpsc::channel();
-        self.send(Command::Play(path, sender))?;
+        self.send(Command::Play(path, media_ms, sender))?;
         if receiver
             .recv_timeout(Duration::from_millis(2_000))
             .unwrap_or(false)
@@ -98,9 +107,14 @@ impl LocalPlayer {
         Err(AppError::Audio("the local track did not start".into()))
     }
 
-    pub fn crossfade(&self, path: PathBuf, ms: u32) -> Result<bool> {
+    pub fn crossfade(&self, path: PathBuf, media_ms: u64, ms: u32) -> Result<bool> {
         let (sender, receiver) = std::sync::mpsc::channel();
-        self.send(Command::Crossfade(path, crossfade::clamp_ms(ms), sender))?;
+        self.send(Command::Crossfade(
+            path,
+            media_ms,
+            crossfade::clamp_ms(ms),
+            sender,
+        ))?;
         Ok(receiver
             .recv_timeout(Duration::from_millis(2_000))
             .unwrap_or(false))
@@ -147,7 +161,12 @@ impl LocalPlayer {
     }
 }
 
-fn run(receiver: Receiver<Command>, effects: Arc<EffectsShared>, ended: Arc<tokio::sync::Notify>) {
+fn run(
+    receiver: Receiver<Command>,
+    effects: Arc<EffectsShared>,
+    ended: Arc<tokio::sync::Notify>,
+    media_ms: Arc<AtomicU64>,
+) {
     let Ok(output) = rodio::DeviceSinkBuilder::open_default_sink() else {
         tracing::warn!("no default audio output available for local playback");
         return;
@@ -191,12 +210,13 @@ fn run(receiver: Receiver<Command>, effects: Arc<EffectsShared>, ended: Arc<toki
             },
         };
         match command {
-            Command::Play(path, reply) => {
+            Command::Play(path, length, reply) => {
                 fade = None;
                 for deck in &decks {
                     deck.stop();
                 }
                 gain = 1.0;
+                media_ms.store(length, Ordering::SeqCst);
                 let started = append(&decks[active], &path, &effects, volume);
                 if started {
                     watch.start();
@@ -205,9 +225,10 @@ fn run(receiver: Receiver<Command>, effects: Arc<EffectsShared>, ended: Arc<toki
                 }
                 let _ = reply.send(started);
             }
-            Command::Crossfade(path, ms, reply) => {
+            Command::Crossfade(path, length, ms, reply) => {
                 let incoming = 1 - active;
                 decks[incoming].stop();
+                media_ms.store(length, Ordering::SeqCst);
                 let started = append(&decks[incoming], &path, &effects, 0.0);
                 if started {
                     decks[active].set_volume(volume * gain);
