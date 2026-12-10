@@ -1,8 +1,16 @@
 <script lang="ts">
-  import type { Playlist, Track } from "@shared/contract";
+  import type { Playlist, SmartList, SmartRules, Track } from "@shared/contract";
   import { onMount } from "svelte";
   import { flip } from "svelte/animate";
-  import { likedTracks, playTrack } from "@/lib/ipc/client";
+  import {
+    deleteSmartList,
+    likedTracks,
+    playTrack,
+    queueAdd,
+    saveSmartList,
+    smartListTracks,
+    smartLists,
+  } from "@/lib/ipc/client";
   import { glass } from "@/lib/glass/glassAction";
   import { t } from "@/lib/i18n/index.svelte";
   import { nowPlaying } from "@/lib/stores/nowPlaying.svelte";
@@ -81,6 +89,71 @@
     return glass(node, { radius: 26, variant: "menu" });
   }
 
+  let smart = $state<SmartList[]>([]);
+  let smartName = $state("");
+  let smartGenre = $state("");
+  let smartYearFrom = $state("");
+  let smartYearTo = $state("");
+  let smartMinutesFrom = $state("");
+  let smartMinutesTo = $state("");
+  let smartPlays = $state("");
+  let smartNever = $state(false);
+
+  function numberOrNull(value: string): number | null {
+    const parsed = Number(value.trim());
+    return value.trim() !== "" && Number.isFinite(parsed) ? parsed : null;
+  }
+
+  function minutesOrNull(value: string): number | null {
+    const parsed = numberOrNull(value);
+    return parsed === null ? null : Math.round(parsed * 60_000);
+  }
+
+  function smartRules(): SmartRules {
+    return {
+      genre: smartGenre.trim() || null,
+      yearMin: numberOrNull(smartYearFrom),
+      yearMax: numberOrNull(smartYearTo),
+      durationMinMs: minutesOrNull(smartMinutesFrom),
+      durationMaxMs: minutesOrNull(smartMinutesTo),
+      playsMin: numberOrNull(smartPlays),
+      neverPlayed: smartNever,
+    };
+  }
+
+  async function refreshSmart(): Promise<void> {
+    smart = await smartLists().catch(() => smart);
+  }
+
+  async function saveSmart(): Promise<void> {
+    if (!smartName.trim()) return;
+    smart = await saveSmartList({
+      id: `smart:${Date.now()}`,
+      name: smartName.trim(),
+      rules: smartRules(),
+    }).catch(() => smart);
+    smartName = "";
+    smartGenre = "";
+    smartYearFrom = "";
+    smartYearTo = "";
+    smartMinutesFrom = "";
+    smartMinutesTo = "";
+    smartPlays = "";
+    smartNever = false;
+  }
+
+  async function playSmart(list: SmartList): Promise<void> {
+    const tracks = await smartListTracks(list.id).catch(() => []);
+    const [first, ...rest] = tracks;
+    if (!first) return;
+    await playTrack(first);
+    for (const track of rest.slice(0, 300)) await queueAdd(track, false);
+  }
+
+  async function removeSmart(id: string): Promise<void> {
+    smart = await deleteSmartList(id).catch(() => smart);
+  }
+
   $effect(() => {
     void nowPlaying.liked;
     void nowPlaying.track?.id;
@@ -89,7 +162,10 @@
       .catch(() => {});
   });
 
-  onMount(loadPlaylists);
+  onMount(() => {
+    void loadPlaylists();
+    void refreshSmart();
+  });
 </script>
 
 <div class="panel" class:embedded use:surface>
@@ -165,6 +241,45 @@
               <Icon name="close" size={14} />
             </button>
           {/if}
+        </li>
+      {/each}
+    </ul>
+  {/if}
+  <h3 style:--k={4}>{t("smartLists")}</h3>
+  <form class="field" style:--k={4} onsubmit={(event) => (event.preventDefault(), saveSmart())}>
+    <input bind:value={smartName} placeholder={t("smartName")} />
+    <button class="round" type="submit" aria-label={t("save")} disabled={!smartName.trim()}>
+      <Icon name="plus" size={17} />
+    </button>
+  </form>
+  <div class="rules" style:--k={5}>
+    <label class="field"><input bind:value={smartGenre} placeholder={t("smartGenre")} /></label>
+    <label class="field"><input bind:value={smartYearFrom} placeholder={t("smartYearMin")} /></label>
+    <label class="field"><input bind:value={smartYearTo} placeholder={t("smartYearMax")} /></label>
+    <label class="field">
+      <input bind:value={smartMinutesFrom} placeholder={t("smartMinutesMin")} />
+    </label>
+    <label class="field">
+      <input bind:value={smartMinutesTo} placeholder={t("smartMinutesMax")} />
+    </label>
+    <label class="field"><input bind:value={smartPlays} placeholder={t("smartPlaysMin")} /></label>
+  </div>
+  <label class="toggle" style:--k={5}>
+    <input type="checkbox" bind:checked={smartNever} />
+    {t("smartNeverPlayed")}
+  </label>
+  {#if smart.length === 0}
+    <p style:--k={5}>{t("smartEmpty")}</p>
+  {:else}
+    <ul class="lists">
+      {#each smart as list, index (list.id)}
+        <li style:--k={index + 5}>
+          <button class="list-name smart" onclick={() => playSmart(list)}>
+            {list.name} <i>{list.count ?? 0}</i>
+          </button>
+          <button class="ghost danger" onclick={() => removeSmart(list.id)} aria-label={t("delete")}>
+            <Icon name="close" size={14} />
+          </button>
         </li>
       {/each}
     </ul>
@@ -407,6 +522,43 @@
       transform: scale(1.6);
       opacity: 0.6;
     }
+  }
+
+  .rules {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    animation: item-in 440ms var(--ease-out) both;
+    animation-delay: calc(min(var(--k), 14) * 32ms);
+  }
+
+  .rules .field {
+    padding-left: 12px;
+  }
+
+  .toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.72);
+  }
+
+  .toggle input {
+    flex: 0 0 auto;
+    width: 16px;
+    height: 16px;
+    accent-color: var(--np-accent);
+  }
+
+  .list-name.smart {
+    padding: 0;
+    background: transparent;
+    text-align: left;
+  }
+
+  .list-name.smart:hover {
+    color: oklch(from var(--np-accent) 0.86 max(c, 0.12) h);
   }
 
   .lists li {

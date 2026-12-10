@@ -52,6 +52,10 @@ pub fn collect(directory: &Path, depth: usize, out: &mut Vec<PathBuf>) {
 }
 
 pub fn read_track(state: &AppState, path: &Path) -> Option<Track> {
+    read_probed(state, path).map(|probed| probed.0)
+}
+
+pub fn read_probed(state: &AppState, path: &Path) -> Option<(Track, String, Option<i64>)> {
     let tagged = lofty::read_from_path(path).ok()?;
     let tag = tagged.primary_tag().or_else(|| tagged.first_tag());
     let duration_ms = tagged.properties().duration().as_millis() as u64;
@@ -83,16 +87,32 @@ pub fn read_track(state: &AppState, path: &Path) -> Option<Track> {
             .ok()
         })
         .and_then(|file| cache::asset_url(&file));
-    Some(Track {
-        id: format!("local:{}", cache::cache_key(&path.to_string_lossy())),
-        source: SourceId::Local,
-        title,
-        artist,
-        album,
-        artwork_url,
-        duration_ms,
-        explicit: false,
-    })
+    let genre = tag
+        .and_then(|value| value.genre())
+        .map(|value| value.to_string())
+        .unwrap_or_default();
+    let year = tag
+        .and_then(|value| {
+            value
+                .get_string(lofty::tag::ItemKey::Year)
+                .or_else(|| value.get_string(lofty::tag::ItemKey::RecordingDate))
+                .or_else(|| value.get_string(lofty::tag::ItemKey::OriginalReleaseDate))
+        })
+        .and_then(|text| text.chars().take(4).collect::<String>().parse::<i64>().ok());
+    Some((
+        Track {
+            id: format!("local:{}", cache::cache_key(&path.to_string_lossy())),
+            source: SourceId::Local,
+            title,
+            artist,
+            album,
+            artwork_url,
+            duration_ms,
+            explicit: false,
+        },
+        genre,
+        year,
+    ))
 }
 
 pub fn search(state: &AppState, query: &str) -> SearchResult {

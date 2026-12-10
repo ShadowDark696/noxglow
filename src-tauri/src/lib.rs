@@ -31,6 +31,8 @@ use tauri::Manager;
 mod contract_guard;
 mod logs;
 #[cfg(test)]
+pub mod mem;
+#[cfg(test)]
 mod perf_test;
 mod report;
 mod single;
@@ -134,6 +136,10 @@ pub fn run() {
             commands::playlists::import_playlist,
             commands::playlists::export_playlist,
             commands::playlists::playlists_web_sync,
+            commands::smart::smart_lists,
+            commands::smart::smart_list_save,
+            commands::smart::smart_list_delete,
+            commands::smart::smart_list_tracks,
             commands::queue::queue_reorder,
             commands::queue::queue_remove,
             commands::queue::queue_add,

@@ -7,6 +7,7 @@ import type {
   NowPlaying,
   Playlist,
   RepeatMode,
+  SmartList,
   Settings,
   SourceId,
   Sticker,
@@ -41,6 +42,7 @@ const handlers = new Map<keyof EventMap, Set<Handler>>();
 let nowPlaying: NowPlaying = initialNowPlaying();
 let settings: Settings = structuredClone(mockSettings);
 let playlists: Playlist[] = [];
+let smartLists: SmartList[] = [];
 let likedMock: Track[] = [];
 let mockIntegrations: IntegrationsReady = {
   lastfm: false,
@@ -281,6 +283,20 @@ export async function mockInvoke<K extends keyof CommandMap>(
     },
     playlist_import: () => playlists,
     playlists_web_sync: () => playlists,
+    smart_lists: () => smartLists,
+    smart_list_save: () => {
+      const list = input.list as SmartList;
+      smartLists = [
+        ...smartLists.filter((entry) => entry.id !== list.id),
+        { ...list, count: mockTracks.length },
+      ];
+      return smartLists;
+    },
+    smart_list_delete: () => {
+      smartLists = smartLists.filter((entry) => entry.id !== input.id);
+      return smartLists;
+    },
+    smart_list_tracks: () => mockTracks.slice(0, 12),
     import_playlist: () => playlists,
     export_playlist: () => playlists.find((entry) => entry.id === input.playlistId)?.tracks.length ?? 0,
     monitors: () => [

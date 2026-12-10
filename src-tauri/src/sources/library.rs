@@ -42,6 +42,7 @@ struct IndexCounts {
     indexed: usize,
     unchanged: usize,
     added: Vec<Track>,
+    touched: Vec<String>,
     removed: Vec<String>,
     moved: usize,
 }
@@ -151,6 +152,8 @@ pub(crate) fn migrate(connection: &Connection) -> Result<()> {
         ("title_folded", "TEXT NOT NULL DEFAULT ''"),
         ("artist_folded", "TEXT NOT NULL DEFAULT ''"),
         ("album_folded", "TEXT NOT NULL DEFAULT ''"),
+        ("genre", "TEXT NOT NULL DEFAULT ''"),
+        ("year", "INTEGER"),
     ] {
         if !has_column(connection, column) {
             connection.execute_batch(&format!(
@@ -231,11 +234,13 @@ fn upsert(
     size: i64,
     modified_ms: i64,
     track: &Track,
+    genre: &str,
+    year: Option<i64>,
 ) -> Result<()> {
     connection.execute(
         "INSERT INTO local_tracks
-             (id, path, payload, added_at, size, modified_ms, title_folded, artist_folded, album_folded)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+             (id, path, payload, added_at, size, modified_ms, title_folded, artist_folded, album_folded, genre, year)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
          ON CONFLICT(id) DO UPDATE SET
              path = excluded.path,
              payload = excluded.payload,
@@ -243,7 +248,9 @@ fn upsert(
              modified_ms = excluded.modified_ms,
              title_folded = excluded.title_folded,
              artist_folded = excluded.artist_folded,
-             album_folded = excluded.album_folded",
+             album_folded = excluded.album_folded,
+             genre = excluded.genre,
+             year = excluded.year",
         rusqlite::params![
             track.id,
             path.to_string_lossy().to_string(),
@@ -253,17 +260,21 @@ fn upsert(
             modified_ms,
             fold(&track.title),
             fold(&track.artist),
-            fold(&track.album)
+            fold(&track.album),
+            fold(genre),
+            year
         ],
     )?;
     Ok(())
 }
 
+type Probed = (Track, String, Option<i64>);
+
 fn index_paths(
     connection: &Connection,
     paths: &[PathBuf],
     stat: &mut dyn FnMut(&Path) -> Option<(i64, i64)>,
-    read: &mut dyn FnMut(&Path) -> Option<Track>,
+    read: &mut dyn FnMut(&Path) -> Option<Probed>,
 ) -> Result<IndexCounts> {
     let mut counts = IndexCounts::default();
     for path in paths {
@@ -274,12 +285,13 @@ fn index_paths(
             counts.unchanged += 1;
             continue;
         }
-        let Some(track) = read(path) else {
+        let Some((track, genre, year)) = read(path) else {
             continue;
         };
         let is_new = !is_known(connection, &track.id);
-        upsert(connection, path, size, modified_ms, &track)?;
+        upsert(connection, path, size, modified_ms, &track, &genre, year)?;
         counts.indexed += 1;
+        counts.touched.push(track.id.clone());
         if is_new {
             counts.added.push(track);
         }
@@ -324,9 +336,10 @@ pub fn scan_root(state: &AppState, root: &Path) -> Result<ScanSummary> {
         .map(|path| path.to_string_lossy().to_lowercase())
         .collect();
     let mut stat = stamp;
-    let mut read = |path: &Path| local::read_track(state, path);
+    let mut read = |path: &Path| local::read_probed(state, path);
     let counts = index_paths(&transaction, &files, &mut stat, &mut read)?;
     let removed = prune_under(&transaction, root, &seen)?;
+    crate::playlists::smart::apply_changes(&transaction, &counts.touched, &removed)?;
     transaction.commit()?;
     tracing::info!(
         indexed = counts.indexed,
@@ -429,7 +442,7 @@ fn apply_plan(
     connection: &Connection,
     jobs: &[Job],
     stat: &mut dyn FnMut(&Path) -> Option<(i64, i64)>,
-    read: &mut dyn FnMut(&Path) -> Option<Track>,
+    read: &mut dyn FnMut(&Path) -> Option<Probed>,
     walk: &mut dyn FnMut(&Path, &mut Vec<PathBuf>),
 ) -> Result<IndexCounts> {
     let mut counts = IndexCounts::default();
@@ -449,6 +462,7 @@ fn apply_plan(
                 counts.indexed += here.indexed;
                 counts.unchanged += here.unchanged;
                 counts.added.extend(here.added);
+                counts.touched.extend(here.touched);
             }
         }
     }
@@ -473,9 +487,10 @@ fn apply_events(state: &AppState, events: &[(EventKind, Vec<PathBuf>)]) -> Resul
     let transaction = connection.transaction()?;
     migrate(&transaction)?;
     let mut stat = stamp;
-    let mut read = |path: &Path| local::read_track(state, path);
+    let mut read = |path: &Path| local::read_probed(state, path);
     let mut walk = |path: &Path, out: &mut Vec<PathBuf>| local::collect(path, 0, out);
     let counts = apply_plan(&transaction, &jobs, &mut stat, &mut read, &mut walk)?;
+    crate::playlists::smart::apply_changes(&transaction, &counts.touched, &counts.removed)?;
     transaction.commit()?;
     tracing::info!(
         indexed = counts.indexed,
@@ -656,6 +671,8 @@ mod tests {
             10,
             20,
             &track,
+            "pop",
+            Some(2001),
         )
         .expect("upsert");
     }
@@ -800,11 +817,15 @@ mod tests {
         let mut stat = |_path: &Path| Some((100, 5));
         let mut read = |path: &Path| {
             reads.set(reads.get() + 1);
-            Some(track(
-                &format!("local:{}", path.display()),
-                "Song",
-                "Artist",
-                "Album",
+            Some((
+                track(
+                    &format!("local:{}", path.display()),
+                    "Song",
+                    "Artist",
+                    "Album",
+                ),
+                String::new(),
+                None,
             ))
         };
         let first = index_paths(&connection, &paths, &mut stat, &mut read).expect("first");
@@ -829,7 +850,11 @@ mod tests {
         let mut stat = |_path: &Path| Some((size.get(), size.get()));
         let mut read = |_path: &Path| {
             reads.set(reads.get() + 1);
-            Some(track("local:a", "Song", "Artist", "Album"))
+            Some((
+                track("local:a", "Song", "Artist", "Album"),
+                String::new(),
+                None,
+            ))
         };
         index_paths(
             &connection,
@@ -857,7 +882,13 @@ mod tests {
                 None
             }
         };
-        let mut read = |_path: &Path| Some(track("local:a", "Song", "Artist", "Album"));
+        let mut read = |_path: &Path| {
+            Some((
+                track("local:a", "Song", "Artist", "Album"),
+                String::new(),
+                None,
+            ))
+        };
         index_paths(
             &connection,
             std::slice::from_ref(&from),
@@ -909,6 +940,8 @@ mod tests {
                 1,
                 1,
                 &track(id, "Song", "Artist", "Album"),
+                "pop",
+                Some(1999),
             )
             .expect("insert");
         }
@@ -918,6 +951,8 @@ mod tests {
             1,
             1,
             &track("local:c", "Song", "Artist", "Album"),
+            "pop",
+            Some(1999),
         )
         .expect("insert");
         let removed = drop_tree(&connection, root).expect("drop");
@@ -1062,11 +1097,15 @@ mod tests {
                 .file_stem()
                 .map(|value| value.to_string_lossy().to_string())
                 .unwrap_or_default();
-            Some(track(
-                &format!("local:{index}"),
-                &name,
-                &format!("Artist {:03}", index % 400),
-                &format!("Album {:03}", index % 40),
+            Some((
+                track(
+                    &format!("local:{index}"),
+                    &name,
+                    &format!("Artist {:03}", index % 400),
+                    &format!("Album {:03}", index % 40),
+                ),
+                ["pop", "rock", "jazz", "ambient", "metal"][index % 5].into(),
+                Some(1970 + (index % 50) as i64),
             ))
         };
 

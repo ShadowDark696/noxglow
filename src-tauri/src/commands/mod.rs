@@ -14,6 +14,7 @@ pub mod remote;
 pub mod reveal;
 pub mod search;
 pub mod settings;
+pub mod smart;
 pub mod stickers;
 pub mod system;
 pub mod tv;

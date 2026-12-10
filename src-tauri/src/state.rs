@@ -42,6 +42,7 @@ impl AppState {
         std::fs::create_dir_all(&data_dir)?;
         let db_path = data_dir.join("noxglow.db");
         crate::playlists::store::init(&db_path)?;
+        crate::playlists::smart::init(&db_path)?;
         crate::lyrics::cache::init(&db_path)?;
         let settings = crate::settings::load(&config_dir)?;
         let local_player = crate::sources::local_player::LocalPlayer::start();
