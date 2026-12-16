@@ -385,9 +385,15 @@ pub fn spawn_monitor(app: AppHandle) {
                     }
                 }
             }
+            if finished
+                && end == EndOfSong::Restart
+                && play_local(&app, &state, track, None).is_ok()
+            {
+                continue;
+            }
             let mut updated = current.clone();
             updated.position_ms = status.position_ms;
-            updated.is_playing = status.is_playing && !finished;
+            updated.is_playing = status.is_playing;
             updated.updated_at = now_ms();
             if let Ok(mut slot) = state.now_playing.write() {
                 *slot = updated.clone();
@@ -396,15 +402,10 @@ pub fn spawn_monitor(app: AppHandle) {
                 entry.duration_ms = duration_ms;
             }
             events::emit(&app, Event::NowPlaying(updated));
-            if finished {
-                if end == EndOfSong::Restart && play_local(&app, &state, track, None).is_ok() {
-                    continue;
-                }
-                if end != EndOfSong::Keep {
-                    state
-                        .local_active
-                        .store(false, std::sync::atomic::Ordering::SeqCst);
-                }
+            if finished && end != EndOfSong::Keep {
+                state
+                    .local_active
+                    .store(false, std::sync::atomic::Ordering::SeqCst);
             }
         }
     });
@@ -452,6 +453,18 @@ mod tests {
         assert_eq!(
             end_of_song(true, true, RepeatMode::One, false),
             EndOfSong::Stop
+        );
+    }
+
+    #[test]
+    fn repeat_one_restarts_when_the_position_reaches_the_end_before_the_deck_empties() {
+        assert_eq!(
+            end_of_song(true, false, RepeatMode::One, true),
+            EndOfSong::Restart
+        );
+        assert_eq!(
+            end_of_song(true, false, RepeatMode::Off, true),
+            EndOfSong::Keep
         );
     }
 
