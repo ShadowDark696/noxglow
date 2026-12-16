@@ -12,20 +12,17 @@ pub mod offline;
 use crate::contract::BeatFrame;
 use crate::events::{self, Event};
 use crate::state::AppState;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tauri::{AppHandle, Manager};
 
 pub fn spawn(app: AppHandle) {
     let latest = Arc::new(Mutex::new(BeatFrame::default()));
-    let paused = match capture::start(latest.clone()) {
-        Ok(handle) => handle.paused,
-        Err(error) => {
-            tracing::warn!(%error, "beat capture unavailable");
-            Arc::new(std::sync::atomic::AtomicBool::new(true))
-        }
-    };
+    let paused = Arc::new(AtomicBool::new(true));
+    if let Err(error) = capture::start(latest.clone(), paused.clone()) {
+        tracing::warn!(%error, "beat capture unavailable");
+    }
     tokio::spawn(async move {
         loop {
             let state = app.state::<Arc<AppState>>();

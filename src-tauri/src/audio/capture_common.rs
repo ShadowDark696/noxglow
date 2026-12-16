@@ -21,6 +21,22 @@ pub(crate) fn run_was_healthy(uptime_ms: u64) -> bool {
     uptime_ms >= HEALTHY_RUN_MS
 }
 
+#[derive(Default)]
+pub(crate) struct Backoff {
+    failures: u32,
+}
+
+impl Backoff {
+    pub(crate) fn delay_ms(&mut self, uptime_ms: u64) -> u64 {
+        if run_was_healthy(uptime_ms) {
+            self.failures = 0;
+        }
+        let delay = restart_delay_ms(self.failures);
+        self.failures = self.failures.saturating_add(1);
+        delay
+    }
+}
+
 pub(crate) fn stalled(last_sample_ms: u64, now_ms: u64, streaming: bool, paused: bool) -> bool {
     streaming && !paused && now_ms.saturating_sub(last_sample_ms) >= STALL_LIMIT_MS
 }
@@ -168,6 +184,23 @@ mod tests {
         assert!(!run_was_healthy(29_999));
         assert!(run_was_healthy(30_000));
         assert!(run_was_healthy(120_000));
+    }
+
+    #[test]
+    fn backoff_climbs_to_thirty_seconds_and_stays_there() {
+        let mut backoff = Backoff::default();
+        let delays: Vec<u64> = (0..7).map(|_| backoff.delay_ms(1_000)).collect();
+        assert_eq!(delays, vec![2000, 4000, 8000, 16000, 30000, 30000, 30000]);
+    }
+
+    #[test]
+    fn a_healthy_run_resets_the_backoff() {
+        let mut backoff = Backoff::default();
+        for _ in 0..5 {
+            backoff.delay_ms(1_000);
+        }
+        assert_eq!(backoff.delay_ms(30_000), 2000);
+        assert_eq!(backoff.delay_ms(1_000), 4000);
     }
 
     #[test]

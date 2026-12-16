@@ -64,16 +64,16 @@ pub struct CaptureHandle {
 }
 
 #[cfg(target_os = "windows")]
-pub fn start(latest: Arc<Mutex<BeatFrame>>) -> Result<CaptureHandle> {
-    windows::start(latest)
+pub fn start(latest: Arc<Mutex<BeatFrame>>, paused: Arc<AtomicBool>) -> Result<CaptureHandle> {
+    windows::start(latest, paused)
 }
 
 #[cfg(target_os = "linux")]
-pub fn start(latest: Arc<Mutex<BeatFrame>>) -> Result<CaptureHandle> {
-    linux::start(latest)
+pub fn start(latest: Arc<Mutex<BeatFrame>>, paused: Arc<AtomicBool>) -> Result<CaptureHandle> {
+    linux::start(latest, paused)
 }
 
 #[cfg(target_os = "macos")]
-pub fn start(latest: Arc<Mutex<BeatFrame>>) -> Result<CaptureHandle> {
-    macos::start(latest)
+pub fn start(latest: Arc<Mutex<BeatFrame>>, paused: Arc<AtomicBool>) -> Result<CaptureHandle> {
+    macos::start(latest, paused)
 }

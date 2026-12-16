@@ -1,6 +1,5 @@
 use super::common::{
-    next_step, now_ms, push_frames, restart_delay_ms, run_was_healthy, stalled, to_mono,
-    CaptureStep, IDLE_POLL_MS,
+    next_step, now_ms, push_frames, stalled, to_mono, Backoff, CaptureStep, IDLE_POLL_MS,
 };
 use super::{tap_limit, CaptureHandle, RECORD_TAP};
 use crate::audio::analyzer::Analyzer;
@@ -9,17 +8,16 @@ use crate::error::{AppError, Result};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-pub fn start(latest: Arc<Mutex<BeatFrame>>) -> Result<CaptureHandle> {
+pub fn start(latest: Arc<Mutex<BeatFrame>>, paused: Arc<AtomicBool>) -> Result<CaptureHandle> {
     use std::sync::mpsc;
 
-    let paused = Arc::new(AtomicBool::new(true));
     let (ready_tx, ready_rx) = mpsc::channel::<std::result::Result<(), String>>();
     let flag = paused.clone();
     std::thread::Builder::new()
         .name("noxglow-loopback".into())
         .spawn(move || {
             let mut reported = false;
-            let mut failures = 0u32;
+            let mut backoff = Backoff::default();
             loop {
                 let began = std::time::Instant::now();
                 match run_loopback(&latest, &flag, &ready_tx, &mut reported) {
@@ -29,11 +27,7 @@ pub fn start(latest: Arc<Mutex<BeatFrame>>) -> Result<CaptureHandle> {
                             let _ = ready_tx.send(Err(error.to_string()));
                             reported = true;
                         }
-                        if run_was_healthy(began.elapsed().as_millis() as u64) {
-                            failures = 0;
-                        }
-                        let delay = restart_delay_ms(failures);
-                        failures = failures.saturating_add(1);
+                        let delay = backoff.delay_ms(began.elapsed().as_millis() as u64);
                         tracing::warn!(%error, delay_ms = delay, "loopback capture restarting");
                         std::thread::sleep(std::time::Duration::from_millis(delay));
                     }

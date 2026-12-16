@@ -1,6 +1,6 @@
 use super::common::{
-    next_step, now_ms, push_frames, restart_delay_ms, run_was_healthy, stalled, to_mono,
-    usable_bytes, CaptureStep, IDLE_POLL_MS,
+    next_step, now_ms, push_frames, stalled, to_mono, usable_bytes, Backoff, CaptureStep,
+    IDLE_POLL_MS,
 };
 use super::{system_tap_open, tap_limit, CaptureHandle, RECORD_TAP};
 use crate::audio::analyzer::Analyzer;
@@ -21,17 +21,16 @@ pub(crate) fn app_tap_active() -> bool {
     APP_TAP_ACTIVE.load(Ordering::Relaxed)
 }
 
-pub fn start(latest: Arc<Mutex<BeatFrame>>) -> Result<CaptureHandle> {
+pub fn start(latest: Arc<Mutex<BeatFrame>>, paused: Arc<AtomicBool>) -> Result<CaptureHandle> {
     use std::sync::mpsc;
 
-    let paused = Arc::new(AtomicBool::new(true));
     let (ready_tx, ready_rx) = mpsc::channel::<std::result::Result<(), String>>();
     let flag = paused.clone();
     std::thread::Builder::new()
         .name("noxglow-pipewire".into())
         .spawn(move || {
             let mut reported = false;
-            let mut failures = 0u32;
+            let mut backoff = Backoff::default();
             loop {
                 let began = std::time::Instant::now();
                 match run_capture(&latest, &flag, &ready_tx, &mut reported) {
@@ -41,11 +40,7 @@ pub fn start(latest: Arc<Mutex<BeatFrame>>) -> Result<CaptureHandle> {
                             let _ = ready_tx.send(Err(error.to_string()));
                             reported = true;
                         }
-                        if run_was_healthy(began.elapsed().as_millis() as u64) {
-                            failures = 0;
-                        }
-                        let delay = restart_delay_ms(failures);
-                        failures = failures.saturating_add(1);
+                        let delay = backoff.delay_ms(began.elapsed().as_millis() as u64);
                         tracing::warn!(%error, delay_ms = delay, "pipewire capture restarting");
                         std::thread::sleep(Duration::from_millis(delay));
                     }
