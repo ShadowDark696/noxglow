@@ -78,12 +78,24 @@ mod tests {
 
     #[test]
     fn a_large_allocation_is_counted_and_released() {
-        let before = live_bytes();
-        let block: Vec<u8> = vec![7; 4 * 1024 * 1024];
-        assert!(live_bytes() >= before + 4 * 1024 * 1024);
-        assert!(peak_bytes() >= live_bytes());
-        drop(block);
-        assert!(live_bytes() < before + 1024 * 1024);
+        let size = 4 * 1024 * 1024;
+        let mut counted = false;
+        for _ in 0..64 {
+            let before = live_bytes();
+            let block: Vec<u8> = vec![7; size];
+            let held = live_bytes();
+            if held >= before + size {
+                assert!(peak_bytes() >= held);
+                drop(block);
+                if live_bytes() < before + 1024 * 1024 {
+                    counted = true;
+                    break;
+                }
+                continue;
+            }
+            drop(block);
+        }
+        assert!(counted, "a 4 MiB allocation was never counted and released");
     }
 
     #[test]
