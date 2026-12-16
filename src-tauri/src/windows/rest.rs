@@ -42,16 +42,19 @@ pub fn is_parked() -> bool {
 
 pub fn wake_now(app: &AppHandle) {
     KICKED.store(true, Ordering::Relaxed);
-    if PARKED.swap(false, Ordering::Relaxed) {
-        wake(app);
-        let again = app.clone();
-        tauri::async_runtime::spawn(async move {
-            tokio::time::sleep(RETRY_WAKE).await;
-            if !is_parked() {
-                events::on_main(&again, wake);
-            }
-        });
-    }
+    PARKED.store(false, Ordering::Relaxed);
+    wake_with_retry(app);
+}
+
+fn wake_with_retry(app: &AppHandle) {
+    events::on_main(app, wake);
+    let again = app.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(RETRY_WAKE).await;
+        if !is_parked() {
+            events::on_main(&again, wake);
+        }
+    });
 }
 
 fn saver_of(state: &AppState) -> MemorySaver {
@@ -70,8 +73,10 @@ pub fn spawn(app: AppHandle) {
             tokio::time::sleep(POLL).await;
             let state = app.state::<Arc<AppState>>();
             let playing = state.is_playing();
-            if KICKED.swap(false, Ordering::Relaxed) {
+            let kicked = KICKED.swap(false, Ordering::Relaxed);
+            if kicked {
                 parked = None;
+                PARKED.store(false, Ordering::Relaxed);
                 quiet_since = Instant::now();
             }
             if playing {
@@ -86,16 +91,13 @@ pub fn spawn(app: AppHandle) {
                 Step::Wake => {
                     parked = None;
                     PARKED.store(false, Ordering::Relaxed);
-                    events::on_main(&app, wake);
-                    let again = app.clone();
-                    tokio::spawn(async move {
-                        tokio::time::sleep(RETRY_WAKE).await;
-                        if !is_parked() {
-                            events::on_main(&again, wake);
-                        }
-                    });
+                    wake_with_retry(&app);
                 }
-                Step::Stay => {}
+                Step::Stay => {
+                    if kicked {
+                        wake_with_retry(&app);
+                    }
+                }
             }
         }
     });
@@ -229,6 +231,39 @@ mod tests {
                 LONG
             ),
             Step::Stay
+        );
+    }
+
+    #[test]
+    fn lowering_the_saver_while_resting_parks_at_the_softer_level() {
+        assert_eq!(
+            next_step(MemorySaver::Balanced, false, Some(MemorySaver::Max), LONG),
+            Step::Park(MemorySaver::Balanced)
+        );
+    }
+
+    #[test]
+    fn turning_the_saver_off_while_resting_wakes_at_once() {
+        assert_eq!(
+            next_step(MemorySaver::Off, false, Some(MemorySaver::Balanced), LONG),
+            Step::Wake
+        );
+        assert_eq!(
+            next_step(
+                MemorySaver::Off,
+                false,
+                Some(MemorySaver::Max),
+                Duration::ZERO
+            ),
+            Step::Wake
+        );
+    }
+
+    #[test]
+    fn playing_wakes_windows_even_when_the_saver_gets_stricter() {
+        assert_eq!(
+            next_step(MemorySaver::Max, true, Some(MemorySaver::Balanced), LONG),
+            Step::Wake
         );
     }
 }
