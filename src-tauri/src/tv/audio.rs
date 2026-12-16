@@ -98,12 +98,29 @@ pub(super) async fn stream(State(tv): State<Tv>, Query(auth): Query<Auth>) -> Re
 mod tests {
     use super::*;
 
+    fn sample(pcm: &[u8], index: usize) -> i16 {
+        i16::from_le_bytes([pcm[index * 2], pcm[index * 2 + 1]])
+    }
+
     #[test]
     fn header_describes_stereo_pcm16() {
         let header = wav_header();
         assert_eq!(header.len(), 44);
         assert_eq!(&header[22..24], &2u16.to_le_bytes());
         assert_eq!(&header[34..36], &16u16.to_le_bytes());
+    }
+
+    #[test]
+    fn the_header_announces_the_format_it_streams() {
+        let header = wav_header();
+        assert_eq!(&header[0..4], b"RIFF");
+        assert_eq!(&header[8..16], b"WAVEfmt ");
+        assert_eq!(&header[16..20], &16u32.to_le_bytes());
+        assert_eq!(&header[20..22], &1u16.to_le_bytes());
+        assert_eq!(&header[24..28], &SAMPLE_RATE.to_le_bytes());
+        assert_eq!(&header[28..32], &(SAMPLE_RATE * 4).to_le_bytes());
+        assert_eq!(&header[32..34], &4u16.to_le_bytes());
+        assert_eq!(&header[36..40], b"data");
     }
 
     #[test]
@@ -116,5 +133,41 @@ mod tests {
             pcm,
             [i16::MAX.to_le_bytes(), (-i16::MAX).to_le_bytes()].concat()
         );
+    }
+
+    #[test]
+    fn a_mono_frame_is_copied_to_both_sides() {
+        let pcm = to_pcm16(&0.5f32.to_le_bytes(), 4);
+        assert_eq!(sample(&pcm, 0), sample(&pcm, 1));
+        assert_eq!(sample(&pcm, 0), (0.5 * i16::MAX as f32) as i16);
+    }
+
+    #[test]
+    fn a_cut_frame_is_never_half_sent() {
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(&0.1f32.to_le_bytes());
+        bytes.extend_from_slice(&0.2f32.to_le_bytes());
+        bytes.extend_from_slice(&0.3f32.to_le_bytes());
+        assert_eq!(to_pcm16(&bytes, 8).len(), 4);
+    }
+
+    #[test]
+    fn silence_stays_silent() {
+        let pcm = to_pcm16(&[0u8; 16], 8);
+        assert!(pcm.iter().all(|byte| *byte == 0));
+        assert_eq!(pcm.len(), 8);
+    }
+
+    #[test]
+    fn nothing_is_sent_without_a_listener() {
+        assert!(!is_listening());
+        push(&[0u8; 64], 8);
+        assert!(!is_listening());
+    }
+
+    #[test]
+    fn a_frame_too_small_to_read_is_skipped() {
+        push(&[0u8; 64], 2);
+        assert!(!is_listening());
     }
 }

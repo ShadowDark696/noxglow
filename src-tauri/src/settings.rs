@@ -273,6 +273,128 @@ mod tests {
     }
 
     #[test]
+    fn a_missing_file_starts_from_the_defaults() {
+        let dir = temp_dir("missing");
+        let settings = load(&dir).unwrap();
+        assert!(settings.edge.enabled);
+        assert_eq!(settings.version, SETTINGS_VERSION);
+        assert!(dir.join("settings.json").exists());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn saved_settings_come_back() {
+        let dir = temp_dir("round");
+        let mut settings = Settings::default();
+        settings.clock.format24h = false;
+        settings.edge.thickness = 33.0;
+        save(&dir, &settings).unwrap();
+        let loaded = load(&dir).unwrap();
+        assert!(!loaded.clock.format24h);
+        assert_eq!(loaded.edge.thickness, 33.0);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn saving_leaves_no_temporary_file() {
+        let dir = temp_dir("temporary");
+        save(&dir, &Settings::default()).unwrap();
+        assert!(dir.join("settings.json").exists());
+        assert!(!dir.join("settings.json.tmp").exists());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn an_unknown_group_is_ignored() {
+        let dir = temp_dir("unknown");
+        let raw = serde_json::json!({
+            "version": SETTINGS_VERSION,
+            "mystery": { "a": 1 },
+            "clock": { "font": "oswald" }
+        });
+        std::fs::write(dir.join("settings.json"), raw.to_string()).unwrap();
+        let settings = load(&dir).unwrap();
+        assert_eq!(settings.clock.font, "oswald");
+        assert!(!dir.join(BACKUP_NAME).exists());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_file_without_a_version_is_migrated_from_the_first_one() {
+        let dir = temp_dir("no-version");
+        let raw = serde_json::json!({ "wallpaperVideo": "C:/videos/fondo.mp4" });
+        std::fs::write(dir.join("settings.json"), raw.to_string()).unwrap();
+        let settings = load(&dir).unwrap();
+        assert_eq!(
+            settings.wallpaper.custom_video.as_deref(),
+            Some("C:/videos/fondo.mp4")
+        );
+        assert_eq!(settings.version, SETTINGS_VERSION);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_null_version_counts_as_the_first_one() {
+        let dir = temp_dir("null-version");
+        let raw = serde_json::json!({ "version": null, "glassBlur": 12.0 });
+        std::fs::write(dir.join("settings.json"), raw.to_string()).unwrap();
+        let settings = load(&dir).unwrap();
+        assert_eq!(settings.glass.blur, 12.0);
+        assert_eq!(settings.version, SETTINGS_VERSION);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_version_that_is_not_a_number_counts_as_the_first_one() {
+        let dir = temp_dir("text-version");
+        let raw = serde_json::json!({ "version": "dos", "glassBlur": 5.0 });
+        std::fs::write(dir.join("settings.json"), raw.to_string()).unwrap();
+        let settings = load(&dir).unwrap();
+        assert_eq!(settings.glass.blur, 5.0);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn migrating_an_up_to_date_file_changes_nothing() {
+        let mut value = serde_json::json!({
+            "version": SETTINGS_VERSION,
+            "clock": { "font": "bebas" }
+        });
+        let before = value.clone();
+        migrate(&mut value, SETTINGS_VERSION);
+        assert_eq!(value, before);
+    }
+
+    #[test]
+    fn a_bom_and_a_trailing_newline_are_tolerated() {
+        let dir = temp_dir("bom");
+        let raw = format!(
+            "\u{feff}{}\n",
+            serde_json::json!({ "version": SETTINGS_VERSION, "clock": { "font": "bebas" } })
+        );
+        std::fs::write(dir.join("settings.json"), raw).unwrap();
+        let settings = load(&dir).unwrap();
+        assert_eq!(settings.clock.font, "bebas");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_patch_with_an_unknown_key_is_ignored() {
+        let mut settings = Settings::default();
+        let patch = serde_json::json!({ "mystery": 3, "clock": { "font": "oswald" } });
+        apply_patch(&mut settings, patch).unwrap();
+        assert_eq!(settings.clock.font, "oswald");
+    }
+
+    #[test]
+    fn a_patch_with_the_wrong_type_is_refused() {
+        let mut settings = Settings::default();
+        let patch = serde_json::json!({ "clock": { "format24h": "yes" } });
+        assert!(apply_patch(&mut settings, patch).is_err());
+        assert!(settings.clock.format24h);
+    }
+
+    #[test]
     fn merge_replaces_arrays() {
         let mut base = serde_json::json!({ "colors": ["a", "b"] });
         let patch = serde_json::json!({ "colors": ["c"] });

@@ -392,6 +392,76 @@ mod tests {
     }
 
     #[test]
+    fn tunnel_names_must_be_short_lowercase_labels() {
+        assert!(is_tunnel_host("a.trycloudflare.com"));
+        assert!(is_tunnel_host("dry-dawn-1234.trycloudflare.com"));
+        assert!(!is_tunnel_host("Dry-Dawn.trycloudflare.com"));
+        assert!(!is_tunnel_host("-dawn.trycloudflare.com"));
+        assert!(!is_tunnel_host("dry.dawn.trycloudflare.com"));
+        assert!(!is_tunnel_host("dry dawn.trycloudflare.com"));
+        assert!(is_tunnel_host("api2.trycloudflare.com"));
+    }
+
+    #[test]
+    fn very_long_tunnel_names_are_rejected() {
+        let longest = format!("{}.trycloudflare.com", "a".repeat(63));
+        let longer = format!("{}.trycloudflare.com", "a".repeat(64));
+        assert!(is_tunnel_host(&longest));
+        assert!(!is_tunnel_host(&longer));
+    }
+
+    #[test]
+    fn the_first_real_link_in_the_log_wins() {
+        let line = "INF | https://one.trycloudflare.com/ https://two.trycloudflare.com";
+        assert_eq!(tunnel_host(line), Some("one.trycloudflare.com".into()));
+    }
+
+    #[test]
+    fn a_plain_http_link_is_not_secure_enough() {
+        assert_eq!(tunnel_host("http://one.trycloudflare.com"), None);
+    }
+
+    #[test]
+    fn a_trailing_slash_is_trimmed() {
+        assert_eq!(
+            tunnel_host("https://one.trycloudflare.com/"),
+            Some("one.trycloudflare.com".into())
+        );
+    }
+
+    #[test]
+    fn only_native_programs_are_accepted() {
+        if cfg!(windows) {
+            assert!(looks_runnable(b"MZ\x90\x00"));
+            assert!(!looks_runnable(b"\x7fELF"));
+        } else {
+            assert!(looks_runnable(b"\x7fELF"));
+            assert!(!looks_runnable(b"MZ"));
+        }
+        assert!(!looks_runnable(b""));
+        assert!(!looks_runnable(b"<html>"));
+    }
+
+    #[test]
+    fn the_binary_has_a_platform_name() {
+        let expected = if cfg!(windows) {
+            "cloudflared.exe"
+        } else {
+            "cloudflared"
+        };
+        assert_eq!(file_name(), expected);
+    }
+
+    #[test]
+    fn attempts_are_bounded_and_back_off() {
+        assert_eq!(MAX_ATTEMPTS, 6);
+        assert!(retry_delay(0) < retry_delay(1));
+        assert!(retry_delay(1) < retry_delay(2));
+        assert_eq!(retry_delay(5).as_secs(), 30);
+        assert_eq!(retry_delay(99).as_secs(), 30);
+    }
+
+    #[test]
     fn the_link_is_read_from_the_banner() {
         let line = "2026-11-30T05:00:00Z INF |  https://quiet-river-sun.trycloudflare.com                 |";
         assert_eq!(

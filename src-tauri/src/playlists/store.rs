@@ -308,4 +308,93 @@ mod tests {
         assert!(list_in(&connection).unwrap().is_empty());
         assert!(tracks_in(&connection, "a").unwrap().is_empty());
     }
+
+    #[test]
+    fn the_schema_can_be_created_twice() {
+        let connection = memory();
+        init_schema(&connection).expect("second time");
+        assert!(has_schema(&connection));
+    }
+
+    #[test]
+    fn a_new_database_has_no_version_and_no_schema() {
+        let connection = Connection::open_in_memory().expect("memory");
+        assert_eq!(schema_version(&connection), 0);
+        assert!(!has_schema(&connection));
+    }
+
+    #[test]
+    fn the_version_is_read_back() {
+        let connection = memory();
+        connection
+            .execute_batch(&format!("PRAGMA user_version = {SCHEMA_VERSION}"))
+            .expect("version");
+        assert_eq!(schema_version(&connection), SCHEMA_VERSION);
+    }
+
+    #[test]
+    fn newer_playlists_come_first() {
+        let mut connection = memory();
+        save_in(&mut connection, &playlist("old", &["one"])).unwrap();
+        save_in(&mut connection, &playlist("new", &["two"])).unwrap();
+        connection
+            .execute(
+                "UPDATE playlists SET created_at = CASE id WHEN 'old' THEN 10 ELSE 20 END",
+                [],
+            )
+            .unwrap();
+        let ids: Vec<String> = list_in(&connection)
+            .unwrap()
+            .into_iter()
+            .map(|entry| entry.id)
+            .collect();
+        assert_eq!(ids, ["new", "old"]);
+    }
+
+    #[test]
+    fn a_broken_track_payload_is_skipped() {
+        let mut connection = memory();
+        save_in(&mut connection, &playlist("a", &["one"])).unwrap();
+        connection
+            .execute(
+                "INSERT INTO playlist_tracks (playlist_id, position, payload) VALUES ('a', 99, 'not json')",
+                [],
+            )
+            .unwrap();
+        let tracks = tracks_in(&connection, "a").unwrap();
+        assert_eq!(tracks.len(), 1);
+        assert_eq!(tracks[0].title, "one");
+    }
+
+    #[test]
+    fn deleting_an_unknown_playlist_does_nothing() {
+        let connection = memory();
+        delete_in(&connection, "never-there").expect("noop");
+        assert!(list_in(&connection).unwrap().is_empty());
+    }
+
+    #[test]
+    fn web_playlists_are_listed_as_read_only() {
+        let connection = memory();
+        let mut web = playlist("web:ytmusic:PL1", &["one"]);
+        web.read_only = true;
+        connection
+            .execute(
+                "INSERT INTO playlists (id, name, cover_url, created_at) VALUES (?1, ?2, NULL, 1)",
+                rusqlite::params![web.id, web.name],
+            )
+            .unwrap();
+        let listed = list_in(&connection).unwrap();
+        assert!(listed[0].read_only);
+        assert!(ensure_writable(&listed[0].id).is_err());
+    }
+
+    #[test]
+    fn a_playlist_without_tracks_lists_empty() {
+        let mut connection = memory();
+        save_in(&mut connection, &playlist("a", &[])).unwrap();
+        let listed = list_in(&connection).unwrap();
+        assert_eq!(listed.len(), 1);
+        assert!(listed[0].tracks.is_empty());
+    }
 }

@@ -5,10 +5,44 @@ use std::sync::Arc;
 use std::time::Duration;
 use tauri::{AppHandle, Manager};
 
+#[derive(Default)]
+struct Attention {
+    last: Option<PowerState>,
+    pending: Option<PowerState>,
+}
+
+struct Change {
+    state: PowerState,
+    windows: bool,
+}
+
+impl Attention {
+    fn step(&mut self, current: PowerState) -> Option<Change> {
+        if self.last == Some(current) {
+            self.pending = None;
+            return None;
+        }
+        let entering_fullscreen =
+            current.fullscreen_app && !self.last.is_some_and(|last| last.fullscreen_app);
+        if entering_fullscreen && self.pending != Some(current) {
+            self.pending = Some(current);
+            return None;
+        }
+        self.pending = None;
+        let windows = self.last.is_none_or(|last| {
+            last.fullscreen_app != current.fullscreen_app || last.away != current.away
+        });
+        self.last = Some(current);
+        Some(Change {
+            state: current,
+            windows,
+        })
+    }
+}
+
 pub fn spawn(app: AppHandle) {
     tokio::spawn(async move {
-        let mut last: Option<PowerState> = None;
-        let mut pending: Option<PowerState> = None;
+        let mut attention = Attention::default();
         loop {
             let idle = {
                 let state = app.state::<Arc<AppState>>();
@@ -26,28 +60,17 @@ pub fn spawn(app: AppHandle) {
                 current.away = rest_after_idle(&app)
                     .is_some_and(|millis| idle_millis().is_some_and(|idle| idle >= millis));
             }
-            if last == Some(current) {
-                pending = None;
+            let Some(change) = attention.step(current) else {
                 continue;
-            }
-            let entering_fullscreen =
-                current.fullscreen_app && !last.map(|value| value.fullscreen_app).unwrap_or(false);
-            if entering_fullscreen && pending != Some(current) {
-                pending = Some(current);
-                continue;
-            }
-            pending = None;
-            let windows_changed = last.is_none_or(|previous| {
-                previous.fullscreen_app != current.fullscreen_app || previous.away != current.away
-            });
-            last = Some(current);
+            };
+            let current = change.state;
             tracing::debug!(
                 on_battery = current.on_battery,
                 fullscreen = current.fullscreen_app,
                 "power state change"
             );
             events::emit(&app, Event::Power(current));
-            if windows_changed {
+            if change.windows {
                 events::on_main(&app, move |main| apply(main, current));
             }
         }
@@ -203,4 +226,98 @@ fn is_shell_window(window: windows::Win32::Foundation::HWND) -> bool {
 #[cfg(not(target_os = "windows"))]
 fn snapshot() -> PowerState {
     PowerState::default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn state(on_battery: bool, fullscreen_app: bool, away: bool) -> PowerState {
+        PowerState {
+            on_battery,
+            fullscreen_app,
+            energy_saver: false,
+            away,
+            desktop_front: true,
+        }
+    }
+
+    #[test]
+    fn a_steady_state_is_reported_once() {
+        let mut attention = Attention::default();
+        let first = attention.step(state(true, false, false)).expect("first");
+        assert!(first.windows);
+        assert!(attention.step(state(true, false, false)).is_none());
+    }
+
+    #[test]
+    fn a_battery_change_is_reported_without_touching_windows() {
+        let mut attention = Attention::default();
+        attention.step(state(false, false, false)).expect("first");
+        let change = attention.step(state(true, false, false)).expect("change");
+        assert!(!change.windows);
+        assert!(change.state.on_battery);
+    }
+
+    #[test]
+    fn going_away_touches_windows() {
+        let mut attention = Attention::default();
+        attention.step(state(false, false, false)).expect("first");
+        let change = attention.step(state(false, false, true)).expect("away");
+        assert!(change.windows);
+    }
+
+    #[test]
+    fn a_state_that_starts_in_fullscreen_is_held_once() {
+        let mut attention = Attention::default();
+        assert!(attention.step(state(false, true, false)).is_none());
+        let change = attention
+            .step(state(false, true, false))
+            .expect("held state");
+        assert!(change.state.fullscreen_app);
+    }
+
+    #[test]
+    fn entering_fullscreen_waits_for_a_second_reading() {
+        let mut attention = Attention::default();
+        attention.step(state(false, false, false)).expect("first");
+        assert!(attention.step(state(false, true, false)).is_none());
+        let change = attention
+            .step(state(false, true, false))
+            .expect("held state");
+        assert!(change.windows);
+    }
+
+    #[test]
+    fn a_fullscreen_blip_is_not_reported() {
+        let mut attention = Attention::default();
+        attention.step(state(false, false, false)).expect("first");
+        assert!(attention.step(state(false, true, false)).is_none());
+        assert!(attention.step(state(false, false, false)).is_none());
+        assert!(attention.step(state(false, false, false)).is_none());
+    }
+
+    #[test]
+    fn fullscreen_is_reported_once_it_stops_changing() {
+        let mut attention = Attention::default();
+        attention.step(state(false, false, false)).expect("first");
+        assert!(attention.step(state(false, true, false)).is_none());
+        assert!(attention.step(state(true, true, false)).is_none());
+        assert!(attention.step(state(true, true, true)).is_none());
+        let change = attention.step(state(true, true, true)).expect("settled");
+        assert!(change.windows);
+        assert!(change.state.away);
+    }
+
+    #[test]
+    fn leaving_fullscreen_is_reported_at_once() {
+        let mut attention = Attention::default();
+        attention.step(state(false, false, false)).expect("first");
+        assert!(attention.step(state(false, true, false)).is_none());
+        attention.step(state(false, true, false)).expect("entered");
+        let change = attention.step(state(false, false, false)).expect("left");
+        assert!(change.windows);
+        assert!(!change.state.fullscreen_app);
+        assert!(attention.step(state(false, false, false)).is_none());
+    }
 }

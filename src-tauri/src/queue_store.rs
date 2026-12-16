@@ -16,17 +16,27 @@ fn path(state: &AppState) -> PathBuf {
 }
 
 fn load(state: &AppState) -> Vec<Track> {
-    std::fs::read(path(state))
+    load_file(&path(state))
+}
+
+fn load_file(file: &std::path::Path) -> Vec<Track> {
+    std::fs::read(file)
         .ok()
         .and_then(|bytes| serde_json::from_slice(&bytes).ok())
         .unwrap_or_default()
 }
 
 fn save(state: &AppState, tracks: &[Track]) -> Result<()> {
-    let target = path(state);
-    let partial = target.with_extension("json.part");
+    save_file(&path(state), tracks)
+}
+
+fn save_file(file: &std::path::Path, tracks: &[Track]) -> Result<()> {
+    let partial = file.with_extension("json.part");
+    if let Some(parent) = file.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
     std::fs::write(&partial, serde_json::to_vec(tracks)?)?;
-    std::fs::rename(&partial, &target)?;
+    std::fs::rename(&partial, file)?;
     Ok(())
 }
 
@@ -78,6 +88,7 @@ pub fn flush(app: &AppHandle) {
 
 #[cfg(test)]
 mod tests {
+    use super::{load_file, save_file};
     use crate::contract::{SourceId, Track};
     use crate::queue::Queue;
 
@@ -114,6 +125,55 @@ mod tests {
         queue.set_items(vec![track("suggested"), track("b")]);
         assert_eq!(ids(&queue.snapshot()), ["a", "b", "suggested"]);
         assert_eq!(ids(&queue.pinned_in_order()), ["a", "b"]);
+    }
+
+    fn temp_file(name: &str) -> std::path::PathBuf {
+        std::env::temp_dir().join(format!(
+            "noxglow-queue-{name}-{}.json",
+            uuid::Uuid::new_v4().simple()
+        ))
+    }
+
+    #[test]
+    fn saved_tracks_come_back_in_order() {
+        let file = temp_file("round-trip");
+        let tracks = vec![track("a"), track("b")];
+        save_file(&file, &tracks).expect("save");
+        let loaded = load_file(&file);
+        assert_eq!(ids(&loaded), ["a", "b"]);
+        assert_eq!(loaded[0].title, "a");
+        std::fs::remove_file(file).ok();
+    }
+
+    #[test]
+    fn saving_leaves_no_partial_file_behind() {
+        let file = temp_file("partial");
+        save_file(&file, &[track("a")]).expect("save");
+        assert!(file.exists());
+        assert!(!file.with_extension("json.part").exists());
+        std::fs::remove_file(file).ok();
+    }
+
+    #[test]
+    fn a_corrupt_queue_file_is_ignored() {
+        let file = temp_file("corrupt");
+        std::fs::write(&file, b"{not a queue").expect("write");
+        assert!(load_file(&file).is_empty());
+        std::fs::remove_file(file).ok();
+    }
+
+    #[test]
+    fn a_missing_queue_file_is_empty() {
+        assert!(load_file(&temp_file("missing")).is_empty());
+    }
+
+    #[test]
+    fn saving_over_an_old_queue_replaces_it() {
+        let file = temp_file("replace");
+        save_file(&file, &[track("a"), track("b")]).expect("first");
+        save_file(&file, &[track("c")]).expect("second");
+        assert_eq!(ids(&load_file(&file)), ["c"]);
+        std::fs::remove_file(file).ok();
     }
 
     #[test]

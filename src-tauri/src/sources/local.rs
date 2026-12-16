@@ -200,3 +200,95 @@ pub fn path_for(state: &AppState, track_id: &str) -> Option<PathBuf> {
     let path: String = statement.query_row([track_id], |row| row.get(0)).ok()?;
     Some(PathBuf::from(path))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp_root(name: &str) -> PathBuf {
+        let path =
+            std::env::temp_dir().join(format!("noxglow-local-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&path);
+        std::fs::create_dir_all(&path).expect("temp dir");
+        path
+    }
+
+    #[test]
+    fn a_folder_is_accepted() {
+        let root = temp_root("folder");
+        let path = folder(&root.to_string_lossy()).expect("folder");
+        assert_eq!(path, root);
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn a_file_is_not_a_folder() {
+        let root = temp_root("file-as-folder");
+        let file = root.join("song.mp3");
+        std::fs::write(&file, b"x").expect("file");
+        let error = folder(&file.to_string_lossy()).expect_err("file");
+        assert!(matches!(error, AppError::InvalidInput(_)));
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn a_missing_folder_is_an_error() {
+        let root = temp_root("missing");
+        let error = folder(&root.join("gone").to_string_lossy()).expect_err("missing");
+        assert!(matches!(error, AppError::InvalidInput(_)));
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn collect_keeps_only_audio_files() {
+        let root = temp_root("extensions");
+        for name in ["a.mp3", "b.flac", "notes.txt", "cover.jpg", "README"] {
+            std::fs::write(root.join(name), b"x").expect("file");
+        }
+        let mut files = Vec::new();
+        collect(&root, 0, &mut files);
+        assert_eq!(files.len(), 2);
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn collect_accepts_extensions_in_any_case() {
+        let root = temp_root("upper");
+        for name in ["A.MP3", "B.Flac", "C.M4A", "D.Opus", "E.WAV"] {
+            std::fs::write(root.join(name), b"x").expect("file");
+        }
+        let mut files = Vec::new();
+        collect(&root, 0, &mut files);
+        assert_eq!(files.len(), 5);
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn collect_walks_up_to_max_depth() {
+        let root = temp_root("depth");
+        let mut deep = root.clone();
+        for level in 0..=MAX_DEPTH {
+            deep = deep.join(format!("n{level}"));
+            std::fs::create_dir_all(&deep).expect("dir");
+            std::fs::write(deep.join(format!("song-{level}.mp3")), b"x").expect("file");
+        }
+        let mut files = Vec::new();
+        collect(&root, 0, &mut files);
+        assert_eq!(files.len(), MAX_DEPTH);
+        assert!(!files
+            .iter()
+            .any(|file| file.ends_with(format!("song-{MAX_DEPTH}.mp3"))));
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn collect_ignores_a_missing_folder() {
+        let mut files = Vec::new();
+        collect(
+            Path::new("C:/noxglow-folder-that-is-not-there"),
+            0,
+            &mut files,
+        );
+        assert!(files.is_empty());
+    }
+}

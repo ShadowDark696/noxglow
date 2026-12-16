@@ -325,6 +325,108 @@ mod tests {
     }
 
     #[test]
+    fn lines_that_are_not_stamped_are_skipped() {
+        let text = "garbage\n[not,a,stamp]x\n[1000,2000](1000,500,0)Hi\n";
+        let lyrics = parse_line_word(text, "netease", false).expect("lines");
+        assert_eq!(lyrics.lines.len(), 1);
+        assert_eq!(lyrics.lines[0].text, "Hi");
+    }
+
+    #[test]
+    fn relative_word_times_are_offsets_from_the_line() {
+        let text = "[5000,2000](100,200,0)Hey";
+        let absolute = parse_line_word(text, "netease", false).expect("absolute");
+        let relative = parse_line_word(text, "netease", true).expect("relative");
+        let first = |lyrics: &Lyrics| lyrics.lines[0].words.as_ref().unwrap()[0].start_ms;
+        assert_eq!(first(&absolute), 100);
+        assert_eq!(first(&relative), 5100);
+    }
+
+    #[test]
+    fn angle_brackets_are_read_like_parentheses() {
+        let text = "[0,3000]<0,1000>One <1000,1000>two";
+        let lyrics = parse_line_word(text, "kugou", false).expect("lines");
+        let words = lyrics.lines[0].words.as_ref().unwrap();
+        assert_eq!(words.len(), 2);
+        assert_eq!(words[0].text, "One");
+        assert_eq!(words[1].end_ms, 2000);
+    }
+
+    #[test]
+    fn a_plain_ttml_line_has_no_word_timing() {
+        let ttml = r#"<tt><p begin="1.0" end="3.5">Hello <b>world</b></p></tt>"#;
+        let lyrics = parse_ttml(ttml, "betterlyrics").expect("lines");
+        let line = &lyrics.lines[0];
+        assert_eq!(line.text, "Hello world");
+        assert!(line.words.is_none());
+        assert_eq!(line.start_ms, 1000);
+        assert_eq!(line.end_ms, 3500);
+        assert!(line.background.is_none());
+    }
+
+    #[test]
+    fn a_line_without_an_end_stops_at_its_last_word() {
+        let ttml = r#"<tt itunes:timing="Word"><p begin="1.0"><span begin="1.0" end="2.0">Hello</span><span begin="2.0" end="4.5">world</span></p></tt>"#;
+        let lyrics = parse_ttml(ttml, "betterlyrics").expect("lines");
+        assert_eq!(lyrics.lines[0].end_ms, 4500);
+    }
+
+    #[test]
+    fn times_accept_minutes_and_hours() {
+        assert_eq!(attr_time("a begin=\"1.5\"", "begin"), Some(1500));
+        assert_eq!(attr_time("a begin=\"1:30.0\"", "begin"), Some(90_000));
+        assert_eq!(
+            attr_time("a begin=\"1:00:01.250\"", "begin"),
+            Some(3_601_250)
+        );
+        assert_eq!(attr_time("a begin=\"2.5s\"", "begin"), Some(2500));
+        assert_eq!(attr_time("a begin=\"soon\"", "begin"), None);
+        assert_eq!(attr_time("a end=\"1.0\"", "begin"), None);
+    }
+
+    #[test]
+    fn attributes_are_read_between_quotes() {
+        assert_eq!(
+            attr(" ttm:agent=\"v2\" begin=\"1.0\"", "ttm:agent"),
+            Some("v2")
+        );
+        assert_eq!(attr(" begin=\"1.0\"", "ttm:agent"), None);
+        assert_eq!(attr(" begin=\"1.0", "begin"), None);
+    }
+
+    #[test]
+    fn markup_is_stripped_and_entities_decoded() {
+        assert_eq!(strip_tags("a<b>c</b>d"), "acd");
+        assert_eq!(decode("&apos;hi&quot; &lt;3 &amp; &gt;"), "'hi\" <3 & >");
+        assert_eq!(collapse("  a   b \n c "), "a b c");
+    }
+
+    #[test]
+    fn background_vocals_are_pulled_out_of_the_line() {
+        let ttml = r#"<tt itunes:timing="Word"><p begin="0.0" end="5.0"><span begin="0.0" end="1.0">Lead</span><span ttm:role="x-bg"><span begin="1.0" end="2.0">(ooh ooh)</span></span></p></tt>"#;
+        let lyrics = parse_ttml(ttml, "betterlyrics").expect("lines");
+        let line = &lyrics.lines[0];
+        assert_eq!(line.text, "Lead");
+        let background = line.background.as_ref().expect("background");
+        assert_eq!(background.len(), 1);
+        assert_eq!(background[0].text, "ooh ooh");
+        assert_eq!(background[0].start_ms, 1000);
+    }
+
+    #[test]
+    fn empty_input_is_nothing() {
+        assert!(parse_ttml("", "betterlyrics").is_none());
+        assert!(parse_line_word("", "netease", false).is_none());
+        assert!(parse_ttml("<tt></tt>", "betterlyrics").is_none());
+    }
+
+    #[test]
+    fn a_line_without_text_is_dropped() {
+        let ttml = r#"<tt><p begin="1.0" end="2.0"></p></tt>"#;
+        assert!(parse_ttml(ttml, "betterlyrics").is_none());
+    }
+
+    #[test]
     fn reads_word_ttml() {
         let ttml = r#"<tt itunes:timing="Word"><p begin="1.0" end="3.0" ttm:agent="v1"><span begin="1.0" end="1.5">Hel</span><span begin="1.5" end="2.0">lo</span> <span begin="2.0" end="3.0">world</span><span ttm:role="x-bg"><span begin="2.5" end="3.0">(ooh)</span></span></p></tt>"#;
         let lyrics = parse_ttml(ttml, "betterlyrics").unwrap();
