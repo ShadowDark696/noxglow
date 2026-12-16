@@ -2,6 +2,7 @@ pub mod apple_video;
 pub mod itunes_search;
 pub mod library;
 pub mod local;
+mod local_output;
 pub mod local_player;
 pub mod play;
 pub mod soundcloud;

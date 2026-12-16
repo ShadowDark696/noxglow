@@ -8,6 +8,7 @@ pub mod eq;
 mod fft;
 pub mod loudness;
 pub mod offline;
+pub(crate) mod retry;
 
 use crate::contract::BeatFrame;
 use crate::events::{self, Event};

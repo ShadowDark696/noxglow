@@ -1,8 +1,7 @@
-use super::common::{
-    next_step, now_ms, push_frames, stalled, to_mono, Backoff, CaptureStep, IDLE_POLL_MS,
-};
+use super::common::{next_step, now_ms, push_frames, stalled, to_mono, CaptureStep, IDLE_POLL_MS};
 use super::{tap_limit, CaptureHandle, RECORD_TAP};
 use crate::audio::analyzer::Analyzer;
+use crate::audio::retry::Backoff;
 use crate::contract::BeatFrame;
 use crate::error::{AppError, Result};
 use std::sync::atomic::{AtomicBool, Ordering};

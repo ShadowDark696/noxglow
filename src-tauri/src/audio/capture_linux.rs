@@ -1,9 +1,9 @@
 use super::common::{
-    next_step, now_ms, push_frames, stalled, to_mono, usable_bytes, Backoff, CaptureStep,
-    IDLE_POLL_MS,
+    next_step, now_ms, push_frames, stalled, to_mono, usable_bytes, CaptureStep, IDLE_POLL_MS,
 };
 use super::{system_tap_open, tap_limit, CaptureHandle, RECORD_TAP};
 use crate::audio::analyzer::Analyzer;
+use crate::audio::retry::Backoff;
 use crate::contract::BeatFrame;
 use crate::error::{AppError, Result};
 use std::io::Read;

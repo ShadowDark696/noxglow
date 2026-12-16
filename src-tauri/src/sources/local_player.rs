@@ -1,13 +1,15 @@
 use crate::audio::crossfade::{self, Fade};
 use crate::audio::effects::{self, EffectsShared};
+use crate::audio::retry::Backoff;
 use crate::contract::EffectsSettings;
 use crate::error::{AppError, Result};
+use crate::sources::local_output::{load, output_step, Current, Output, OutputStep, Progress};
 use rodio::Player;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Status {
@@ -161,145 +163,354 @@ impl LocalPlayer {
     }
 }
 
+enum Wait {
+    Command(Command),
+    Tick,
+    Idle,
+    Exit,
+}
+
+struct Runtime {
+    receiver: Receiver<Command>,
+    effects: Arc<EffectsShared>,
+    ended: Arc<tokio::sync::Notify>,
+    media_ms: Arc<AtomicU64>,
+    output: Option<Output>,
+    current: Option<Current>,
+    backoff: Backoff,
+    next_open: Instant,
+    active: usize,
+    volume: f32,
+    gain: f32,
+    fade: Option<Fade>,
+    watch: Watch,
+    progress: Progress,
+}
+
 fn run(
     receiver: Receiver<Command>,
     effects: Arc<EffectsShared>,
     ended: Arc<tokio::sync::Notify>,
     media_ms: Arc<AtomicU64>,
 ) {
-    let Ok(output) = rodio::DeviceSinkBuilder::open_default_sink() else {
-        tracing::warn!("no default audio output available for local playback");
-        return;
+    let mut runtime = Runtime {
+        receiver,
+        effects,
+        ended,
+        media_ms,
+        output: None,
+        current: None,
+        backoff: Backoff::default(),
+        next_open: Instant::now(),
+        active: 0,
+        volume: 0.7,
+        gain: 1.0,
+        fade: None,
+        watch: Watch::default(),
+        progress: Progress::new(0, Instant::now()),
     };
-    let decks = [
-        Player::connect_new(output.mixer()),
-        Player::connect_new(output.mixer()),
-    ];
-    let mut active = 0usize;
-    let mut volume = 0.7f32;
-    let mut gain = 1.0f32;
-    let mut fade: Option<Fade> = None;
-    let mut watch = Watch::default();
-    loop {
-        let command = match fade {
-            Some(_) => {
-                match receiver.recv_timeout(Duration::from_millis(crossfade::STEP_MS as u64)) {
-                    Ok(command) => command,
-                    Err(RecvTimeoutError::Timeout) => {
-                        advance(&mut fade, &decks, volume, gain);
-                        continue;
-                    }
-                    Err(RecvTimeoutError::Disconnected) => break,
-                }
+    runtime.run();
+}
+
+impl Runtime {
+    fn run(&mut self) {
+        loop {
+            if self.check_output() {
+                continue;
             }
-            None if watch.polling => {
-                match receiver.recv_timeout(Duration::from_millis(crossfade::STEP_MS as u64)) {
-                    Ok(command) => command,
-                    Err(RecvTimeoutError::Timeout) => {
-                        if watch.tick(decks[active].empty()) {
-                            ended.notify_one();
-                        }
-                        continue;
-                    }
-                    Err(RecvTimeoutError::Disconnected) => break,
-                }
-            }
-            None => match receiver.recv() {
-                Ok(command) => command,
-                Err(_) => break,
-            },
-        };
-        match command {
-            Command::Play(path, length, reply) => {
-                fade = None;
-                for deck in &decks {
-                    deck.stop();
-                }
-                gain = 1.0;
-                media_ms.store(length, Ordering::SeqCst);
-                let started = append(&decks[active], &path, &effects, volume);
-                if started {
-                    watch.start();
-                } else {
-                    watch.halt();
-                }
-                let _ = reply.send(started);
-            }
-            Command::Crossfade(path, length, ms, reply) => {
-                let incoming = 1 - active;
-                decks[incoming].stop();
-                media_ms.store(length, Ordering::SeqCst);
-                let started = append(&decks[incoming], &path, &effects, 0.0);
-                if started {
-                    decks[active].set_volume(volume * gain);
-                    fade = Some(Fade::new(ms, active, incoming));
-                    active = incoming;
-                    watch.start();
-                }
-                let _ = reply.send(started);
-            }
-            Command::Pause => {
-                settle(&mut fade, &decks, volume, gain);
-                decks[active].pause();
-                watch.halt();
-            }
-            Command::Resume => {
-                decks[active].play();
-                if !decks[active].empty() {
-                    watch.start();
-                }
-            }
-            Command::Seek(position_ms) => {
-                settle(&mut fade, &decks, volume, gain);
-                let _ = decks[active].try_seek(Duration::from_millis(position_ms));
-                if !decks[active].empty() {
-                    watch.start();
-                }
-            }
-            Command::Stop => {
-                settle(&mut fade, &decks, volume, gain);
-                decks[active].stop();
-                watch.halt();
-            }
-            Command::Volume(value) => {
-                volume = value;
-                set_levels(&decks, active, fade, volume, gain);
-            }
-            Command::Gain(value) => {
-                gain = value.clamp(0.0, 8.0);
-                set_levels(&decks, active, fade, volume, gain);
-            }
-            Command::Status(reply) => {
-                let deck = &decks[active];
-                let status = Status {
-                    position_ms: deck.get_pos().as_millis() as u64,
-                    is_playing: !deck.is_paused() && !deck.empty(),
-                    finished: deck.empty(),
-                };
-                let _ = reply.send(status);
+            match self.wait() {
+                Wait::Command(command) => self.handle(command),
+                Wait::Tick => self.tick(),
+                Wait::Idle => {}
+                Wait::Exit => break,
             }
         }
     }
-}
 
-fn append(deck: &Player, path: &Path, effects: &Arc<EffectsShared>, level: f32) -> bool {
-    match std::fs::File::open(path) {
-        Ok(file) => match rodio::Decoder::try_from(file) {
-            Ok(source) => {
-                deck.set_volume(level);
-                deck.append(effects::apply(source, effects.clone()));
-                deck.play();
-                tracing::info!(path = %path.display(), "local playback started");
+    fn check_output(&mut self) -> bool {
+        let now = Instant::now();
+        let broken = match (self.output.as_ref(), self.current.as_ref()) {
+            (Some(output), Some(current)) => {
+                let stalled = self.watch.polling
+                    && current.is_playing
+                    && self
+                        .progress
+                        .observe(output.decks[self.active].get_pos().as_millis() as u64, now);
+                output.is_lost() || stalled
+            }
+            (Some(output), None) => output.is_lost(),
+            _ => false,
+        };
+        match output_step(self.output.is_some(), broken, now >= self.next_open) {
+            OutputStep::Keep | OutputStep::Wait => false,
+            OutputStep::Drop => {
+                self.drop_output();
                 true
             }
-            Err(error) => {
-                tracing::warn!(%error, "cannot decode local track");
-                false
+            OutputStep::Open => {
+                self.open_output();
+                true
             }
-        },
-        Err(error) => {
-            tracing::warn!(%error, "cannot open local track");
-            false
+        }
+    }
+
+    fn drop_output(&mut self) {
+        let Some(output) = self.output.take() else {
+            return;
+        };
+        if let Some(current) = self.current.as_mut() {
+            current.position_ms = output.decks[self.active].get_pos().as_millis() as u64;
+        }
+        let delay_ms = self.backoff.delay_ms(output.uptime_ms());
+        self.next_open = Instant::now() + Duration::from_millis(delay_ms);
+        self.fade = None;
+        self.watch.halt();
+        tracing::warn!(delay_ms, "local audio output lost, reopening later");
+    }
+
+    fn open_output(&mut self) {
+        let Some(output) = Output::open() else {
+            let delay_ms = self.backoff.delay_ms(0);
+            self.next_open = Instant::now() + Duration::from_millis(delay_ms);
+            tracing::warn!(delay_ms, "local audio output still unavailable");
+            return;
+        };
+        let restored = self
+            .current
+            .as_ref()
+            .is_some_and(|current| output.restore(current, &self.effects, self.volume, self.gain));
+        if self.current.is_some() && !restored {
+            tracing::warn!("local track could not resume after the output came back");
+            self.current = None;
+        }
+        let playing = restored
+            && self
+                .current
+                .as_ref()
+                .is_some_and(|current| current.is_playing);
+        if playing {
+            self.watch.start();
+        } else {
+            self.watch.halt();
+        }
+        if restored {
+            let position = self
+                .current
+                .as_ref()
+                .map_or(0, |current| current.position_ms);
+            self.progress.reset(position, Instant::now());
+        }
+        self.active = 0;
+        self.fade = None;
+        self.output = Some(output);
+        tracing::info!("local audio output ready again");
+    }
+
+    fn wait(&mut self) -> Wait {
+        let timeout = if self.output.is_none() {
+            Some(self.next_open.saturating_duration_since(Instant::now()))
+        } else if self.fade.is_some() || self.watch.polling {
+            Some(Duration::from_millis(crossfade::STEP_MS as u64))
+        } else {
+            None
+        };
+        match timeout {
+            Some(limit) => match self.receiver.recv_timeout(limit) {
+                Ok(command) => Wait::Command(command),
+                Err(RecvTimeoutError::Timeout) => {
+                    if self.output.is_none() {
+                        Wait::Idle
+                    } else {
+                        Wait::Tick
+                    }
+                }
+                Err(RecvTimeoutError::Disconnected) => Wait::Exit,
+            },
+            None => match self.receiver.recv() {
+                Ok(command) => Wait::Command(command),
+                Err(_) => Wait::Exit,
+            },
+        }
+    }
+
+    fn tick(&mut self) {
+        let Some(output) = self.output.as_ref() else {
+            return;
+        };
+        if self.fade.is_some() {
+            advance(&mut self.fade, &output.decks, self.volume, self.gain);
+            return;
+        }
+        if self.watch.tick(output.decks[self.active].empty()) {
+            self.ended.notify_one();
+        }
+    }
+
+    fn handle(&mut self, command: Command) {
+        match command {
+            Command::Play(path, length, reply) => {
+                let started = self.play(path, length);
+                let _ = reply.send(started);
+            }
+            Command::Crossfade(path, length, ms, reply) => {
+                let started = self.crossfade(path, length, ms);
+                let _ = reply.send(started);
+            }
+            Command::Pause => self.pause(),
+            Command::Resume => self.resume(),
+            Command::Seek(position_ms) => self.seek(position_ms),
+            Command::Stop => self.stop(),
+            Command::Volume(value) => {
+                self.volume = value;
+                self.apply_levels();
+            }
+            Command::Gain(value) => {
+                self.gain = value.clamp(0.0, 8.0);
+                self.apply_levels();
+            }
+            Command::Status(reply) => {
+                let _ = reply.send(self.status());
+            }
+        }
+    }
+
+    fn play(&mut self, path: PathBuf, length: u64) -> bool {
+        self.fade = None;
+        self.gain = 1.0;
+        self.media_ms.store(length, Ordering::SeqCst);
+        let Some(output) = self.output.as_ref() else {
+            self.watch.halt();
+            self.current = Some(Current::new(path));
+            return true;
+        };
+        for deck in &output.decks {
+            deck.stop();
+        }
+        let deck = &output.decks[self.active];
+        let started = load(deck, &path, &self.effects, self.volume);
+        if started {
+            deck.play();
+            self.watch.start();
+            self.progress.reset(0, Instant::now());
+            self.current = Some(Current::new(path));
+        } else {
+            self.watch.halt();
+            self.current = None;
+        }
+        started
+    }
+
+    fn crossfade(&mut self, path: PathBuf, length: u64, ms: u32) -> bool {
+        self.media_ms.store(length, Ordering::SeqCst);
+        let Some(output) = self.output.as_ref() else {
+            self.fade = None;
+            self.current = Some(Current::new(path));
+            self.watch.halt();
+            return true;
+        };
+        let incoming = 1 - self.active;
+        output.decks[incoming].stop();
+        let started = load(&output.decks[incoming], &path, &self.effects, 0.0);
+        if started {
+            output.decks[incoming].play();
+            output.decks[self.active].set_volume(self.volume * self.gain);
+            self.fade = Some(Fade::new(ms, self.active, incoming));
+            self.active = incoming;
+            self.watch.start();
+            self.progress.reset(0, Instant::now());
+            self.current = Some(Current::new(path));
+        }
+        started
+    }
+
+    fn pause(&mut self) {
+        if let Some(output) = self.output.as_ref() {
+            if let Some(current) = self.current.as_mut() {
+                current.position_ms = output.decks[self.active].get_pos().as_millis() as u64;
+                current.is_playing = false;
+            }
+            settle(&mut self.fade, &output.decks, self.volume, self.gain);
+            output.decks[self.active].pause();
+        } else if let Some(current) = self.current.as_mut() {
+            current.is_playing = false;
+        }
+        self.watch.halt();
+    }
+
+    fn resume(&mut self) {
+        if let Some(current) = self.current.as_mut() {
+            current.is_playing = true;
+        }
+        let Some(output) = self.output.as_ref() else {
+            return;
+        };
+        let deck = &output.decks[self.active];
+        if !deck.empty() {
+            deck.play();
+            self.watch.start();
+            self.progress
+                .reset(deck.get_pos().as_millis() as u64, Instant::now());
+        }
+    }
+
+    fn seek(&mut self, position_ms: u64) {
+        if let Some(current) = self.current.as_mut() {
+            current.position_ms = position_ms;
+        }
+        let Some(output) = self.output.as_ref() else {
+            return;
+        };
+        settle(&mut self.fade, &output.decks, self.volume, self.gain);
+        let deck = &output.decks[self.active];
+        let _ = deck.try_seek(Duration::from_millis(position_ms));
+        if !deck.empty() {
+            self.watch.start();
+            self.progress.reset(position_ms, Instant::now());
+        }
+    }
+
+    fn stop(&mut self) {
+        if let Some(output) = self.output.as_ref() {
+            settle(&mut self.fade, &output.decks, self.volume, self.gain);
+            output.decks[self.active].stop();
+        }
+        self.fade = None;
+        self.current = None;
+        self.watch.halt();
+    }
+
+    fn apply_levels(&self) {
+        if let Some(output) = self.output.as_ref() {
+            set_levels(
+                &output.decks,
+                self.active,
+                self.fade,
+                self.volume,
+                self.gain,
+            );
+        }
+    }
+
+    fn status(&mut self) -> Status {
+        let Some(output) = self.output.as_ref() else {
+            return match self.current.as_ref() {
+                Some(current) => Status {
+                    position_ms: current.position_ms,
+                    is_playing: current.is_playing,
+                    finished: false,
+                },
+                None => Status::default(),
+            };
+        };
+        let deck = &output.decks[self.active];
+        let position_ms = deck.get_pos().as_millis() as u64;
+        if let Some(current) = self.current.as_mut() {
+            current.position_ms = position_ms;
+        }
+        Status {
+            position_ms,
+            is_playing: !deck.is_paused() && !deck.empty(),
+            finished: deck.empty(),
         }
     }
 }
