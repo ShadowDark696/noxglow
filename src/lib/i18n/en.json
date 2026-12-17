@@ -411,5 +411,7 @@
   "intSave": "Save",
   "intSignIn": "Sign in",
   "intAllowed": "I allowed it",
-  "shuffle": "Shuffle"
+  "shuffle": "Shuffle",
+  "upNext": "Up next",
+  "upNextOn": "Up next on {name}"
 }

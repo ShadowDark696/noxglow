@@ -298,7 +298,9 @@
     style:--lyric-font={`"${font}", sans-serif`}
   >
     {#if lines.length === 0}
-      <p class="empty">{lyricsState.loading ? t("lyricsLoading") : t("noLyrics")}</p>
+      {#if nowPlaying.track}
+        <p class="empty">{lyricsState.loading ? t("lyricsLoading") : t("noLyrics")}</p>
+      {/if}
     {:else if isLiquid}
       <LiquidLyrics
         {lines}

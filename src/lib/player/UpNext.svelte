@@ -83,7 +83,7 @@
       <strong>
         {t("continuePlaying")} <span class="chevron"><Icon name="chevron" size={scaled(11)} /></span>
       </strong>
-      <span>{source ? `Up next on ${source}` : "Up next"}</span>
+      <span>{source ? t("upNextOn", { name: source }) : t("upNext")}</span>
     </div>
   </header>
   {#if entries.length === 0}

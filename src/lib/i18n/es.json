@@ -77,7 +77,7 @@
   "artistTopSongs": "Canciones",
   "artistAlbums": "Álbumes",
   "artistEmpty": "No se encontró nada de este artista",
-  "emptyHint": "Pon algo en Spotify, Apple Music o tu navegador y aparece aqui",
+  "emptyHint": "Poné algo en Spotify, Apple Music o tu navegador y aparece acá",
   "continuePlaying": "Seguir escuchando",
   "search": "Buscar canciones, artistas, álbumes",
   "topResults": "Mejores resultados",
@@ -106,7 +106,7 @@
   "speed": "Velocidad",
   "design": "Diseño",
   "look": "Estilo",
-  "lookAutoHint": "Elige un look por canción",
+  "lookAutoHint": "Elegí un look por canción",
   "size": "Tamaño",
   "distortion": "Distorsión",
   "chromatic": "Aberración cromatica",
@@ -358,7 +358,7 @@
   "historyLoading": "Cargando...",
   "lyricOffset": "Desfase de la letra",
   "lyricOffsetReset": "Reiniciar",
-  "lyricOffsetHint": "Arrastra a la derecha si la letra va adelantada, a la izquierda si va atrasada. Se guarda para esta canción.",
+  "lyricOffsetHint": "Arrastrá a la derecha si la letra va adelantada, a la izquierda si va atrasada. Se guarda para esta canción.",
   "lyricDoubtful": "Los tiempos de esta letra no parecen coincidir con esta versión de la canción.",
   "lyricDoubtfulSync": "Sincronizar por voz",
   "lyricAutoSync": "Corregir tiempos de la letra por voz",
@@ -411,5 +411,7 @@
   "intSave": "Guardar",
   "intSignIn": "Iniciar sesión",
   "intAllowed": "Ya lo permití",
-  "shuffle": "Aleatorio"
+  "shuffle": "Aleatorio",
+  "upNext": "A continuación",
+  "upNextOn": "A continuación en {name}"
 }

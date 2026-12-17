@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { locale } from "@/lib/i18n/index.svelte";
   import { nowPlaying } from "@/lib/stores/nowPlaying.svelte";
   import { settingsState } from "@/lib/stores/settings.svelte";
   import { viewport } from "@/lib/stores/viewport.svelte";
@@ -21,7 +22,13 @@
       .replace(/^0(?=\d)/, ""),
   );
   const date = $derived(
-    now.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }).replace(",", ""),
+    now
+      .toLocaleDateString(locale.current === "es" ? "es" : "en-US", {
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+      })
+      .replace(",", ""),
   );
 
   onMount(() => {
