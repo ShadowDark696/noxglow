@@ -69,6 +69,62 @@ fn seek_script(position_ms: u64) -> String {
     format!("set player position to {}", position_ms as f64 / 1000.0)
 }
 
+fn shuffle_query(app: &str) -> &'static str {
+    if app == SPOTIFY {
+        "shuffling as string"
+    } else {
+        "shuffle enabled as string"
+    }
+}
+
+fn shuffle_script(app: &str, value: bool) -> String {
+    if app == SPOTIFY {
+        format!("set shuffling to {value}")
+    } else {
+        format!("set shuffle enabled to {value}")
+    }
+}
+
+fn repeat_query(app: &str) -> &'static str {
+    if app == SPOTIFY {
+        "repeating as string"
+    } else {
+        "song repeat as string"
+    }
+}
+
+fn parse_repeat(app: &str, text: &str) -> RepeatMode {
+    if app == SPOTIFY {
+        if text.trim() == "true" {
+            RepeatMode::All
+        } else {
+            RepeatMode::Off
+        }
+    } else {
+        match text.trim() {
+            "one" => RepeatMode::One,
+            "all" => RepeatMode::All,
+            _ => RepeatMode::Off,
+        }
+    }
+}
+
+fn repeat_script(app: &str, value: RepeatMode) -> Option<String> {
+    if app == SPOTIFY {
+        return match value {
+            RepeatMode::Off => Some("set repeating to false".into()),
+            RepeatMode::All => Some("set repeating to true".into()),
+            RepeatMode::One => None,
+        };
+    }
+    let mode = match value {
+        RepeatMode::Off => "off",
+        RepeatMode::One => "one",
+        RepeatMode::All => "all",
+    };
+    Some(format!("set song repeat to {mode}"))
+}
+
 impl MediaSource for AppleScriptMedia {
     fn now_playing(&self) -> Result<NowPlaying> {
         let app = active_app().ok_or(AppError::NoSession)?;
@@ -96,8 +152,8 @@ impl MediaSource for AppleScriptMedia {
             is_playing: is_playing(&state),
             position_ms,
             updated_at: now_ms(),
-            shuffle: tell(app, "shuffle enabled as string") == Some("true".into()),
-            repeat: RepeatMode::Off,
+            shuffle: tell(app, shuffle_query(app)) == Some("true".into()),
+            repeat: parse_repeat(app, &tell(app, repeat_query(app)).unwrap_or_default()),
             volume: 0.7,
             liked: false,
             track_gain: 0.0,
@@ -135,13 +191,17 @@ impl MediaSource for AppleScriptMedia {
 
     fn set_shuffle(&self, value: bool) -> Result<()> {
         let app = active_app().ok_or(AppError::NoSession)?;
-        tell(app, &format!("set shuffle enabled to {value}"))
+        tell(app, &shuffle_script(app, value))
             .ok_or_else(|| AppError::Message("shuffle failed".into()))?;
         Ok(())
     }
 
-    fn set_repeat(&self, _value: RepeatMode) -> Result<()> {
-        Err(AppError::NotConfigured("repeat on macOS".into()))
+    fn set_repeat(&self, value: RepeatMode) -> Result<()> {
+        let app = active_app().ok_or(AppError::NoSession)?;
+        let script = repeat_script(app, value)
+            .ok_or_else(|| AppError::Message("repeat one is not available in Spotify".into()))?;
+        tell(app, &script).ok_or_else(|| AppError::Message("repeat failed".into()))?;
+        Ok(())
     }
 }
 
@@ -189,5 +249,49 @@ mod tests {
         assert_eq!(seek_script(250), "set player position to 0.25");
         assert_eq!(seek_script(2_000), "set player position to 2");
         assert_eq!(seek_script(0), "set player position to 0");
+    }
+
+    #[test]
+    fn music_and_spotify_use_their_own_shuffle_properties() {
+        assert_eq!(shuffle_query(MUSIC), "shuffle enabled as string");
+        assert_eq!(shuffle_query(SPOTIFY), "shuffling as string");
+        assert_eq!(shuffle_script(MUSIC, true), "set shuffle enabled to true");
+        assert_eq!(shuffle_script(SPOTIFY, false), "set shuffling to false");
+    }
+
+    #[test]
+    fn music_repeat_round_trips_every_mode() {
+        for mode in [RepeatMode::Off, RepeatMode::One, RepeatMode::All] {
+            let word = match mode {
+                RepeatMode::Off => "off",
+                RepeatMode::One => "one",
+                RepeatMode::All => "all",
+            };
+            let script = repeat_script(MUSIC, mode).expect("music repeat");
+            assert_eq!(script, format!("set song repeat to {word}"));
+            assert_eq!(parse_repeat(MUSIC, word), mode);
+        }
+    }
+
+    #[test]
+    fn spotify_reads_and_sets_its_boolean_repeat() {
+        assert_eq!(parse_repeat(SPOTIFY, "true"), RepeatMode::All);
+        assert_eq!(parse_repeat(SPOTIFY, "false"), RepeatMode::Off);
+        assert_eq!(
+            repeat_script(SPOTIFY, RepeatMode::All).as_deref(),
+            Some("set repeating to true")
+        );
+        assert_eq!(
+            repeat_script(SPOTIFY, RepeatMode::Off).as_deref(),
+            Some("set repeating to false")
+        );
+        assert!(repeat_script(SPOTIFY, RepeatMode::One).is_none());
+    }
+
+    #[test]
+    fn unknown_repeat_text_falls_back_to_off() {
+        assert_eq!(parse_repeat(MUSIC, ""), RepeatMode::Off);
+        assert_eq!(parse_repeat(MUSIC, "stopped"), RepeatMode::Off);
+        assert_eq!(parse_repeat(SPOTIFY, ""), RepeatMode::Off);
     }
 }
