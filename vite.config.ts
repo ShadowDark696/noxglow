@@ -7,5 +7,5 @@ export default defineConfig({
   resolve: { alias: { "@shared": "/shared", "@": "/src" } },
   server: { port: 1420, strictPort: true, host: "127.0.0.1" },
   build: { target: "es2022", outDir: "dist" },
-  test: { exclude: [...configDefaults.exclude, "browser-extension/**"] },
+  test: { exclude: [...configDefaults.exclude, "browser-extension/**", "scripts/**"] },
 });
