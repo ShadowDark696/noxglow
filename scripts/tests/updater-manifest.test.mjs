@@ -10,8 +10,11 @@ const ROOT = mkdtempSync(join(tmpdir(), "noxglow-manifest-"));
 
 after(() => rmSync(ROOT, { recursive: true, force: true }));
 
-function run(args) {
-  return spawnSync(process.execPath, [SCRIPT, ...args], { encoding: "utf8" });
+function run(args, options = {}) {
+  return spawnSync(process.execPath, [SCRIPT, ...args], {
+    encoding: "utf8",
+    env: { ...process.env, ...options.env },
+  });
 }
 
 function fixture(name, files) {
@@ -155,6 +158,60 @@ test("skips unsigned installers and picks the newest signed one", () => {
   const manifest = JSON.parse(readFileSync(out, "utf8"));
   assert.equal(manifest.platforms["windows-x86_64"].url, "https://example.test/Noxglow_0.1.0_x64-setup.exe");
   assert.equal(manifest.platforms["windows-x86_64"].signature, "signature-new");
+});
+
+test("flat artifacts from the merged download build the release manifest with the notes", () => {
+  const dir = fixture("flat", {
+    "Noxglow_0.1.0_x64-setup.exe": "installer",
+    "Noxglow_0.1.0_x64-setup.exe.sig": "signature-windows",
+    "Noxglow_0.1.0_x64_en-US.msi": "msi",
+    "Noxglow.app.tar.gz": "bundle",
+    "Noxglow.app.tar.gz.sig": "signature-macos",
+    "Noxglow_0.1.0_amd64.AppImage": "image",
+    "Noxglow_0.1.0_amd64.AppImage.sig": "signature-linux",
+    "noxglow-bridge-0.5.13.zip": "extension",
+  });
+  const out = join(dir, "latest.json");
+  const result = run([
+    "--bundle-dir",
+    dir,
+    "--base-url",
+    "https://github.com/ShadowDark696/noxglow/releases/download/v0.1.0",
+    "--version",
+    "v0.1.0",
+    "--notes",
+    ".github/release-notes.md",
+    "--require-all",
+    "--out",
+    out,
+  ]);
+  assert.equal(result.status, 0, result.stderr);
+  const manifest = JSON.parse(readFileSync(out, "utf8"));
+  assert.equal(manifest.version, "0.1.0");
+  assert.equal(manifest.notes, readFileSync(".github/release-notes.md", "utf8").trim());
+  assert.deepEqual(Object.keys(manifest.platforms).sort(), [
+    "darwin-aarch64",
+    "linux-x86_64",
+    "windows-x86_64",
+  ]);
+  assert.equal(
+    manifest.platforms["windows-x86_64"].url,
+    "https://github.com/ShadowDark696/noxglow/releases/download/v0.1.0/Noxglow_0.1.0_x64-setup.exe",
+  );
+});
+
+test("takes the base url from the environment when the flag is absent", () => {
+  const dir = fixture("env", ALL_TARGETS);
+  const out = join(dir, "latest.json");
+  const result = run(["--bundle-dir", dir, "--version", "0.1.0", "--out", out], {
+    env: { NOXGLOW_UPDATER_BASE_URL: "https://env.example.test/releases/" },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  const manifest = JSON.parse(readFileSync(out, "utf8"));
+  assert.equal(
+    manifest.platforms["windows-x86_64"].url,
+    "https://env.example.test/releases/Noxglow_0.1.0_x64-setup.exe",
+  );
 });
 
 test("missing base url and empty bundle fail clearly", () => {
