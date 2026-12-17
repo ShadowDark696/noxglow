@@ -64,7 +64,7 @@
 </script>
 
 <div class="volume" class:dragging onwheel={wheel}>
-  <button class="mute" class:muted={level === 0} aria-label="Mute" onclick={toggleMute}>
+  <button class="mute" class:muted={level === 0} aria-label={t("mute")} onclick={toggleMute}>
     <Icon name="volume" size={16} />
   </button>
   <div
@@ -72,7 +72,7 @@
     bind:this={rail}
     role="slider"
     tabindex="0"
-    aria-label="Volume"
+    aria-label={t("volume")}
     aria-valuemin="0"
     aria-valuemax="100"
     aria-valuenow={percent}

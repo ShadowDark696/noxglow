@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "@/lib/i18n/index.svelte";
   import type { Snippet } from "svelte";
   import { scaled } from "@/lib/stores/viewport.svelte";
   import Icon from "./Icon.svelte";
@@ -38,12 +39,12 @@
     {@render children()}
   </div>
   {#if canLeft}
-    <button type="button" class="arrow left" aria-label="Previous" onclick={() => nudge(-1)}>
+    <button type="button" class="arrow left" aria-label={t("scrollBack")} onclick={() => nudge(-1)}>
       <Icon name="chevron" size={scaled(16)} />
     </button>
   {/if}
   {#if canRight}
-    <button type="button" class="arrow right" aria-label="Next" onclick={() => nudge(1)}>
+    <button type="button" class="arrow right" aria-label={t("scrollOn")} onclick={() => nudge(1)}>
       <Icon name="chevron" size={scaled(16)} />
     </button>
   {/if}

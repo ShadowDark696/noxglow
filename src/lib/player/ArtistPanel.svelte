@@ -38,7 +38,7 @@
 </script>
 
 <div class="artist" use:glass={{ radius: 28, variant: "panel" }}>
-  <button type="button" class="close" aria-label="Close" onclick={closePanel}>×</button>
+  <button type="button" class="close" aria-label={t("close")} onclick={closePanel}>×</button>
   <aside>
     <Cover url={detail?.imageUrl || null} title={detail?.name ?? ui.artist} radius={20} size={170} />
     <h2>{detail?.name ?? ui.artist}</h2>

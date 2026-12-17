@@ -228,7 +228,7 @@
     class="stage"
     role="listbox"
     tabindex="0"
-    aria-label="Albums"
+    aria-label={t("albums")}
     onwheel={onWheel}
     onkeydown={onKey}
     onpointerdown={onPointerDown}

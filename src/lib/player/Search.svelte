@@ -28,7 +28,12 @@
   let ticket = 0;
   let filter = $state<"all" | "songs" | "artists" | "albums">("all");
   const filters = ["all", "songs", "artists", "albums"] as const;
-  const filterNames = { all: "All", songs: "Songs", artists: "Artists", albums: "Albums" };
+  const filterNames = $derived({
+    all: t("filterAll"),
+    songs: t("songs"),
+    artists: t("artists"),
+    albums: t("albums"),
+  });
   const topMix = $derived(
     result
       ? [
@@ -41,7 +46,8 @@
 
   const source = $derived(settingsState.current?.source ?? "auto");
   const shownSource = $derived(source === "auto" ? (nowPlaying.track?.source ?? "ytmusic") : source);
-  const placeholder = $derived(sourceName(shownSource) ? `Search ${sourceName(shownSource)}` : t("search"));
+  const sourceLabel = $derived(sourceName(shownSource));
+  const placeholder = $derived(sourceLabel ? t("searchIn", { name: sourceLabel }) : t("search"));
 
   function onInput(): void {
     clearTimeout(timer);
@@ -132,7 +138,7 @@
               >
                 <Cover url={entry.artist.imageUrl || null} title={entry.artist.name} radius={999} />
                 <b>{entry.artist.name}</b>
-                <i>Artist</i>
+                <i>{t("artistLabel")}</i>
               </button>
             {:else if entry.kind === "album"}
               <button
@@ -157,7 +163,7 @@
                   <span class="play"><Icon name="play" size={scaled(16)} filled /></span>
                 </span>
                 <b>{entry.track.title}</b>
-                <i>Song · {entry.track.artist}</i>
+                <i>{t("songLabel")} · {entry.track.artist}</i>
               </button>
             {/if}
           {/each}
@@ -180,7 +186,7 @@
         </ScrollRow>
       {/if}
       {#if (filter === "all" || filter === "songs") && result.top.length > 0}
-        <h4>Songs</h4>
+        <h4>{t("songs")}</h4>
         <div class="songs">
           {#each result.top.slice(0, filter === "songs" ? 25 : 6) as track (track.id)}
             <button

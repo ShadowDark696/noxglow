@@ -158,7 +158,9 @@
         </div>
       {/key}
       {#if onclose}
-        <button class="close" aria-label="Close" onclick={onclose}><Icon name="close" size={15} /></button>
+        <button class="close" aria-label={t("close")} onclick={onclose}>
+          <Icon name="close" size={15} />
+        </button>
       {/if}
     </header>
     <div

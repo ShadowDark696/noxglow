@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "@/lib/i18n/index.svelte";
   import { seek } from "@/lib/ipc/client";
   import { nowPlaying } from "@/lib/stores/nowPlaying.svelte";
   import { progress } from "@/lib/stores/progress.svelte";
@@ -55,7 +56,7 @@
     bind:this={track}
     role="slider"
     tabindex="0"
-    aria-label="Seek"
+    aria-label={t("seek")}
     aria-valuemin="0"
     aria-valuemax={duration}
     aria-valuenow={Math.round(ratio * duration)}
