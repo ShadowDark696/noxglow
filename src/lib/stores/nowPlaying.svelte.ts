@@ -24,6 +24,9 @@ export function startNowPlaying() {
       lyricsState.current = null;
       leaveClip();
     }
+    if (isNewSong && incoming) {
+      lyricsState.loading = true;
+    }
     if (incoming && previous && !incoming.artworkUrl && incoming.title === previous.title) {
       payload = { ...payload, track: { ...incoming, artworkUrl: previous.artworkUrl } };
     }

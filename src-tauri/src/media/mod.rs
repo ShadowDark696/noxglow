@@ -27,10 +27,10 @@ pub trait MediaSource: Send + Sync {
     fn seek(&self, position_ms: u64) -> Result<()>;
     fn set_shuffle(&self, value: bool) -> Result<()>;
     fn set_repeat(&self, value: RepeatMode) -> Result<()>;
-    fn playing_elsewhere(&self) -> Option<String> {
+    fn playing_elsewhere(&self, _here_is_browser: bool) -> Option<String> {
         None
     }
-    fn pause_elsewhere(&self) -> Result<()> {
+    fn pause_elsewhere(&self, _here_is_browser: bool) -> Result<()> {
         Ok(())
     }
 }
@@ -106,7 +106,11 @@ async fn check_conflict(app: &AppHandle, source: &'static dyn MediaSource) {
     if !here.is_playing {
         return;
     }
-    let other = tokio::task::spawn_blocking(move || source.playing_elsewhere())
+    let here_is_browser = here
+        .track
+        .as_ref()
+        .is_some_and(|track| track.source.is_browser());
+    let other = tokio::task::spawn_blocking(move || source.playing_elsewhere(here_is_browser))
         .await
         .ok()
         .flatten();

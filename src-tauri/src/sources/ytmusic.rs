@@ -5,6 +5,7 @@ use std::collections::HashSet;
 
 const SEARCH_URL: &str = "https://music.youtube.com/youtubei/v1/search";
 const BROWSE_URL: &str = "https://music.youtube.com/youtubei/v1/browse";
+const NEXT_URL: &str = "https://music.youtube.com/youtubei/v1/next";
 const SONG_FILTER: &str = "EgWKAQIIAWoKEAkQBRAKEAMQBA%3D%3D";
 const ARTIST_FILTER: &str = "EgWKAQIgAWoKEAkQBRAKEAMQBA%3D%3D";
 const ALBUM_FILTER: &str = "EgWKAQIYAWoKEAkQBRAKEAMQBA%3D%3D";
@@ -182,6 +183,100 @@ pub async fn playlist(client: &reqwest::Client, list_id: &str) -> Result<Vec<Tra
         .into_iter()
         .filter(|track| seen.insert(track.id.clone()))
         .collect())
+}
+
+pub async fn radio(client: &reqwest::Client, video_id: &str) -> Result<Vec<Track>> {
+    let body = json!({
+        "context": {
+            "client": {
+                "clientName": "WEB_REMIX",
+                "clientVersion": "1.20240101.01.00",
+                "hl": "en",
+                "gl": "US"
+            }
+        },
+        "videoId": video_id,
+        "playlistId": format!("RDAMVM{video_id}"),
+        "isAudioOnly": true
+    });
+    let payload: Value = client
+        .post(NEXT_URL)
+        .header("Origin", "https://music.youtube.com")
+        .header("Referer", "https://music.youtube.com/")
+        .json(&body)
+        .send()
+        .await?
+        .error_for_status()?
+        .json()
+        .await?;
+    Ok(radio_tracks(&payload, video_id))
+}
+
+fn radio_tracks(payload: &Value, video_id: &str) -> Vec<Track> {
+    let mut rows = Vec::new();
+    collect_panel(payload, &mut rows);
+    let mut seen = HashSet::from([format!("ytmusic:{video_id}")]);
+    rows.into_iter()
+        .filter_map(read_panel_item)
+        .filter(|track| seen.insert(track.id.clone()))
+        .collect()
+}
+
+fn collect_panel<'a>(value: &'a Value, out: &mut Vec<&'a Value>) {
+    match value {
+        Value::Object(map) => {
+            if let Some(item) = map.get("playlistPanelVideoRenderer") {
+                out.push(item);
+                return;
+            }
+            for child in map.values() {
+                collect_panel(child, out);
+            }
+        }
+        Value::Array(items) => {
+            for item in items {
+                collect_panel(item, out);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn read_panel_item(item: &Value) -> Option<Track> {
+    let video_id = item.get("videoId")?.as_str()?;
+    let title = item.get("title").and_then(text_of)?;
+    let byline = item
+        .get("longBylineText")
+        .and_then(text_of)
+        .unwrap_or_default();
+    let mut parts = byline.split(" \u{2022} ").map(str::trim);
+    let artist = parts.next().unwrap_or_default().to_string();
+    let album = parts.next().unwrap_or_default().to_string();
+    let duration_ms = item
+        .get("lengthText")
+        .and_then(text_of)
+        .and_then(|value| parse_duration(&value))
+        .unwrap_or(0);
+    let artwork_url = item
+        .pointer("/thumbnail/thumbnails")
+        .and_then(Value::as_array)
+        .and_then(|list| list.last())
+        .and_then(|thumbnail| thumbnail.get("url"))
+        .and_then(Value::as_str)
+        .map(|url| match url.split_once("=w") {
+            Some((base, _)) => format!("{base}=w544-h544"),
+            None => url.to_string(),
+        });
+    Some(Track {
+        id: format!("ytmusic:{video_id}"),
+        source: SourceId::Ytmusic,
+        title,
+        artist,
+        album,
+        artwork_url,
+        duration_ms,
+        explicit: false,
+    })
 }
 
 fn collect_tracks(value: &Value, out: &mut Vec<Track>) {
@@ -397,6 +492,31 @@ mod tests {
         }))
         .expect("json");
         assert!(read_track(&untitled).is_none());
+    }
+
+    #[test]
+    fn the_radio_skips_the_playing_song_and_splits_the_byline() {
+        let payload = json!({
+            "contents": [
+                { "playlistPanelVideoRenderer": {
+                    "videoId": "Rgrt_8mXrK8",
+                    "title": { "runs": [{ "text": "Get Lucky" }] },
+                    "longBylineText": { "runs": [{ "text": "Daft Punk \u{2022} Random Access Memories \u{2022} 2013" }] }
+                } },
+                { "playlistPanelVideoRenderer": {
+                    "videoId": "qPRNIHxLhmc",
+                    "title": { "runs": [{ "text": "I Feel It Coming" }] },
+                    "longBylineText": { "runs": [{ "text": "The Weeknd \u{2022} Starboy \u{2022} 2016" }] },
+                    "lengthText": { "runs": [{ "text": "4:30" }] }
+                } }
+            ]
+        });
+        let tracks = radio_tracks(&payload, "Rgrt_8mXrK8");
+        assert_eq!(tracks.len(), 1);
+        assert_eq!(tracks[0].id, "ytmusic:qPRNIHxLhmc");
+        assert_eq!(tracks[0].artist, "The Weeknd");
+        assert_eq!(tracks[0].album, "Starboy");
+        assert_eq!(tracks[0].duration_ms, 270_000);
     }
 
     #[test]

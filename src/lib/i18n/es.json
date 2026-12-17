@@ -87,6 +87,7 @@
   "source": "Fuente",
   "lyrics": "Letras",
   "noLyrics": "Sin letra para esta canción",
+  "lyricsLoading": "Buscando la letra…",
   "queue": "Cola",
   "sleepTimer": "Temporizador",
   "off": "Apagado",

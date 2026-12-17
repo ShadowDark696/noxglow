@@ -15,8 +15,8 @@ const MIN_SUNG_MS = 120;
 const LETTER_MS = 120;
 const SUNG_SHARE = 0.78;
 const ELONGATED_MS = 500;
-const LETTERS_MIN_MS = 750;
-const LETTERS_MS_PER_CHAR = 90;
+const LETTERS_MIN_MS = 180;
+const LETTERS_MS_PER_CHAR = 40;
 const ELONGATED = /(.)\1{2,}/iu;
 const ALPHANUMERIC = /[\p{L}\p{N}]/u;
 

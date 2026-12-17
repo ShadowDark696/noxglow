@@ -282,7 +282,11 @@ pub async fn resolve_conflict(app: AppHandle, keep: crate::contract::ConflictCho
     use crate::contract::ConflictChoice;
     match keep {
         ConflictChoice::Here => {
-            tokio::task::spawn_blocking(|| media::current().pause_elsewhere())
+            let here_is_browser = state_of(&app)
+                .now_playing()
+                .track
+                .is_some_and(|track| track.source.is_browser());
+            tokio::task::spawn_blocking(move || media::current().pause_elsewhere(here_is_browser))
                 .await
                 .map_err(|error| crate::error::AppError::Message(error.to_string()))??;
         }

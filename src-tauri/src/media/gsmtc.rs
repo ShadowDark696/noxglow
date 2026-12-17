@@ -286,14 +286,24 @@ fn short_name(id: &str) -> String {
     }
 }
 
-fn elsewhere() -> Option<Session> {
+fn same_playback(session: &Session) -> bool {
+    let Some((_, reported)) = crate::media::browser_bridge::last_track() else {
+        return false;
+    };
+    is_browser(session)
+        && session_title(session).is_some_and(|title| crate::media::same_title(&title, &reported))
+}
+
+fn elsewhere(here_is_browser: bool) -> Option<Session> {
     initialize_com();
     let manager: Manager = Manager::RequestAsync().ok()?.join().ok()?;
     let sessions = manager.GetSessions().ok()?;
     let size = sessions.Size().ok()?;
     (0..size)
         .filter_map(|index| sessions.GetAt(index).ok())
-        .find(|session| is_playing(session) && usable(session))
+        .find(|session| {
+            is_playing(session) && usable(session) && !(here_is_browser && same_playback(session))
+        })
 }
 
 fn apply<F>(sticky: &Mutex<Option<String>>, action: F) -> Result<()>
@@ -336,12 +346,12 @@ impl MediaSource for WindowsMedia {
         })
     }
 
-    fn playing_elsewhere(&self) -> Option<String> {
-        elsewhere().map(|session| app_name(&session))
+    fn playing_elsewhere(&self, here_is_browser: bool) -> Option<String> {
+        elsewhere(here_is_browser).map(|session| app_name(&session))
     }
 
-    fn pause_elsewhere(&self) -> Result<()> {
-        let Some(session) = elsewhere() else {
+    fn pause_elsewhere(&self, here_is_browser: bool) -> Result<()> {
+        let Some(session) = elsewhere(here_is_browser) else {
             return Ok(());
         };
         session

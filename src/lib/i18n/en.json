@@ -87,6 +87,7 @@
   "source": "Source",
   "lyrics": "Lyrics",
   "noLyrics": "No lyrics for this song",
+  "lyricsLoading": "Looking for the lyrics…",
   "queue": "Queue",
   "sleepTimer": "Sleep timer",
   "off": "Off",

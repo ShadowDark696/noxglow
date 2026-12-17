@@ -9,8 +9,9 @@ import {
 } from "./timeline";
 
 describe("karaoke timeline", () => {
-  it("animates letters only on long sung words", () => {
-    expect(shouldAnimateLetters("love", 0, 300)).toBe(false);
+  it("animates letters on every sung word that is not rushed", () => {
+    expect(shouldAnimateLetters("love", 0, 120)).toBe(false);
+    expect(shouldAnimateLetters("love", 0, 300)).toBe(true);
     expect(shouldAnimateLetters("love", 0, 1200)).toBe(true);
     expect(shouldAnimateLetters("nooo", 0, 600)).toBe(true);
     expect(shouldAnimateLetters("oh", 0, 2000)).toBe(false);

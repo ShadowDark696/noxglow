@@ -155,16 +155,39 @@ fn bracket_text(title: &str) -> Option<&str> {
 }
 
 async fn ytmusic_related(state: &AppState, track: &Track) -> Result<Vec<Track>> {
-    let term = bracket_text(&track.title)
-        .unwrap_or_else(|| apple_video::primary_artist(&track.artist))
-        .to_string();
-    let found = ytmusic::search(&state.http, &term).await?;
+    if let Some(video_id) = video_id_of(&track.id) {
+        match ytmusic::radio(&state.http, video_id).await {
+            Ok(radio) if !radio.is_empty() => return Ok(radio.into_iter().take(25).collect()),
+            Ok(_) => {}
+            Err(error) => tracing::debug!(%error, "youtube music radio unavailable"),
+        }
+    }
+    let artist = apple_video::primary_artist(&track.artist);
+    let bracket = bracket_text(&track.title);
+    let found = ytmusic::search(&state.http, bracket.unwrap_or(artist)).await?;
     Ok(found
         .top
         .into_iter()
         .filter(|song| song.title != track.title)
+        .filter(|song| bracket.is_some() || same_artist(artist, &song.artist))
         .take(12)
         .collect())
+}
+
+fn video_id_of(id: &str) -> Option<&str> {
+    let bare = id
+        .trim_start_matches("ytmusic:")
+        .trim_start_matches("youtube:");
+    let valid = bare.len() == 11
+        && bare
+            .chars()
+            .all(|character| character.is_ascii_alphanumeric() || matches!(character, '-' | '_'));
+    valid.then_some(bare)
+}
+
+pub(crate) fn same_artist(wanted: &str, found: &str) -> bool {
+    let wanted = apple_video::primary_artist(wanted).to_lowercase();
+    !wanted.is_empty() && found.to_lowercase().contains(&wanted)
 }
 
 #[cfg(test)]
@@ -203,6 +226,21 @@ mod studio_tests {
         ];
         studio_first(&mut tracks, "niegame tres veces en vivo");
         assert_eq!(tracks[0].title, "Niegame Tres Veces (En Vivo)");
+    }
+
+    #[test]
+    fn only_songs_by_the_same_artist_count_as_related() {
+        assert!(same_artist("Stardust", "Stardust"));
+        assert!(same_artist("Steve Lacy", "Steve Lacy & Fousheé"));
+        assert!(!same_artist("Stardust", "ZAYN"));
+        assert!(!same_artist("", "ZAYN"));
+    }
+
+    #[test]
+    fn a_video_id_comes_out_of_the_track_id() {
+        assert_eq!(video_id_of("ytmusic:Rgrt_8mXrK8"), Some("Rgrt_8mXrK8"));
+        assert_eq!(video_id_of("youtube:Rgrt_8mXrK8"), Some("Rgrt_8mXrK8"));
+        assert_eq!(video_id_of("itunes:12345"), None);
     }
 
     #[test]

@@ -79,6 +79,7 @@ pub async fn up_next(client: &reqwest::Client, track: &Track) -> Result<Vec<Trac
         .iter()
         .filter_map(map_track)
         .filter(|candidate| candidate.id != track.id)
+        .filter(|candidate| crate::sources::same_artist(&track.artist, &candidate.artist))
         .collect();
     let mut seen = HashSet::new();
     queue.retain(|candidate| seen.insert(candidate.id.clone()));
