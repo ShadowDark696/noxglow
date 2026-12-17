@@ -30,7 +30,7 @@
     onclick={() => setShuffle(!nowPlaying.shuffle)}
   >
     <Icon name="shuffle" size={scaled(16)} />
-    <span>Shuffle</span>
+    <span>{t("shuffle")}</span>
     {#if nowPlaying.shuffle}<span class="nx-check"><Icon name="check" size={scaled(13)} /></span>{/if}
   </button>
   <button class="nx-item nx-hover" style:--k={1} role="menuitem" onclick={() => togglePanel("queue")}>

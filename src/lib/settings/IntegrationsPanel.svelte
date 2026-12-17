@@ -11,62 +11,65 @@
   } from "@/lib/ipc/client";
   import { patchSettings, settingsState } from "@/lib/stores/settings.svelte";
   import Switch from "@/lib/ui/Switch.svelte";
+  import { t } from "@/lib/i18n/index.svelte";
 
   type Service = keyof IntegrationSettings;
   type Field = { id: string; label: string; placeholder: string };
   type Step = { text: string; link?: string; linkLabel?: string };
 
-  const services: { id: Service; name: string; does: string; steps: Step[]; fields: Field[] }[] = [
+  const services = $derived<{ id: Service; name: string; does: string; steps: Step[]; fields: Field[] }[]>([
     {
       id: "discord",
       name: "Discord",
-      does: "Shows the song as your Discord status (Listening to...) while the Discord desktop app is open on this PC.",
+      does: t("intDiscordDoes"),
       steps: [
         {
-          text: "Open the Discord Developer Portal and sign in with your Discord account.",
+          text: t("intDiscordStep1"),
           link: "https://discord.com/developers/applications",
-          linkLabel: "Open portal",
+          linkLabel: t("intDiscordStep1Link"),
         },
-        { text: "Press New Application, name it Noxglow (your friends will see that name) and accept." },
-        { text: "In General Information, copy the Application ID (a long number) and paste it below." },
-        { text: "Keep the Discord desktop app open. Your status updates within a few seconds." },
+        { text: t("intDiscordStep2") },
+        { text: t("intDiscordStep3") },
+        { text: t("intDiscordStep4") },
       ],
-      fields: [{ id: "appId", label: "Application ID", placeholder: "1234567890123456789" }],
+      fields: [{ id: "appId", label: t("intAppId"), placeholder: "1234567890123456789" }],
     },
     {
       id: "lastfm",
       name: "Last.fm",
-      does: "Scrobbles every song you finish (half of it or 4 minutes) to your Last.fm profile and shows what is playing right now.",
+      does: t("intLastfmDoes"),
       steps: [
         {
-          text: "Create a free API account on last.fm (any name and description, leave Callback URL empty).",
+          text: t("intLastfmStep1"),
           link: "https://www.last.fm/api/account/create",
-          linkLabel: "Create API account",
+          linkLabel: t("intLastfmStep1Link"),
         },
-        { text: "Paste the API key and the Shared secret it gives you below and press Save." },
-        { text: "Press Sign in: your browser opens last.fm, press Yes, allow access." },
-        { text: "Come back here and press I allowed it." },
+        { text: t("intLastfmStep2") },
+        { text: t("intLastfmStep3") },
+        { text: t("intLastfmStep4") },
       ],
       fields: [
-        { id: "apiKey", label: "API key", placeholder: "32 characters" },
-        { id: "apiSecret", label: "Shared secret", placeholder: "32 characters" },
+        { id: "apiKey", label: t("intApiKey"), placeholder: t("intChars32") },
+        { id: "apiSecret", label: t("intSharedSecret"), placeholder: t("intChars32") },
       ],
     },
     {
       id: "listenbrainz",
       name: "ListenBrainz",
-      does: "Open source alternative to Last.fm. Sends your listens to listenbrainz.org.",
+      does: t("intLbDoes"),
       steps: [
         {
-          text: "Sign in on listenbrainz.org and open your settings page.",
+          text: t("intLbStep1"),
           link: "https://listenbrainz.org/settings/",
-          linkLabel: "Open settings",
+          linkLabel: t("intLbStep1Link"),
         },
-        { text: "Copy the User token, paste it below and press Save." },
+        { text: t("intLbStep2") },
       ],
-      fields: [{ id: "token", label: "User token", placeholder: "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" }],
+      fields: [
+        { id: "token", label: t("intUserToken"), placeholder: "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" },
+      ],
     },
-  ];
+  ]);
 
   let ready = $state<IntegrationsReady | null>(null);
   let open = $state<Service | null>(null);
@@ -110,7 +113,7 @@
   }
 
   async function save(id: Service) {
-    const done = id === "lastfm" ? "Saved. Now press Sign in." : "Connected.";
+    const done = id === "lastfm" ? t("intSavedSignIn") : t("intConnected");
     if (!(await run(() => integrationSave(id, values), done))) return;
     if (id === "lastfm") {
       keysSaved = true;
@@ -121,14 +124,14 @@
   }
 
   async function finishLastfm() {
-    if (await run(lastfmLoginFinish, "Connected.")) {
+    if (await run(lastfmLoginFinish, t("intConnected"))) {
       patchSettings("integrations", { lastfm: true });
       open = null;
     }
   }
 
   function signIn() {
-    run(lastfmLoginStart, "Allow access in the browser, then press I allowed it.");
+    run(lastfmLoginStart, t("intAllowInBrowser"));
   }
 </script>
 
@@ -140,7 +143,7 @@
       <header>
         <h3>{service.name}</h3>
         <span class="status" class:ready={isReady}>
-          {isReady ? account(service.id) || "Connected" : "Not connected"}
+          {isReady ? account(service.id) || t("intConnected") : t("intNotConnected")}
         </span>
         <Switch
           checked={isOn}
@@ -151,7 +154,7 @@
       <p>{service.does}</p>
       <div class="actions">
         <button type="button" class="pill" onclick={() => toggleGuide(service.id)}>
-          {open === service.id ? "Close" : isReady ? "Change" : "Connect"}
+          {open === service.id ? t("close") : isReady ? t("intChange") : t("intConnect")}
         </button>
         {#if isReady}
           <button
@@ -159,12 +162,12 @@
             class="pill ghost"
             onclick={() => run(() => integrationForget(service.id), "")}
           >
-            Disconnect
+            {t("intDisconnect")}
           </button>
         {/if}
       </div>
       {#if isOn && !isReady && open !== service.id}
-        <p class="warn">It is switched on but will not send anything until you connect it.</p>
+        <p class="warn">{t("intSwitchedOnWarn")}</p>
       {/if}
       {#if open === service.id}
         <div class="guide">
@@ -194,13 +197,15 @@
             </label>
           {/each}
           <div class="actions">
-            <button type="button" class="pill" disabled={busy} onclick={() => save(service.id)}>Save</button>
+            <button type="button" class="pill" disabled={busy} onclick={() => save(service.id)}>
+              {t("intSave")}
+            </button>
             {#if service.id === "lastfm"}
               <button type="button" class="pill" disabled={busy || !keysSaved} onclick={signIn}>
-                Sign in
+                {t("intSignIn")}
               </button>
               <button type="button" class="pill" disabled={busy || !keysSaved} onclick={finishLastfm}>
-                I allowed it
+                {t("intAllowed")}
               </button>
             {/if}
           </div>
