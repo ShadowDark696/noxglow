@@ -1,12 +1,12 @@
-:root[data-quality="balanced"] *,
-:root[data-quality="balanced"] *::before,
-:root[data-quality="balanced"] *::after {
+:root[data-quality="balanced"] *:not(.nx-alive, .nx-alive *),
+:root[data-quality="balanced"] *:not(.nx-alive, .nx-alive *)::before,
+:root[data-quality="balanced"] *:not(.nx-alive, .nx-alive *)::after {
   animation-iteration-count: 1 !important;
 }
 
-:root[data-quality="light"] *,
-:root[data-quality="light"] *::before,
-:root[data-quality="light"] *::after {
+:root[data-quality="light"] *:not(.nx-alive, .nx-alive *),
+:root[data-quality="light"] *:not(.nx-alive, .nx-alive *)::before,
+:root[data-quality="light"] *:not(.nx-alive, .nx-alive *)::after {
   animation-duration: 1ms !important;
   animation-delay: 0s !important;
   animation-iteration-count: 1 !important;

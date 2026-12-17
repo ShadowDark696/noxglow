@@ -82,7 +82,7 @@
     <Icon name="search" size={scaled(15)} />
     <input bind:value={query} oninput={onInput} {placeholder} use:focusOnMount />
     {#if loading}
-      <span class="spinner" aria-label={t("search")}></span>
+      <span class="spinner nx-alive" aria-label={t("search")}></span>
     {/if}
   </label>
   {#if loading && !result}
@@ -93,13 +93,13 @@
       out:popOut
     >
       {#each [0, 1] as row (row)}
-        <span class="skeleton-title"></span>
+        <span class="skeleton-title nx-alive"></span>
         <div class="row">
           {#each [0, 1, 2, 3, 4] as cell (cell)}
             <div class="card">
-              <span class="skeleton-art" class:round={row === 1}></span>
-              <span class="skeleton-line"></span>
-              <span class="skeleton-line short"></span>
+              <span class="skeleton-art nx-alive" class:round={row === 1}></span>
+              <span class="skeleton-line nx-alive"></span>
+              <span class="skeleton-line short nx-alive"></span>
             </div>
           {/each}
         </div>
