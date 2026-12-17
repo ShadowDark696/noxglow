@@ -55,7 +55,8 @@ pub fn transcribe(app: &AppHandle, samples: &[i16]) -> Result<Vec<Heard>> {
         .map(|count| count.get().clamp(2, 8))
         .unwrap_or(4);
     let status = std::process::Command::new(engine::binary(&dir))
-        .current_dir(dir.join("Release"))
+        .current_dir(engine::binary_dir(&dir))
+        .env("LD_LIBRARY_PATH", engine::binary_dir(&dir))
         .arg("-m")
         .arg(engine::model(&dir))
         .arg("-f")

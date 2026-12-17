@@ -6,9 +6,20 @@ use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Manager};
 use tokio::io::AsyncWriteExt;
 
+#[cfg(not(target_os = "linux"))]
 const ENGINE_URL: &str =
     "https://github.com/ggml-org/whisper.cpp/releases/download/b5907/whisper-bin-x64.zip";
+#[cfg(not(target_os = "linux"))]
 const ENGINE_SHA: &str = "ecca07b277d943e9b9f4712856a144b857271a6b333104e511e1988e80db582b";
+#[cfg(target_os = "linux")]
+const ENGINE_URL: &str =
+    "https://github.com/ggml-org/whisper.cpp/releases/download/b5907/whisper-bin-ubuntu-x64.tar.gz";
+#[cfg(target_os = "linux")]
+const ENGINE_SHA: &str = "a6199027fe5b4239c84171d2bca4c0ff44ec86a515494d5a39b237b212d429bd";
+const BREW_PLACES: [&str; 2] = [
+    "/opt/homebrew/bin/whisper-cli",
+    "/usr/local/bin/whisper-cli",
+];
 const MODEL_URL: &str =
     "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin";
 const MODEL_SHA: &str = "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb";
@@ -27,7 +38,23 @@ pub(super) fn home(app: &AppHandle) -> Result<PathBuf> {
 }
 
 pub(super) fn binary(dir: &Path) -> PathBuf {
+    if cfg!(target_os = "macos") {
+        return BREW_PLACES
+            .iter()
+            .map(PathBuf::from)
+            .find(|path| path.is_file())
+            .unwrap_or_else(|| dir.join("whisper-cli"));
+    }
+    if cfg!(target_os = "linux") {
+        return dir.join("whisper-bin-ubuntu-x64").join("whisper-cli");
+    }
     dir.join("Release").join("whisper-cli.exe")
+}
+
+pub(super) fn binary_dir(dir: &Path) -> PathBuf {
+    binary(dir)
+        .parent()
+        .map_or_else(|| dir.to_path_buf(), Path::to_path_buf)
 }
 
 pub(super) fn model(dir: &Path) -> PathBuf {
@@ -45,13 +72,19 @@ pub async fn install(
     http: &reqwest::Client,
     progress: impl Fn(f64),
 ) -> Result<()> {
-    if !cfg!(windows) {
-        return Err(AppError::Message("Por ahora solo en Windows".into()));
-    }
     let dir = home(app)?;
     tokio::fs::create_dir_all(&dir).await?;
+    if cfg!(target_os = "macos") && !binary(&dir).is_file() {
+        return Err(AppError::Message(
+            "Instala whisper-cpp con Homebrew (brew install whisper-cpp) y proba de nuevo".into(),
+        ));
+    }
     if !binary(&dir).is_file() {
-        let archive = dir.join("engine.zip");
+        let archive = dir.join(if cfg!(target_os = "linux") {
+            "engine.tar.gz"
+        } else {
+            "engine.zip"
+        });
         download(http, ENGINE_URL, ENGINE_SHA, &archive, |value| {
             progress(value * 0.05)
         })
@@ -213,7 +246,8 @@ pub async fn transcribe(app: &AppHandle, samples: &[i16], hint: &str) -> Result<
         .unwrap_or(4);
     let mut command = tokio::process::Command::new(binary(&dir));
     command
-        .current_dir(dir.join("Release"))
+        .current_dir(binary_dir(&dir))
+        .env("LD_LIBRARY_PATH", binary_dir(&dir))
         .arg("-m")
         .arg(model(&dir))
         .arg("-f")
