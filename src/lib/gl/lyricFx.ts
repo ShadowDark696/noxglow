@@ -1,3 +1,5 @@
+import { frameIntervalMs, takeFrame } from "@/lib/perf/frameCap";
+import { settingsState } from "@/lib/stores/settings.svelte";
 import { Mesh, Program, Renderer, Triangle } from "ogl";
 
 export type LyricFxMode = "crt" | "vhs" | "wet-glass";
@@ -123,9 +125,14 @@ export class LyricFx {
 
   start(): void {
     if (this.frame) return;
+    let due = 0;
     const tick = (time: number) => {
-      this.program.uniforms.uTime!.value = time / 1000;
-      this.renderer.render({ scene: this.mesh });
+      const frame = takeFrame(due, time, frameIntervalMs(settingsState.current?.performance.fpsCap));
+      due = frame.due;
+      if (frame.draw) {
+        this.program.uniforms.uTime!.value = time / 1000;
+        this.renderer.render({ scene: this.mesh });
+      }
       this.frame = requestAnimationFrame(tick);
     };
     this.frame = requestAnimationFrame(tick);

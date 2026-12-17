@@ -4,6 +4,7 @@
   import type { LyricWord } from "@shared/contract";
   import { onMount } from "svelte";
   import { t } from "@/lib/i18n/index.svelte";
+  import { frameIntervalMs, takeFrame } from "@/lib/perf/frameCap";
   import { interpolatedPositionMs, nowPlaying } from "@/lib/stores/nowPlaying.svelte";
   import { lyricsState } from "@/lib/stores/lyrics.svelte";
   import { beat } from "@/lib/stores/beat";
@@ -192,6 +193,7 @@
     let staleUpdate = -1;
     let lastTick = 0;
     let lastMs = -1;
+    let due = 0;
     let frame = 0;
     function tick(now: number) {
       frame = 0;
@@ -216,6 +218,12 @@
       staleUpdate = -1;
       clock.durationMs = nowPlaying.track?.durationMs ?? 0;
       const playing = nowPlaying.isPlaying;
+      const capped = takeFrame(due, now, frameIntervalMs(settingsState.current?.performance.fpsCap));
+      due = capped.due;
+      if (playing && !capped.draw) {
+        frame = requestAnimationFrame(tick);
+        return;
+      }
       const ms = stepClock(clock, interpolatedPositionMs(), !playing, now);
       positionMs = ms + (playing ? LEAD_MS : 0);
       activeIndex = stableLineIndex(

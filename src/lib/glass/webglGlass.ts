@@ -1,4 +1,6 @@
 import { Mesh, Program, Renderer, Texture, Triangle } from "ogl";
+import { frameIntervalMs, takeFrame } from "@/lib/perf/frameCap";
+import { settingsState } from "@/lib/stores/settings.svelte";
 import { mapRadius } from "./glassSurface";
 
 const MAX_PANELS = 12;
@@ -142,8 +144,11 @@ export class WebglGlassBackdrop {
 
   start(): void {
     if (this.frame) return;
-    const tick = () => {
-      this.draw();
+    let due = 0;
+    const tick = (time: number) => {
+      const frame = takeFrame(due, time, frameIntervalMs(settingsState.current?.performance.fpsCap));
+      due = frame.due;
+      if (frame.draw) this.draw();
       this.frame = requestAnimationFrame(tick);
     };
     this.frame = requestAnimationFrame(tick);

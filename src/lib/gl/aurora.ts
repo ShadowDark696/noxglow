@@ -1,6 +1,8 @@
 import type { Palette } from "@shared/contract";
 import { Mesh, Program, Renderer, Triangle } from "ogl";
 import { hexToRgb01 } from "@/lib/color";
+import { frameIntervalMs, takeFrame } from "@/lib/perf/frameCap";
+import { settingsState } from "@/lib/stores/settings.svelte";
 
 const vertex = /* glsl */ `#version 300 es
 in vec2 position;
@@ -102,10 +104,15 @@ export class Aurora {
 
   start(): void {
     if (this.frame) return;
+    let due = 0;
     const tick = (time: number) => {
-      this.program.uniforms.uTime!.value = time / 1000;
-      this.program.uniforms.uBeat!.value = this.beatLevel;
-      this.renderer.render({ scene: this.mesh });
+      const frame = takeFrame(due, time, frameIntervalMs(settingsState.current?.performance.fpsCap));
+      due = frame.due;
+      if (frame.draw) {
+        this.program.uniforms.uTime!.value = time / 1000;
+        this.program.uniforms.uBeat!.value = this.beatLevel;
+        this.renderer.render({ scene: this.mesh });
+      }
       this.frame = this.isActive ? requestAnimationFrame(tick) : 0;
     };
     this.frame = requestAnimationFrame(tick);

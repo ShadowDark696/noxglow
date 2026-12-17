@@ -1,7 +1,9 @@
 <script lang="ts">
+  import { frameIntervalMs, takeFrame } from "@/lib/perf/frameCap";
   import { beat } from "@/lib/stores/beat";
   import { nowPlaying } from "@/lib/stores/nowPlaying.svelte";
   import { palette } from "@/lib/stores/palette.svelte";
+  import { settingsState } from "@/lib/stores/settings.svelte";
 
   const SPARKS = 26;
 
@@ -21,17 +23,22 @@
     if (!nowPlaying.isPlaying || !flare) return;
     const layer = flare;
     let frame = 0;
+    let due = 0;
     let level = 0;
     let shown = 0;
     let wasKicking = false;
-    const tick = () => {
-      const isKicking = beat.onset || beat.bass > 0.62;
-      if (isKicking && !wasKicking) level = 1;
-      wasKicking = isKicking;
-      level = level * 0.9 < 0.01 ? 0 : level * 0.9;
-      if (Math.abs(level - shown) >= 0.01 || (level === 0 && shown !== 0)) {
-        shown = level;
-        layer.style.opacity = level.toFixed(2);
+    const tick = (now: number) => {
+      const capped = takeFrame(due, now, frameIntervalMs(settingsState.current?.performance.fpsCap));
+      due = capped.due;
+      if (capped.draw) {
+        const isKicking = beat.onset || beat.bass > 0.62;
+        if (isKicking && !wasKicking) level = 1;
+        wasKicking = isKicking;
+        level = level * 0.9 < 0.01 ? 0 : level * 0.9;
+        if (Math.abs(level - shown) >= 0.01 || (level === 0 && shown !== 0)) {
+          shown = level;
+          layer.style.opacity = level.toFixed(2);
+        }
       }
       frame = requestAnimationFrame(tick);
     };

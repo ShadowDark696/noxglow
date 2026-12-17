@@ -3,8 +3,10 @@
   import { onMount } from "svelte";
   import { artworkPair, hexToHsb, hsbToRgb } from "@/lib/gl/edgeColors";
   import { hitOf, Meter } from "@/lib/gl/edgeMotion";
+  import { frameIntervalMs, takeFrame } from "@/lib/perf/frameCap";
   import { beat } from "@/lib/stores/beat";
   import { palette } from "@/lib/stores/palette.svelte";
+  import { settingsState } from "@/lib/stores/settings.svelte";
 
   interface Props {
     edge: EdgeSettings;
@@ -36,12 +38,17 @@
   onMount(() => {
     const meter = new Meter();
     let last = performance.now();
+    let due = 0;
     let frame = requestAnimationFrame(function draw(now) {
-      const seconds = Math.min((now - last) / 1000, 0.1);
-      last = now;
-      meter.read(beat, seconds);
-      level = Math.max(level * 0.9, hitOf(meter.punch, edge.sensitivity) * BARS);
-      lit = Math.ceil(level - 0.05);
+      const capped = takeFrame(due, now, frameIntervalMs(settingsState.current?.performance.fpsCap));
+      due = capped.due;
+      if (capped.draw) {
+        const seconds = Math.min((now - last) / 1000, 0.1);
+        last = now;
+        meter.read(beat, seconds);
+        level = Math.max(level * 0.9, hitOf(meter.punch, edge.sensitivity) * BARS);
+        lit = Math.ceil(level - 0.05);
+      }
       frame = requestAnimationFrame(draw);
     });
     return () => cancelAnimationFrame(frame);

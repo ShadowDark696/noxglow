@@ -4,6 +4,7 @@
   import { glass } from "@/lib/glass/glassAction";
   import { t, type Key } from "@/lib/i18n/index.svelte";
   import { setSettings } from "@/lib/ipc/client";
+  import { frameIntervalMs, takeFrame } from "@/lib/perf/frameCap";
   import { beat } from "@/lib/stores/beat";
   import { settingsState } from "@/lib/stores/settings.svelte";
   import { curveFor, curvePath, EQ_BANDS, formatHz } from "./eqCurves";
@@ -78,15 +79,20 @@
   let peaks = $state<number[]>(Array.from({ length: BAR_COUNT }, () => 0));
 
   onMount(() => {
+    let due = 0;
     let frame = requestAnimationFrame(function tick(time) {
-      levels = levels.map((previous, index) => {
-        const ratio = index / (BAR_COUNT - 1);
-        const band = ratio < 0.33 ? beat.bass : ratio < 0.66 ? beat.mid : beat.high;
-        const wobble = 0.65 + 0.35 * Math.sin(time / 180 + index * 1.7);
-        const target = Math.min(1, band * wobble * 1.15);
-        return previous + (target - previous) * (target > previous ? 0.55 : 0.12);
-      });
-      peaks = peaks.map((peak, index) => Math.max(levels[index] ?? 0, peak - PEAK_FALL));
+      const capped = takeFrame(due, time, frameIntervalMs(settingsState.current?.performance.fpsCap));
+      due = capped.due;
+      if (capped.draw) {
+        levels = levels.map((previous, index) => {
+          const ratio = index / (BAR_COUNT - 1);
+          const band = ratio < 0.33 ? beat.bass : ratio < 0.66 ? beat.mid : beat.high;
+          const wobble = 0.65 + 0.35 * Math.sin(time / 180 + index * 1.7);
+          const target = Math.min(1, band * wobble * 1.15);
+          return previous + (target - previous) * (target > previous ? 0.55 : 0.12);
+        });
+        peaks = peaks.map((peak, index) => Math.max(levels[index] ?? 0, peak - PEAK_FALL));
+      }
       frame = requestAnimationFrame(tick);
     });
     return () => cancelAnimationFrame(frame);

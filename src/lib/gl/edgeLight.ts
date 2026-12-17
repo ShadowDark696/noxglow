@@ -1,6 +1,8 @@
 import type { BeatFrame, EdgePlace, EdgeSettings, EdgeStyle, Palette } from "@shared/contract";
 import { Mesh, Program, Renderer, Transform, Triangle } from "ogl";
 import { hexToRgb01 } from "@/lib/color";
+import { frameIntervalMs, takeFrame } from "@/lib/perf/frameCap";
+import { settingsState } from "@/lib/stores/settings.svelte";
 import { artworkPair, hexToHsb } from "./edgeColors";
 import { EdgeMotion, type MotionTuning } from "./edgeMotion";
 import { edgeCommon, isSceneLook, sceneDrops, sceneFragment, sceneReach } from "./edgeScenes";
@@ -161,6 +163,7 @@ export class EdgeLight {
   private slots = 0;
   private motion = new EdgeMotion();
   private lastStep = 0;
+  private capDue = 0;
   private isWoken = false;
   private frame = 0;
   private scale = 1;
@@ -356,7 +359,9 @@ export class EdgeLight {
     const elapsed = now - this.lastStep;
     const tuning = this.tuning();
     const rate = this.motion.frameRate(this.isPlaying, now, tuning.motion);
-    if (!this.isWoken && rate > 0 && elapsed < 1 / rate - 0.004) {
+    const capped = takeFrame(this.capDue, time, frameIntervalMs(settingsState.current?.performance.fpsCap));
+    this.capDue = capped.due;
+    if (!this.isWoken && (!capped.draw || (rate > 0 && elapsed < 1 / rate - 0.004))) {
       this.frame = requestAnimationFrame((next) => this.tick(next));
       return;
     }
