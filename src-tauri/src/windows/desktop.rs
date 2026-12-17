@@ -217,19 +217,7 @@ mod z_order {
         !probe.found
     }
 
-    fn current_desktop_id() -> Option<GUID> {
-        use std::os::windows::process::CommandExt;
-        let output = std::process::Command::new("reg")
-            .args([
-                "query",
-                r"HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\VirtualDesktops",
-                "/v",
-                "CurrentVirtualDesktop",
-            ])
-            .creation_flags(0x0800_0000)
-            .output()
-            .ok()?;
-        let text = String::from_utf8_lossy(&output.stdout);
+    fn parse_desktop_id(text: &str) -> Option<GUID> {
         let hex = text.split_whitespace().last()?;
         if hex.len() != 32 {
             return None;
@@ -244,6 +232,21 @@ mod z_order {
             u16::from_le_bytes(bytes[6..8].try_into().ok()?),
             bytes[8..16].try_into().ok()?,
         ))
+    }
+
+    fn current_desktop_id() -> Option<GUID> {
+        use std::os::windows::process::CommandExt;
+        let output = std::process::Command::new("reg")
+            .args([
+                "query",
+                r"HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\VirtualDesktops",
+                "/v",
+                "CurrentVirtualDesktop",
+            ])
+            .creation_flags(0x0800_0000)
+            .output()
+            .ok()?;
+        parse_desktop_id(&String::from_utf8_lossy(&output.stdout))
     }
 
     fn follow_virtual_desktop(manager: &IVirtualDesktopManager, window: &WebviewWindow) -> bool {
@@ -316,5 +319,32 @@ mod z_order {
                 }
             }
         });
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn the_desktop_guid_is_read_from_reg_output() {
+            let text = "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\VirtualDesktops\r\n    CurrentVirtualDesktop    REG_BINARY    A1B2C3D4E5F60718293A4B5C6D7E8F90\r\n";
+            let guid = parse_desktop_id(text).expect("guid");
+            assert_eq!(
+                guid,
+                GUID::from_values(
+                    0xD4C3B2A1,
+                    0xF6E5,
+                    0x1807,
+                    [0x29, 0x3A, 0x4B, 0x5C, 0x6D, 0x7E, 0x8F, 0x90]
+                )
+            );
+        }
+
+        #[test]
+        fn missing_or_malformed_desktop_ids_are_ignored() {
+            assert!(parse_desktop_id("").is_none());
+            assert!(parse_desktop_id("CurrentVirtualDesktop REG_BINARY A1B2").is_none());
+            assert!(parse_desktop_id(&"z".repeat(32)).is_none());
+        }
     }
 }

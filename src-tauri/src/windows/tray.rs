@@ -291,3 +291,60 @@ pub fn local_active(app: &AppHandle) -> bool {
         .local_active
         .load(Ordering::SeqCst)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::contract::{SourceId, Track};
+
+    fn now_playing(title: &str, artist: &str) -> NowPlaying {
+        NowPlaying {
+            track: Some(Track {
+                id: "x".into(),
+                source: SourceId::Local,
+                title: title.into(),
+                artist: artist.into(),
+                album: String::new(),
+                artwork_url: None,
+                duration_ms: 0,
+                explicit: false,
+            }),
+            ..NowPlaying::default()
+        }
+    }
+
+    #[test]
+    fn beat_steps_stay_between_zero_and_four() {
+        assert_eq!(beat_step(0.0), 0);
+        assert_eq!(beat_step(1.15), 0);
+        assert_eq!(beat_step(1.5), 2);
+        assert_eq!(beat_step(4.0), 4);
+        assert_eq!(beat_step(100.0), 4);
+    }
+
+    #[test]
+    fn the_punch_stays_quiet_without_bass_and_responds_to_bass() {
+        assert_eq!(Punch::default().read(0.0, 0.033), 0.0);
+        assert!(Punch::default().read(0.5, 0.033) > 0.0);
+    }
+
+    #[test]
+    fn the_tooltip_falls_back_to_the_app_name() {
+        assert_eq!(tooltip(&NowPlaying::default()), "Noxglow");
+    }
+
+    #[test]
+    fn the_tooltip_names_the_track_and_the_artist() {
+        assert_eq!(
+            tooltip(&now_playing("Song", "Band")),
+            "Noxglow \u{2014} Song \u{b7} Band"
+        );
+        assert_eq!(tooltip(&now_playing("Song", "")), "Noxglow \u{2014} Song");
+    }
+
+    #[test]
+    fn the_tooltip_never_exceeds_the_system_limit() {
+        let long = now_playing(&"a".repeat(300), &"b".repeat(100));
+        assert_eq!(tooltip(&long).chars().count(), 127);
+    }
+}
