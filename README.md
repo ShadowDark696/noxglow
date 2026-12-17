@@ -44,12 +44,7 @@ Tauri 2 (Rust) + Svelte 5.
 - Solo frontend con datos de prueba: `pnpm exec vite`
 - Instaladores: `pnpm exec tauri build` (salen en `src-tauri/target/release/bundle/`)
 
-### Publicar una version
-
-1. Subir la version en `package.json`, `src-tauri/tauri.conf.json` y `src-tauri/Cargo.toml` (las tres tienen que coincidir con el tag) y actualizar `.github/release-notes.md`.
-2. Tener el repo publico y los secrets `TAURI_SIGNING_PRIVATE_KEY` y `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` cargados en Actions.
-3. `git tag vX.Y.Z` y `git push origin vX.Y.Z`.
-4. `release.yml` arma los instaladores firmados de los 3 sistemas, el zip de la extension y `latest.json` para el actualizador, y publica la release con sus notas.
+Para colaborar, leer [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Code signing policy
 

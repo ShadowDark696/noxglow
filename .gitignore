@@ -21,3 +21,6 @@ installer/target/
 installer/art/
 CLAUDE.md
 AGENTS.md
+services/
+scripts/lyrics-moderate.mjs
+scripts/idle-usage.ps1
