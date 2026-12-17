@@ -200,6 +200,7 @@
   "smartMinutesMin": "Minutes from",
   "smartMinutesMax": "Minutes to",
   "smartPlaysMin": "Played at least",
+  "smartPlaysMax": "Played at most",
   "smartNeverPlayed": "Never played",
   "smartEmpty": "Save a rule set and it fills itself from the library.",
   "fxEqTitle": "Equalizer",

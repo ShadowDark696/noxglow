@@ -200,6 +200,7 @@
   "smartMinutesMin": "Minutos desde",
   "smartMinutesMax": "Minutos hasta",
   "smartPlaysMin": "Escuchado al menos",
+  "smartPlaysMax": "Escuchado como máximo",
   "smartNeverPlayed": "Nunca reproducido",
   "smartEmpty": "Guardá un conjunto de reglas y se llena solo desde la biblioteca.",
   "fxEqTitle": "Ecualizador",

@@ -97,6 +97,7 @@
   let smartMinutesFrom = $state("");
   let smartMinutesTo = $state("");
   let smartPlays = $state("");
+  let smartPlaysMax = $state("");
   let smartNever = $state(false);
 
   function numberOrNull(value: string): number | null {
@@ -117,6 +118,7 @@
       durationMinMs: minutesOrNull(smartMinutesFrom),
       durationMaxMs: minutesOrNull(smartMinutesTo),
       playsMin: numberOrNull(smartPlays),
+      playsMax: numberOrNull(smartPlaysMax),
       neverPlayed: smartNever,
     };
   }
@@ -139,6 +141,7 @@
     smartMinutesFrom = "";
     smartMinutesTo = "";
     smartPlays = "";
+    smartPlaysMax = "";
     smartNever = false;
   }
 
@@ -263,6 +266,7 @@
       <input bind:value={smartMinutesTo} placeholder={t("smartMinutesMax")} />
     </label>
     <label class="field"><input bind:value={smartPlays} placeholder={t("smartPlaysMin")} /></label>
+    <label class="field"><input bind:value={smartPlaysMax} placeholder={t("smartPlaysMax")} /></label>
   </div>
   <label class="toggle" style:--k={5}>
     <input type="checkbox" bind:checked={smartNever} />
