@@ -204,6 +204,7 @@
   "smartEmpty": "Guardá un conjunto de reglas y se llena solo desde la biblioteca.",
   "fxEqTitle": "Ecualizador",
   "fxBands": "10 bandas",
+  "fxFrequency": "Frecuencia de banda (Hz)",
   "fxReset": "Restablecer",
   "fxNormalize": "Normalizador de volumen",
   "fxNormalizeHint": "Lleva las canciones flojas y las fuertes al mismo nivel antes del limitador.",

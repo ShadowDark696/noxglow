@@ -204,6 +204,7 @@
   "smartEmpty": "Save a rule set and it fills itself from the library.",
   "fxEqTitle": "Equalizer",
   "fxBands": "10 bands",
+  "fxFrequency": "Band frequency (Hz)",
   "fxReset": "Reset",
   "fxNormalize": "Volume normalizer",
   "fxNormalizeHint": "Brings quiet and loud songs to the same level before the limiter.",

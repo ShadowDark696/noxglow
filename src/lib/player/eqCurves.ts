@@ -1,6 +1,8 @@
 import type { EffectPreset } from "@shared/contract";
 
 export const EQ_BANDS = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
+export const EQ_MIN_HZ = 20;
+export const EQ_MAX_HZ = 20_000;
 
 export const EQ_CURVES: Record<string, number[]> = {
   original: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
@@ -23,6 +25,25 @@ export function curveFor(preset: EffectPreset, gains: number[]): number[] {
     return EQ_BANDS.map((_, index) => gains[index] ?? 0);
   }
   return EQ_CURVES[preset] ?? FLAT;
+}
+
+export function bandFrequencies(frequencies?: number[]): number[] {
+  return EQ_BANDS.map((hz, index) => frequencies?.[index] ?? hz);
+}
+
+export function bandRange(frequencies: number[], index: number): { min: number; max: number } {
+  const lower = index === 0 ? EQ_MIN_HZ : (frequencies[index - 1] ?? EQ_MIN_HZ) + 1;
+  const upper = index === frequencies.length - 1 ? EQ_MAX_HZ : (frequencies[index + 1] ?? EQ_MAX_HZ) - 1;
+  return { min: Math.min(lower, upper), max: Math.max(lower, upper) };
+}
+
+export function setBandFrequency(frequencies: number[], index: number, value: number): number[] {
+  const next = bandFrequencies(frequencies);
+  const current = next[index] ?? EQ_BANDS[index] ?? 1000;
+  const { min, max } = bandRange(next, index);
+  const rounded = Math.round(Number.isFinite(value) ? value : current);
+  next[index] = Math.min(max, Math.max(min, rounded));
+  return next;
 }
 
 export function formatHz(hz: number): string {

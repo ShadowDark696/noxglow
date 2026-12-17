@@ -7,7 +7,15 @@
   import { frameIntervalMs, takeFrame } from "@/lib/perf/frameCap";
   import { beat } from "@/lib/stores/beat";
   import { settingsState } from "@/lib/stores/settings.svelte";
-  import { curveFor, curvePath, EQ_BANDS, formatHz } from "./eqCurves";
+  import {
+    bandFrequencies,
+    bandRange,
+    curveFor,
+    curvePath,
+    EQ_BANDS,
+    formatHz,
+    setBandFrequency,
+  } from "./eqCurves";
 
   const PRESETS: { id: EffectPreset; label: Key }[] = [
     { id: "original", label: "fxOriginal" },
@@ -39,11 +47,13 @@
   } satisfies EffectsSettings;
 
   const effects = $derived(settingsState.current?.effects ?? DEFAULTS);
+  const frequencies = $derived(bandFrequencies(effects.frequencies));
   const bands = $derived(
     EQ_BANDS.map((hz, index) => ({
       hz,
       gain: effects.gains[index] ?? 0,
-      at: effects.frequencies?.[index] ?? hz,
+      at: frequencies[index] ?? hz,
+      range: bandRange(frequencies, index),
     })),
   );
   const curve = $derived(curveFor(effects.preset, effects.gains));
@@ -66,6 +76,14 @@
   function setGain(index: number, value: number): void {
     const gains = EQ_BANDS.map((_, band) => (band === index ? value : (effects.gains[band] ?? 0)));
     patch({ preset: "custom", gains });
+  }
+
+  function setFrequency(index: number, input: HTMLInputElement): void {
+    const next = setBandFrequency(frequencies, index, Number(input.value));
+    const value = next[index] ?? frequencies[index] ?? 0;
+    input.value = String(value);
+    if (value === frequencies[index]) return;
+    patch({ frequencies: next });
   }
 
   function reset(): void {
@@ -147,7 +165,17 @@
             oninput={(event) => setGain(index, Number(event.currentTarget.value))}
           />
           <span class="value">{band.gain > 0 ? `+${band.gain}` : band.gain}</span>
-          <span class="hz">{formatHz(band.at)}</span>
+          <label class="hz" title={`${t("fxFrequency")}: ${formatHz(band.at)}`}>
+            <input
+              type="number"
+              min={band.range.min}
+              max={band.range.max}
+              step="1"
+              value={band.at}
+              aria-label={`${t("fxFrequency")} ${index + 1}`}
+              onchange={(event) => setFrequency(index, event.currentTarget)}
+            />
+          </label>
         </label>
       {/each}
     </div>
@@ -389,7 +417,36 @@
   }
 
   .hz {
+    display: block;
+    width: 100%;
     opacity: 0.6;
+  }
+
+  .hz input {
+    width: 100%;
+    min-width: 0;
+    padding: 1px 2px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+    appearance: textfield;
+  }
+
+  .hz input:hover,
+  .hz input:focus {
+    background: rgba(255, 255, 255, 0.12);
+    outline: none;
+    opacity: 1;
+  }
+
+  .hz input::-webkit-inner-spin-button,
+  .hz input::-webkit-outer-spin-button {
+    margin: 0;
+    -webkit-appearance: none;
   }
 
   .chain {
