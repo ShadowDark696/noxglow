@@ -102,7 +102,7 @@ pub async fn install(
     Ok(())
 }
 
-async fn download(
+pub(super) async fn download(
     http: &reqwest::Client,
     url: &str,
     expected: &str,
@@ -149,7 +149,7 @@ async fn download(
     Ok(())
 }
 
-async fn extract(archive: &Path, dir: &Path) -> Result<()> {
+pub(super) async fn extract(archive: &Path, dir: &Path) -> Result<()> {
     let mut command = tokio::process::Command::new("tar");
     command.arg("-xf").arg(archive).arg("-C").arg(dir);
     hide(&mut command);

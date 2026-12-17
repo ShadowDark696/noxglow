@@ -55,6 +55,17 @@ pub async fn lyrics_sync(
 }
 
 #[tauri::command]
+pub fn lyrics_studio_ready(app: AppHandle) -> bool {
+    crate::lyrics::sync::studio_ready(&app)
+}
+
+#[tauri::command]
+pub async fn lyrics_studio_install(app: AppHandle, state: State<'_, Arc<AppState>>) -> Result<()> {
+    let state = state.inner().clone();
+    crate::lyrics::sync::install_studio(&app, &state).await
+}
+
+#[tauri::command]
 pub fn lyrics_sync_listen(state: State<'_, Arc<AppState>>, accept: bool) -> Result<()> {
     crate::lyrics::sync::answer(&state, accept)
 }

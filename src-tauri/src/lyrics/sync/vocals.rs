@@ -3,7 +3,7 @@ use crate::contract::Lyrics;
 use crate::error::{AppError, Result};
 use std::path::PathBuf;
 use std::process::Stdio;
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 use tauri::AppHandle;
 
@@ -11,12 +11,16 @@ const BRIDGE: &str = include_str!("vocal_bridge.py");
 const LIMIT: Duration = Duration::from_secs(25 * 60);
 const PROBE: &str = "import importlib.util as u, sys; sys.exit(0 if u.find_spec(\"demucs\") and u.find_spec(\"faster_whisper\") else 1)";
 
-static PYTHON: OnceLock<Option<PathBuf>> = OnceLock::new();
+static PYTHON: Mutex<Option<Option<PathBuf>>> = Mutex::new(None);
+static STUDIO: OnceLock<PathBuf> = OnceLock::new();
 
 fn candidates() -> Vec<PathBuf> {
     let mut list = Vec::new();
     if let Some(path) = std::env::var_os("NOXGLOW_PYTHON") {
         list.push(PathBuf::from(path));
+    }
+    if let Some(path) = STUDIO.get().filter(|path| path.is_file()) {
+        list.push(path.clone());
     }
     list.push(PathBuf::from("python"));
     list.push(PathBuf::from("python3"));
@@ -36,10 +40,22 @@ fn probe(python: &PathBuf) -> bool {
         .unwrap_or(false)
 }
 
-fn python() -> Option<&'static PathBuf> {
-    PYTHON
-        .get_or_init(|| candidates().into_iter().find(probe))
-        .as_ref()
+fn python() -> Option<PathBuf> {
+    let mut slot = PYTHON.lock().ok()?;
+    if slot.is_none() {
+        *slot = Some(candidates().into_iter().find(probe));
+    }
+    slot.clone().flatten()
+}
+
+pub fn prefer(path: PathBuf) {
+    let _ = STUDIO.set(path);
+}
+
+pub fn forget() {
+    if let Ok(mut slot) = PYTHON.lock() {
+        *slot = None;
+    }
 }
 
 pub fn available() -> bool {

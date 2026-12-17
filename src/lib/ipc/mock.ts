@@ -300,6 +300,8 @@ export async function mockInvoke<K extends keyof CommandMap>(
       return timed;
     },
     lyrics_sync_ready: () => false,
+    lyrics_studio_ready: () => false,
+    lyrics_studio_install: () => undefined,
     lyrics_sync_listen: () => undefined,
     playlists_list: () => playlists,
     playlist_save: () => {

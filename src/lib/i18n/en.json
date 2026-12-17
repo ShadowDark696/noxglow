@@ -374,5 +374,8 @@
   "volume": "Volume",
   "seek": "Song position",
   "scrollBack": "Show previous",
-  "scrollOn": "Show more"
+  "scrollOn": "Show more",
+  "lyricStudioYes": "Best quality (about 4 GB)",
+  "lyricStudioAsk": "Best quality installs Python, splits the voice from the music and uses a large model. It is slower and takes about 4 GB, but it gets more words right.",
+  "lyricStudioDownload": "Installing best quality {percent}%"
 }

@@ -607,6 +607,8 @@ export interface CommandMap {
   lyrics_share: { args: { track: Track; lyrics: Lyrics }; result: number };
   lyrics_sync: { args: { lyrics: Lyrics }; result: Lyrics };
   lyrics_sync_ready: { args: void; result: boolean };
+  lyrics_studio_ready: { args: void; result: boolean };
+  lyrics_studio_install: { args: void; result: void };
   lyrics_sync_listen: { args: { accept: boolean }; result: void };
   playlists_list: { args: void; result: Playlist[] };
   playlist_save: { args: { playlist: Playlist }; result: Playlist[] };

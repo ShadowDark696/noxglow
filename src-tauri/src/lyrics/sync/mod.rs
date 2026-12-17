@@ -6,6 +6,7 @@ mod liquify;
 #[cfg(feature = "native-sync")]
 pub mod native;
 pub mod pure;
+mod studio;
 mod vocals;
 
 use crate::contract::{LyricSyncStage, LyricSyncStatus, Lyrics};
@@ -19,7 +20,39 @@ pub use capture::{answer, receive};
 
 static BUSY: AtomicBool = AtomicBool::new(false);
 
+fn know_studio(app: &AppHandle) {
+    if let Ok(home) = studio::home(app) {
+        vocals::prefer(studio::python(&home));
+    }
+}
+
+pub fn studio_ready(app: &AppHandle) -> bool {
+    studio::installed(app)
+}
+
+pub async fn install_studio(app: &AppHandle, state: &AppState) -> Result<()> {
+    if BUSY.swap(true, Ordering::SeqCst) {
+        return Err(AppError::Message("Ya estoy sincronizando una letra".into()));
+    }
+    know_studio(app);
+    let last = std::sync::atomic::AtomicU64::new(u64::MAX);
+    let result = studio::install(app, &state.http, |value| {
+        let percent = (value * 100.0) as u64;
+        if last.swap(percent, Ordering::Relaxed) != percent {
+            report(app, LyricSyncStage::Download, value, Some("studio".into()));
+        }
+    })
+    .await;
+    BUSY.store(false, Ordering::SeqCst);
+    vocals::forget();
+    if let Err(error) = &result {
+        report(app, LyricSyncStage::Error, 0.0, Some(error.to_string()));
+    }
+    result
+}
+
 pub fn ready(app: &AppHandle) -> bool {
+    know_studio(app);
     #[cfg(feature = "native-sync")]
     if native::ready(app) {
         return true;
@@ -103,6 +136,7 @@ async fn native_setup(app: &AppHandle, state: &AppState) {
 }
 
 async fn steps(app: &AppHandle, state: &AppState, lyrics: &Lyrics) -> Result<(Lyrics, bool)> {
+    know_studio(app);
     #[cfg(feature = "native-sync")]
     native_setup(app, state).await;
     if vocals::available() || native_ready(app) {

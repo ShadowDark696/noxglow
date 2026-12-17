@@ -7,6 +7,8 @@
   import {
     applyLyrics,
     listen,
+    lyricStudioInstall,
+    lyricStudioReady,
     lyricSyncReady,
     answerLyricListen,
     lyricsShare,
@@ -31,6 +33,7 @@
   let working = $state(false);
   let sharing = $state<"idle" | "busy" | "sent" | "failed">("idle");
   let shareNote = $state("");
+  let studioReady = $state(true);
 
   const origin = $derived(lyricsState.current?.source ? originOf(lyricsState.current.source) : null);
   const shareable = $derived(
@@ -59,6 +62,9 @@
     query = track ? `${track.artist} ${track.title}`.trim() : "";
     field?.focus();
     if (query) run();
+    lyricStudioReady()
+      .then((value) => (studioReady = value))
+      .catch(() => undefined);
     const stop = listen("lyric-sync", (value) => (status = value));
     return () => {
       stop.then((unlisten) => unlisten());
@@ -66,7 +72,10 @@
   });
 
   function statusText(value: LyricSyncStatus): string {
-    if (value.stage === "download") return t("lyricSyncDownload", { percent: value.percent });
+    if (value.stage === "download")
+      return t(value.message === "studio" ? "lyricStudioDownload" : "lyricSyncDownload", {
+        percent: value.percent,
+      });
     if (value.stage === "listen" && value.percent > 0)
       return t("lyricSyncRecording", { percent: value.percent });
     if (value.stage === "listen") return t("lyricSyncListen");
@@ -83,6 +92,24 @@
       return;
     }
     asking = lyrics;
+  }
+
+  async function installStudio(lyrics: Lyrics) {
+    asking = null;
+    working = true;
+    status = { stage: "download", percent: 0, message: "studio" };
+    try {
+      await lyricStudioInstall();
+      studioReady = true;
+    } catch (error) {
+      const message =
+        error && typeof error === "object" && "message" in error ? String(error.message) : String(error);
+      status = { stage: "error", percent: 0, message };
+      working = false;
+      return;
+    }
+    working = false;
+    await startSync(lyrics);
   }
 
   async function startSync(lyrics: Lyrics) {
@@ -215,8 +242,14 @@
     {@const pending = asking}
     <div class="ask">
       <p>{t("lyricSyncAsk")}</p>
+      {#if !studioReady}
+        <p>{t("lyricStudioAsk")}</p>
+      {/if}
       <div class="row">
         <button type="button" class="primary" onclick={() => startSync(pending)}>{t("lyricSyncYes")}</button>
+        {#if !studioReady}
+          <button type="button" onclick={() => installStudio(pending)}>{t("lyricStudioYes")}</button>
+        {/if}
         <button type="button" onclick={() => (asking = null)}>{t("lyricSyncNo")}</button>
       </div>
     </div>
@@ -259,6 +292,11 @@
         <button type="button" class="primary" onclick={() => requestSync($state.snapshot(doubtful))}>
           {t("lyricDoubtfulSync")}
         </button>
+        {#if !studioReady}
+          <button type="button" onclick={() => installStudio($state.snapshot(doubtful))}>
+            {t("lyricStudioYes")}
+          </button>
+        {/if}
       {/if}
     </div>
   {/if}
