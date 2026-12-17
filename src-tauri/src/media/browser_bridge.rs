@@ -4,7 +4,7 @@ use crate::state::{now_ms, AppState};
 use futures_util::{SinkExt, StreamExt};
 use serde::Deserialize;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
 use std::sync::Arc;
 use tauri::{AppHandle, Manager};
 use tokio_tungstenite::tungstenite::handshake::server::{Request, Response};
@@ -20,7 +20,10 @@ fn socket_config() -> tokio_tungstenite::tungstenite::protocol::WebSocketConfig 
         .max_frame_size(Some(MAX_MESSAGE_BYTES))
 }
 
+const STALE_STATE_MS: i64 = 5000;
+
 static CONNECTED: AtomicUsize = AtomicUsize::new(0);
+static LATEST_SENT: AtomicI64 = AtomicI64::new(0);
 static LAST_TRACK: std::sync::Mutex<Option<(crate::contract::SourceId, String)>> =
     std::sync::Mutex::new(None);
 
@@ -224,13 +227,19 @@ fn is_new_here(track: &Track) -> bool {
 fn publish(app: &AppHandle, state: &AppState, mut track: Track, payload: &Inbound) {
     let playing = payload.playing.unwrap_or(false);
     let position_ms = payload.position_ms.unwrap_or(0);
-    state.mark_browser_active();
-    remember(track.source, &track.title);
     let previous = state.now_playing();
     let differs = previous
         .track
         .as_ref()
         .is_none_or(|active| !crate::media::same_song(active, &track));
+    let latest = payload
+        .sent_at
+        .map_or(0, |sent| LATEST_SENT.fetch_max(sent, Ordering::SeqCst));
+    if !differs && playing == previous.is_playing && is_stale(payload.sent_at, latest, now_ms()) {
+        return;
+    }
+    state.mark_browser_active();
+    remember(track.source, &track.title);
     let changed = is_new_here(&track) || differs;
     if changed {
         let (generation, token) = state.begin_song();
@@ -293,6 +302,10 @@ fn publish(app: &AppHandle, state: &AppState, mut track: Track, payload: &Inboun
             }
         }
     }
+}
+
+fn is_stale(sent_at: Option<i64>, latest: i64, now: i64) -> bool {
+    sent_at.is_some_and(|sent| sent < latest || now - sent >= STALE_STATE_MS)
 }
 
 fn remote_like(track_id: &str, reported: Option<bool>) -> Option<bool> {
@@ -388,6 +401,14 @@ fn read_token(app: &AppHandle) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn late_or_out_of_order_states_are_stale() {
+        assert!(!super::is_stale(None, 9_000, 10_000));
+        assert!(!super::is_stale(Some(9_000), 9_000, 10_000));
+        assert!(super::is_stale(Some(8_000), 9_000, 10_000));
+        assert!(super::is_stale(Some(4_000), 0, 10_000));
+    }
 
     #[test]
     fn the_socket_refuses_oversized_messages() {

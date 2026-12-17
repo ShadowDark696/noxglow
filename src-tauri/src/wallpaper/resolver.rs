@@ -1,10 +1,12 @@
 use crate::contract::{SourceId, Track, WallpaperKind, WallpaperMedia};
 use crate::sources::{apple_video, youtube_video};
 
-const EMBED_OVERSCAN: f64 = 1.25;
 use crate::state::AppState;
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex};
+
+const EMBED_OVERSCAN: f64 = 1.25;
+const STILL_DIFFERENCE: f64 = 3.0;
 
 static CHOSEN: LazyLock<Mutex<HashMap<String, String>>> = LazyLock::new(Mutex::default);
 
@@ -136,11 +138,12 @@ fn chosen_key(track: &Track) -> String {
 
 async fn media_for(state: &AppState, id: &str) -> Option<WallpaperMedia> {
     let id = id.to_string();
-    if is_pillarboxed(&state.http, &id).await {
+    let found = frames(&state.http, &id).await;
+    if is_still_cover(&found) {
         tracing::info!(id, "music video is a still cover, using artwork");
         return None;
     }
-    let zoom = letterbox_zoom(&state.http, &id).await;
+    let zoom = embed_zoom(&found);
     if let Some(url) = super::proxy::embed(&id, zoom) {
         tracing::info!(id, zoom, "music video embedded");
         return Some(WallpaperMedia {
@@ -161,31 +164,80 @@ async fn frames(client: &reqwest::Client, id: &str) -> Vec<image::GrayImage> {
     let mut found = Vec::new();
     for frame in 1..=3 {
         let url = format!("https://i.ytimg.com/vi/{id}/hq{frame}.jpg");
-        let Ok(response) = client.get(url).send().await else {
+        let Ok(response) = client
+            .get(url)
+            .send()
+            .await
+            .and_then(reqwest::Response::error_for_status)
+        else {
             continue;
         };
         let Ok(bytes) = response.bytes().await else {
             continue;
         };
         if let Ok(picture) = image::load_from_memory(&bytes) {
-            found.push(picture.to_luma8());
+            if picture.width() >= 100 && picture.height() >= 100 {
+                found.push(picture.to_luma8());
+            }
         }
     }
     found
 }
 
-async fn is_pillarboxed(client: &reqwest::Client, id: &str) -> bool {
-    let found = frames(client, id).await;
-    !found.is_empty() && found.iter().all(has_side_bars)
+fn is_still_cover(found: &[image::GrayImage]) -> bool {
+    match found {
+        [] => false,
+        [only] => has_side_bars(only),
+        [first, rest @ ..] => rest
+            .iter()
+            .all(|frame| frame_difference(first, frame) < STILL_DIFFERENCE),
+    }
 }
 
-async fn letterbox_zoom(client: &reqwest::Client, id: &str) -> f64 {
-    frames(client, id)
-        .await
+fn frame_difference(first: &image::GrayImage, second: &image::GrayImage) -> f64 {
+    if first.dimensions() != second.dimensions() {
+        return f64::MAX;
+    }
+    let (width, height) = first.dimensions();
+    let mut total = 0u64;
+    let mut count = 0u64;
+    for y in height / 8..height - height / 8 {
+        for x in width / 4..width * 3 / 4 {
+            total += first.get_pixel(x, y)[0].abs_diff(second.get_pixel(x, y)[0]) as u64;
+            count += 1;
+        }
+    }
+    total as f64 / count.max(1) as f64
+}
+
+fn embed_zoom(found: &[image::GrayImage]) -> f64 {
+    found
         .iter()
-        .map(dark_rows)
-        .min()
-        .map_or(1.0, |rows| zoom_for_rows(rows, 480, 360))
+        .map(|frame| {
+            let (width, height) = frame.dimensions();
+            zoom_for_rows(dark_rows(frame), width, height)
+                .max(zoom_for_columns(dark_columns(frame), width))
+        })
+        .reduce(f64::min)
+        .unwrap_or(1.0)
+}
+
+fn dark_columns(gray: &image::GrayImage) -> u32 {
+    let (width, height) = gray.dimensions();
+    let top = height / 8;
+    let bottom = height - height / 8;
+    let dark = |x: u32| -> bool {
+        let total: u64 = (top..bottom).map(|y| gray.get_pixel(x, y)[0] as u64).sum();
+        total / (bottom - top).max(1) as u64 <= 12
+    };
+    let left = (0..width / 2).take_while(|&x| dark(x)).count() as u32;
+    let right = (0..width / 2).take_while(|&x| dark(width - 1 - x)).count() as u32;
+    left.min(right)
+}
+
+fn zoom_for_columns(bar: u32, width: u32) -> f64 {
+    let content = ((width as f64 - 2.0 * bar as f64) / width as f64).clamp(0.1, 1.0);
+    (1.03 / (EMBED_OVERSCAN * content)).clamp(1.0, 1.6)
 }
 
 fn dark_rows(gray: &image::GrayImage) -> u32 {
@@ -234,7 +286,35 @@ fn has_side_bars(gray: &image::GrayImage) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{has_side_bars, zoom_for_rows};
+    use super::{embed_zoom, has_side_bars, is_still_cover, zoom_for_rows};
+
+    fn pillarboxed(shade: u8) -> image::GrayImage {
+        let mut picture = image::GrayImage::new(480, 360);
+        for (x, y, pixel) in picture.enumerate_pixels_mut() {
+            pixel[0] = if (60..420).contains(&x) {
+                shade.wrapping_add(((x * 7 + y * 13) % 90) as u8)
+            } else {
+                4
+            };
+        }
+        picture
+    }
+
+    #[test]
+    fn a_moving_four_by_three_clip_is_not_a_still_cover() {
+        let clip = [pillarboxed(10), pillarboxed(80), pillarboxed(150)];
+        assert!(!is_still_cover(&clip));
+        let zoom = embed_zoom(&clip);
+        assert!(zoom > 1.05 && zoom < 1.15, "{zoom}");
+    }
+
+    #[test]
+    fn identical_frames_are_a_still_cover() {
+        let cover = [pillarboxed(40), pillarboxed(40), pillarboxed(40)];
+        assert!(is_still_cover(&cover));
+        assert!(is_still_cover(&[pillarboxed(40)]));
+        assert!(!is_still_cover(&[]));
+    }
 
     #[test]
     fn zooms_past_cinema_bars() {
