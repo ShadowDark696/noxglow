@@ -275,7 +275,7 @@ mod tests {
     fn a_front_pair_in_a_surround_file_measures_like_stereo() {
         let stereo = tone(48_000, 2, 997.0, 0.2, 4.0);
         let mut surround = vec![0.0f32; stereo.len() / 2 * 6];
-        for (index, frame) in stereo.chunks_exact(2).enumerate() {
+        for (index, frame) in stereo.as_chunks::<2>().0.iter().enumerate() {
             surround[index * 6] = frame[0];
             surround[index * 6 + 1] = frame[1];
         }

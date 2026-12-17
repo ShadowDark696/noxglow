@@ -97,7 +97,7 @@ impl screencapturekit::prelude::SCStreamOutputTrait for Handler {
         if output_type != screencapturekit::prelude::SCStreamOutputType::Audio {
             return;
         }
-        let Some(list) = sample.audio_buffer_list() else {
+        let Ok(list) = sample.audio_buffer_list() else {
             return;
         };
         let buffers: Vec<(u32, Vec<u8>)> = list

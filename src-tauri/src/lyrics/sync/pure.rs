@@ -208,7 +208,7 @@ pub fn line_window(lines: &[SyncLine], index: usize) -> (f64, f64) {
 pub fn envelope(vocals: &[f32]) -> (Vec<f64>, f64) {
     let frames = vocals.len() / HOP;
     let mut power = vec![0.0f64; frames];
-    for (frame, chunk) in vocals.chunks_exact(HOP).enumerate() {
+    for (frame, chunk) in vocals.as_chunks::<HOP>().0.iter().enumerate() {
         power[frame] = chunk
             .iter()
             .map(|sample| f64::from(*sample) * f64::from(*sample))
