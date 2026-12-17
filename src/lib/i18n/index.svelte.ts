@@ -7,6 +7,8 @@ const dictionaries: Record<string, Record<Key, string>> = { en, es };
 
 export const locale = $state({ current: navigator.language.toLowerCase().startsWith("es") ? "es" : "en" });
 
+document.documentElement.lang = locale.current;
+
 export function t(key: Key, values: Record<string, string | number> = {}): string {
   const dictionary = dictionaries[locale.current] ?? en;
   return Object.entries(values).reduce(

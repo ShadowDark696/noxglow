@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "@/lib/i18n/index.svelte";
   import { next, playPause, previous, setRepeat, setShuffle } from "@/lib/ipc/client";
   import { nowPlaying } from "@/lib/stores/nowPlaying.svelte";
   import IconButton from "@/lib/ui/IconButton.svelte";
@@ -9,24 +10,24 @@
 <div class="transport">
   <IconButton
     name="shuffle"
-    label="Shuffle"
+    label={t("shuffle")}
     size={18}
     isActive={nowPlaying.shuffle}
     onclick={() => setShuffle(!nowPlaying.shuffle)}
   />
-  <IconButton name="previous" label="Previous" isFilled onclick={previous} />
+  <IconButton name="previous" label={t("previous")} isFilled onclick={previous} />
   <IconButton
     name={nowPlaying.isPlaying ? "pause" : "play"}
-    label={nowPlaying.isPlaying ? "Pause" : "Play"}
+    label={nowPlaying.isPlaying ? t("pause") : t("play")}
     size={26}
     isFilled
     hasGlass
     onclick={playPause}
   />
-  <IconButton name="next" label="Next" isFilled onclick={next} />
+  <IconButton name="next" label={t("next")} isFilled onclick={next} />
   <IconButton
     name={nowPlaying.repeat === "one" ? "repeat-one" : "repeat"}
-    label="Repeat"
+    label={t("repeat")}
     size={18}
     isActive={nowPlaying.repeat !== "off"}
     onclick={() => setRepeat(nextRepeat[nowPlaying.repeat])}

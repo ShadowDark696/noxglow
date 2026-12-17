@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "@/lib/i18n/index.svelte";
   import type { EdgeStyle } from "@shared/contract";
   import { onMount } from "svelte";
   import { settingsState } from "@/lib/stores/settings.svelte";
@@ -92,7 +93,7 @@
   }
 </script>
 
-<div class="grid" role="radiogroup" aria-label="Edge light style" bind:this={grid}>
+<div class="grid" role="radiogroup" aria-label={t("edgeLightStyle")} bind:this={grid}>
   {#each options as option, index (option.value)}
     {@const kind = kindOf(option.value)}
     <button

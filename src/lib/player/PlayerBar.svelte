@@ -35,21 +35,21 @@
       <SourceBadge id={source} size={scaled(21)} />
     </button>
     <div class="transport">
-      <IconButton name="previous" label="Previous" size={scaled(21)} isFilled onclick={previous} />
+      <IconButton name="previous" label={t("previous")} size={scaled(21)} isFilled onclick={previous} />
       <span class="play">
         <IconButton
           name={nowPlaying.isPlaying ? "pause" : "play"}
-          label={nowPlaying.isPlaying ? "Pause" : "Play"}
+          label={nowPlaying.isPlaying ? t("pause") : t("play")}
           size={scaled(21)}
           isFilled
           onclick={playPause}
         />
       </span>
-      <IconButton name="next" label="Next" size={scaled(21)} isFilled onclick={next} />
+      <IconButton name="next" label={t("next")} size={scaled(21)} isFilled onclick={next} />
       <span class="repeat">
         <IconButton
           name={nowPlaying.repeat === "one" ? "repeat-one" : "repeat"}
-          label="Repeat"
+          label={t("repeat")}
           size={scaled(15)}
           isActive={nowPlaying.repeat !== "off"}
           onclick={() => setRepeat(nextRepeat[nowPlaying.repeat])}
@@ -81,7 +81,7 @@
         <span class="like">
           <IconButton
             name="heart"
-            label="Like"
+            label={t("like")}
             size={scaled(17)}
             isActive={nowPlaying.liked}
             isFilled={nowPlaying.liked}
@@ -91,7 +91,7 @@
         </span>
         <IconButton
           name="more"
-          label="More"
+          label={t("more")}
           size={scaled(19)}
           isActive={ui.panel === "more"}
           onclick={() => togglePanel("more")}
@@ -124,7 +124,7 @@
       />
       <IconButton
         name="volume"
-        label="Volume"
+        label={t("volume")}
         size={scaled(19)}
         isActive={ui.panel === "volume"}
         onclick={() => togglePanel("volume")}

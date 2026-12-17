@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "@/lib/i18n/index.svelte";
   import { onMount } from "svelte";
   import Wallpaper from "@/routes/Wallpaper.svelte";
   import { toggleCurtain } from "@/lib/ipc/client";
@@ -15,7 +16,7 @@
   }
 </script>
 
-<button type="button" class="curtain" class:shown={isShown} aria-label="Close" onclick={close}>
+<button type="button" class="curtain" class:shown={isShown} aria-label={t("close")} onclick={close}>
   <Wallpaper />
 </button>
 

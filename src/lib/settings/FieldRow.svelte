@@ -14,6 +14,7 @@
   import MusicMeter from "./MusicMeter.svelte";
   import VideoPicker from "./VideoPicker.svelte";
   import type { Field } from "./schema";
+  import { localField } from "./schemaEs";
 
   interface Props {
     field: Field;
@@ -22,7 +23,9 @@
     onchange: (value: boolean | number | string | string[] | null) => void;
   }
 
-  let { field, value, order, onchange }: Props = $props();
+  let { field: rawField, value, order, onchange }: Props = $props();
+
+  const field = $derived(localField(rawField));
 
   const title = $derived(field.title ?? t(field.label));
 

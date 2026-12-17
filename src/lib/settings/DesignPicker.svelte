@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { t } from "@/lib/i18n/index.svelte";
+  import { say } from "./schemaEs";
   import Icon from "@/lib/ui/Icon.svelte";
   import { designSketches } from "./designSketches";
 
@@ -17,7 +19,7 @@
   }
 </script>
 
-<div class="grid" role="radiogroup" aria-label="Player design">
+<div class="grid" role="radiogroup" aria-label={t("playerDesign")}>
   {#each options as option, order (option.value)}
     {@const sketch = designSketches[option.value]}
     <button
@@ -25,7 +27,7 @@
       class:selected={option.value === value}
       role="radio"
       aria-checked={option.value === value}
-      title={sketch?.blurb}
+      title={say(sketch?.blurb)}
       style:--k={order}
       onclick={() => onchange(option.value)}
     >
@@ -41,7 +43,7 @@
           ></i>
         {/each}
       </span>
-      <span class="name">{option.label}</span>
+      <span class="name">{say(option.label)}</span>
       {#if option.value === value}
         <span class="badge"><Icon name="check" size={11} /></span>
       {/if}
@@ -49,7 +51,7 @@
   {/each}
 </div>
 {#if chosen}
-  <p class="blurb">{chosen.blurb}</p>
+  <p class="blurb">{say(chosen.blurb)}</p>
 {/if}
 
 <style>

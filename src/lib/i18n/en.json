@@ -413,5 +413,20 @@
   "intAllowed": "I allowed it",
   "shuffle": "Shuffle",
   "upNext": "Up next",
-  "upNextOn": "Up next on {name}"
+  "upNextOn": "Up next on {name}",
+  "searchShort": "Search",
+  "onlyLyrics": "Only lyrics",
+  "edgeLight": "Edge light",
+  "collapse": "Collapse",
+  "expand": "Expand",
+  "previous": "Previous",
+  "next": "Next",
+  "pause": "Pause",
+  "repeat": "Repeat",
+  "like": "Like",
+  "more": "More",
+  "showPlayer": "Show player",
+  "playerDesign": "Player design",
+  "edgeLightStyle": "Edge light style",
+  "windowsMainScreen": "Windows main screen"
 }

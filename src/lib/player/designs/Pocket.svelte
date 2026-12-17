@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "@/lib/i18n/index.svelte";
   import { next, playPause, previous } from "@/lib/ipc/client";
   import { nowPlaying } from "@/lib/stores/nowPlaying.svelte";
   import Cover from "@/lib/ui/Cover.svelte";
@@ -16,15 +17,15 @@
   <div class="body">
     <MiniLyric />
     <div class="keys">
-      <IconButton name="previous" label="Previous" size={18} isFilled onclick={previous} />
+      <IconButton name="previous" label={t("previous")} size={18} isFilled onclick={previous} />
       <IconButton
         name={nowPlaying.isPlaying ? "pause" : "play"}
-        label="Play"
+        label={nowPlaying.isPlaying ? t("pause") : t("play")}
         size={20}
         isFilled
         onclick={playPause}
       />
-      <IconButton name="next" label="Next" size={18} isFilled onclick={next} />
+      <IconButton name="next" label={t("next")} size={18} isFilled onclick={next} />
     </div>
   </div>
 </div>

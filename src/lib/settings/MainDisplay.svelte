@@ -3,6 +3,7 @@
   import { onMount } from "svelte";
   import { getMonitors } from "@/lib/ipc/client";
   import Dropdown from "@/lib/ui/Dropdown.svelte";
+  import { t } from "@/lib/i18n/index.svelte";
 
   interface Props {
     label: string;
@@ -16,7 +17,7 @@
   let monitors = $state<MonitorInfo[]>([]);
 
   const options = $derived([
-    { value: "", label: "Windows main screen" },
+    { value: "", label: t("windowsMainScreen") },
     ...monitors.map((monitor) => ({ value: monitor.id, label: monitor.name })),
   ]);
 

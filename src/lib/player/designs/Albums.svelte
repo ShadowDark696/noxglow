@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "@/lib/i18n/index.svelte";
   import { fade } from "svelte/transition";
   import { setSettings } from "@/lib/ipc/client";
   import LyricsStage from "@/lib/lyrics/LyricsStage.svelte";
@@ -41,16 +42,26 @@
 
 {#snippet toolsRow()}
   <div class="tools">
-    <IconButton name="search" label="Search" size={scaled(16)} onclick={() => togglePanel("search")} />
+    <IconButton
+      name="search"
+      label={t("searchShort")}
+      size={scaled(16)}
+      onclick={() => togglePanel("search")}
+    />
     <span class="edge" class:off={!ui.isLyricsOnly}>
-      <IconButton name="eye" label="Only lyrics" size={scaled(17)} onclick={() => toggleOnlyView(isLyrics)} />
+      <IconButton
+        name="eye"
+        label={t("onlyLyrics")}
+        size={scaled(17)}
+        onclick={() => toggleOnlyView(isLyrics)}
+      />
     </span>
     <span class="edge" class:off={!edge?.enabled}>
-      <IconButton name="target" label="Edge light" size={scaled(17)} onclick={toggleEdge} />
+      <IconButton name="target" label={t("edgeLight")} size={scaled(17)} onclick={toggleEdge} />
     </span>
     <IconButton
       name={ui.isCompact ? "expand" : "collapse"}
-      label="Collapse"
+      label={ui.isCompact ? t("expand") : t("collapse")}
       size={scaled(16)}
       onclick={toggleCompact}
     />

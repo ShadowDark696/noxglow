@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "@/lib/i18n/index.svelte";
   import type { Component } from "svelte";
   import { fade } from "svelte/transition";
   import LyricsStage from "@/lib/lyrics/LyricsStage.svelte";
@@ -47,7 +48,7 @@
     <span class="eye" class:corner={!isFullBleed}>
       <IconButton
         name="eye"
-        label="Only lyrics"
+        label={t("onlyLyrics")}
         size={16}
         onclick={() => toggleOnlyView(ui.panel === "lyrics" || design === "stage")}
       />
@@ -61,7 +62,7 @@
       <div class="stage"><LyricsStage /></div>
     {/if}
     <div class="back">
-      <IconButton name="eye" label="Show player" size={18} onclick={() => toggleOnlyView(true)} />
+      <IconButton name="eye" label={t("showPlayer")} size={18} onclick={() => toggleOnlyView(true)} />
     </div>
   </div>
 {/if}

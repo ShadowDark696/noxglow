@@ -3,6 +3,7 @@
   import { onMount } from "svelte";
   import { openLogs } from "@/lib/ipc/client";
   import { t } from "@/lib/i18n/index.svelte";
+  import { say } from "./schemaEs";
   import PlaylistsPanel from "@/lib/player/PlaylistsPanel.svelte";
   import { autoSync, setAutoSync } from "@/lib/stores/autoSync.svelte";
   import { patchSettings, settingsState } from "@/lib/stores/settings.svelte";
@@ -154,7 +155,7 @@
       {#key activeId}
         <div class="title" in:slideSection>
           <h2>{t(section.label)}</h2>
-          <p>{section.blurb}</p>
+          <p>{say(section.blurb)}</p>
         </div>
       {/key}
       {#if onclose}
