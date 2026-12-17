@@ -133,7 +133,7 @@
     font: inherit;
     cursor: pointer;
     content-visibility: auto;
-    contain-intrinsic-size: auto 112px;
+    contain-intrinsic-size: auto 120px;
     animation: card-in 480ms var(--ease-out) both;
     animation-delay: calc(min(var(--k, 0), 18) * 22ms);
     transition:
@@ -166,7 +166,7 @@
   .preview {
     display: grid;
     place-items: center;
-    height: 70px;
+    height: 78px;
     overflow: hidden;
     contain: layout paint;
     border-radius: 13px;
@@ -215,6 +215,10 @@
   .preview .lyric-line {
     max-width: 100%;
     padding: 0 6px;
+  }
+
+  .preview .look-word-block {
+    font-size: 12px;
   }
 
   .name {
