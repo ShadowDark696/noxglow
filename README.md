@@ -21,6 +21,7 @@ Noxglow convierte el escritorio en un escenario para la cancion que estas escuch
 - **Fondo con el videoclip oficial** cuando existe, y otro clip del mismo artista con un clic.
 - **Cola, playlists y favoritos**, incluidas las playlists de tu cuenta de YouTube Music.
 - **Graba la letra en video** para compartirla.
+- **Sincroniza por voz** las letras que no tienen tiempos: escucha la cancion con whisper.cpp, y con "Mejor calidad" separa la voz con demucs (se instala solo, unos 4 GB).
 - Temporizador para dormir, ecualizador visual, atajos globales, bandeja del sistema y traduccion de letras.
 
 ## Instalar
@@ -34,6 +35,8 @@ Bajar el instalador de la [ultima release](../../releases/latest):
 | Linux   | `.deb`, `.rpm` o `.AppImage`                                                               |
 
 Para reproductores web, descomprimir `noxglow-bridge-*.zip` y cargarlo en `chrome://extensions` con el modo desarrollador. Grabar video de la letra funciona mejor con [ffmpeg](https://ffmpeg.org) instalado (`winget install ffmpeg`).
+
+En macOS la sincronizacion por voz usa whisper.cpp de Homebrew: `brew install whisper-cpp`.
 
 ## Desarrollo
 
