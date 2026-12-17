@@ -1,0 +1,72 @@
+name: Microsoft Store package
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  msix:
+    if: ${{ !github.event.repository.private }}
+    runs-on: windows-latest
+    env:
+      IDENTITY_NAME: ${{ vars.STORE_IDENTITY_NAME || 'ShadowDark696.Noxglow' }}
+      PUBLISHER: ${{ vars.STORE_PUBLISHER || 'CN=ShadowDark696' }}
+      PUBLISHER_DISPLAY_NAME: ${{ vars.STORE_PUBLISHER_DISPLAY_NAME || 'ShadowDark696' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "src-tauri -> target"
+          key: store
+      - run: pnpm exec tauri build --no-bundle
+      - name: Package layout
+        shell: pwsh
+        run: |
+          $release = "src-tauri/target/release"
+          $exe = @("$release/Noxglow.exe", "$release/noxglow.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $exe) { throw "no app executable in $release" }
+          $layout = "msix-layout"
+          $extension = "$layout/browser-extension"
+          New-Item -ItemType Directory -Force -Path "$extension/lib", "$extension/icons", "$layout/Assets" | Out-Null
+          Copy-Item $exe "$layout/Noxglow.exe"
+          Copy-Item browser-extension/manifest.json, browser-extension/popup.html $extension
+          Copy-Item browser-extension/*.js $extension
+          Copy-Item browser-extension/lib/* "$extension/lib"
+          Copy-Item browser-extension/icons/* "$extension/icons"
+          Copy-Item .github/msix/Assets/* "$layout/Assets"
+          $version = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          $manifest = Get-Content .github/msix/AppxManifest.xml -Raw
+          $manifest = $manifest.Replace("__IDENTITY_NAME__", $env:IDENTITY_NAME).Replace("__PUBLISHER__", $env:PUBLISHER)
+          $manifest = $manifest.Replace("__PUBLISHER_DISPLAY_NAME__", $env:PUBLISHER_DISPLAY_NAME).Replace("__VERSION__", "$version.0")
+          Set-Content -Path "$layout/AppxManifest.xml" -Value $manifest -Encoding utf8
+          "MSIX_VERSION=$version.0" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Pack MSIX
+        shell: pwsh
+        run: |
+          $sdk = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\makeappx.exe" | Sort-Object FullName | Select-Object -Last 1
+          if (-not $sdk) { throw "makeappx.exe not found" }
+          $bin = $sdk.DirectoryName
+          & "$bin\makepri.exe" createconfig /cf priconfig.xml /dq en-US /o
+          if ($LASTEXITCODE -ne 0) { throw "makepri createconfig failed" }
+          & "$bin\makepri.exe" new /pr msix-layout /cf priconfig.xml /of msix-layout\resources.pri /o
+          if ($LASTEXITCODE -ne 0) { throw "makepri new failed" }
+          New-Item -ItemType Directory -Force -Path out | Out-Null
+          & "$bin\makeappx.exe" pack /d msix-layout /p "out\Noxglow_${env:MSIX_VERSION}_x64.msix" /o
+          if ($LASTEXITCODE -ne 0) { throw "makeappx pack failed" }
+          Get-ChildItem out | Format-Table Name, Length
+      - uses: actions/upload-artifact@v7
+        with:
+          name: noxglow-msix
+          if-no-files-found: error
+          path: out/*.msix
