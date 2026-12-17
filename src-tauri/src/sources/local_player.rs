@@ -264,6 +264,7 @@ impl Runtime {
         let delay_ms = self.backoff.delay_ms(output.uptime_ms());
         self.next_open = Instant::now() + Duration::from_millis(delay_ms);
         self.fade = None;
+        self.effects.set_headroom(1.0);
         self.watch.halt();
         tracing::warn!(delay_ms, "local audio output lost, reopening later");
     }
@@ -302,6 +303,7 @@ impl Runtime {
         }
         self.active = 0;
         self.fade = None;
+        self.effects.set_headroom(1.0);
         self.output = Some(output);
         tracing::info!("local audio output ready again");
     }
@@ -338,7 +340,8 @@ impl Runtime {
             return;
         };
         if self.fade.is_some() {
-            advance(&mut self.fade, &output.decks, self.volume, self.gain);
+            let headroom = advance(&mut self.fade, &output.decks, self.volume, self.gain);
+            self.effects.set_headroom(headroom);
             return;
         }
         if self.watch.tick(output.decks[self.active].empty()) {
@@ -376,6 +379,7 @@ impl Runtime {
 
     fn play(&mut self, path: PathBuf, length: u64) -> bool {
         self.fade = None;
+        self.effects.set_headroom(1.0);
         self.gain = 1.0;
         self.media_ms.store(length, Ordering::SeqCst);
         let Some(output) = self.output.as_ref() else {
@@ -402,6 +406,7 @@ impl Runtime {
 
     fn crossfade(&mut self, path: PathBuf, length: u64, ms: u32) -> bool {
         self.media_ms.store(length, Ordering::SeqCst);
+        self.effects.set_headroom(1.0);
         let Some(output) = self.output.as_ref() else {
             self.fade = None;
             self.current = Some(Current::new(path));
@@ -430,6 +435,7 @@ impl Runtime {
                 current.is_playing = false;
             }
             settle(&mut self.fade, &output.decks, self.volume, self.gain);
+            self.effects.set_headroom(1.0);
             output.decks[self.active].pause();
         } else if let Some(current) = self.current.as_mut() {
             current.is_playing = false;
@@ -461,6 +467,7 @@ impl Runtime {
             return;
         };
         settle(&mut self.fade, &output.decks, self.volume, self.gain);
+        self.effects.set_headroom(1.0);
         let deck = &output.decks[self.active];
         let _ = deck.try_seek(Duration::from_millis(position_ms));
         if !deck.empty() {
@@ -475,19 +482,21 @@ impl Runtime {
             output.decks[self.active].stop();
         }
         self.fade = None;
+        self.effects.set_headroom(1.0);
         self.current = None;
         self.watch.halt();
     }
 
     fn apply_levels(&self) {
         if let Some(output) = self.output.as_ref() {
-            set_levels(
+            let headroom = set_levels(
                 &output.decks,
                 self.active,
                 self.fade,
                 self.volume,
                 self.gain,
             );
+            self.effects.set_headroom(headroom);
         }
     }
 
@@ -515,30 +524,51 @@ impl Runtime {
     }
 }
 
-fn set_levels(decks: &[Player; 2], active: usize, fade: Option<Fade>, volume: f32, gain: f32) {
+fn fade_headroom(out: f32, into: f32) -> f32 {
+    let total = out + into;
+    if total > 1.0 {
+        1.0 / total
+    } else {
+        1.0
+    }
+}
+
+fn set_levels(
+    decks: &[Player; 2],
+    active: usize,
+    fade: Option<Fade>,
+    volume: f32,
+    gain: f32,
+) -> f32 {
     match fade {
         Some(current) => {
             let (out, into) = effects::equal_power(current.progress());
             decks[current.from].set_volume(volume * gain * out);
             decks[current.to].set_volume(volume * gain * into);
+            fade_headroom(out, into)
         }
-        None => decks[active].set_volume(volume * gain),
+        None => {
+            decks[active].set_volume(volume * gain);
+            1.0
+        }
     }
 }
 
-fn advance(fade: &mut Option<Fade>, decks: &[Player; 2], volume: f32, gain: f32) {
+fn advance(fade: &mut Option<Fade>, decks: &[Player; 2], volume: f32, gain: f32) -> f32 {
     let Some(current) = fade.as_mut() else {
-        return;
+        return 1.0;
     };
     match current.track() {
         Some((out, into)) => {
             decks[current.from].set_volume(volume * gain * out);
             decks[current.to].set_volume(volume * gain * into);
+            fade_headroom(out, into)
         }
         None => {
             decks[current.from].stop();
             decks[current.to].set_volume(volume * gain);
             *fade = None;
+            1.0
         }
     }
 }
@@ -581,5 +611,18 @@ mod tests {
         watch.start();
         assert!(watch.polling);
         assert!(!watch.tick(false));
+    }
+
+    #[test]
+    fn the_fade_headroom_keeps_the_mixed_peak_within_the_ceiling() {
+        assert_eq!(fade_headroom(1.0, 0.0), 1.0);
+        assert_eq!(fade_headroom(0.0, 1.0), 1.0);
+        for step in 0..=100 {
+            let (out, into) = effects::equal_power(step as f32 / 100.0);
+            let headroom = fade_headroom(out, into);
+            assert!(headroom <= 1.0);
+            assert!(headroom >= 0.70);
+            assert!((out + into) * headroom <= 1.0 + 1e-5);
+        }
     }
 }

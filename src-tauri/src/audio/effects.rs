@@ -3,7 +3,7 @@ use crate::contract::{EffectPreset, EffectsSettings};
 use rodio::source::SeekError;
 use rodio::{ChannelCount, Sample, SampleRate, Source};
 use std::collections::VecDeque;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
@@ -12,6 +12,7 @@ const BUF_FRAMES: usize = BLOCK + 8;
 const LIMIT_KNEE: f32 = 0.9;
 const LIMIT_CEILING: f32 = 1.0;
 const MIN_CEILING: f32 = 0.1;
+const MIN_HEADROOM: f32 = 0.5;
 
 const NORM_TARGET: f32 = 0.1;
 const NORM_ATTACK: f32 = 0.02;
@@ -85,8 +86,10 @@ pub fn ceiling_for(ceiling: f64) -> f32 {
     (ceiling as f32).clamp(MIN_CEILING, LIMIT_CEILING)
 }
 
-pub fn limit_at(value: f32, ceiling: f32) -> f32 {
-    let ceiling = ceiling.clamp(MIN_CEILING, LIMIT_CEILING);
+fn soft_limit(value: f32, ceiling: f32) -> f32 {
+    if ceiling <= 0.0 {
+        return 0.0;
+    }
     let knee = ceiling * LIMIT_KNEE;
     let level = value.abs();
     if level <= knee {
@@ -95,6 +98,10 @@ pub fn limit_at(value: f32, ceiling: f32) -> f32 {
     let bend = ceiling - knee;
     let bent = knee + bend * (1.0 - (-(level - knee) / bend).exp());
     value.signum() * bent
+}
+
+pub fn limit_at(value: f32, ceiling: f32) -> f32 {
+    soft_limit(value, ceiling.clamp(MIN_CEILING, LIMIT_CEILING))
 }
 
 pub fn limit(value: f32) -> f32 {
@@ -191,6 +198,7 @@ pub fn config_for(settings: &EffectsSettings) -> EffectsConfig {
 pub struct EffectsShared {
     config: RwLock<EffectsConfig>,
     version: AtomicU64,
+    headroom: AtomicU32,
 }
 
 impl EffectsShared {
@@ -198,6 +206,7 @@ impl EffectsShared {
         Self {
             config: RwLock::new(EffectsConfig::default()),
             version: AtomicU64::new(0),
+            headroom: AtomicU32::new(1.0f32.to_bits()),
         }
     }
 
@@ -206,6 +215,19 @@ impl EffectsShared {
             *slot = config;
         }
         self.version.fetch_add(1, Ordering::SeqCst);
+    }
+
+    pub fn set_headroom(&self, headroom: f32) {
+        let value = if headroom.is_finite() {
+            headroom.clamp(MIN_HEADROOM, 1.0)
+        } else {
+            1.0
+        };
+        self.headroom.store(value.to_bits(), Ordering::Relaxed);
+    }
+
+    pub fn headroom(&self) -> f32 {
+        f32::from_bits(self.headroom.load(Ordering::Relaxed)).clamp(MIN_HEADROOM, 1.0)
     }
 
     fn snapshot(&self) -> (EffectsConfig, u64) {
@@ -648,11 +670,12 @@ where
             self.out[0] = dry_left + echo_left * gain.echo + reverb_left * gain.reverb;
             self.out[1] = dry_right + echo_right * gain.echo + reverb_right * gain.reverb;
         }
-        let ceiling = self.config.ceiling;
+        let ceiling =
+            self.config.ceiling.clamp(MIN_CEILING, LIMIT_CEILING) * self.shared.headroom();
         let limiter = self.config.limiter;
         for value in &self.out {
             self.pending.push_back(if limiter {
-                limit_at(*value, ceiling)
+                soft_limit(*value, ceiling)
             } else {
                 *value
             });
@@ -904,6 +927,44 @@ mod tests {
         for value in [-0.5, -0.1, 0.0, 0.25, 0.9] {
             assert_eq!(limit(value), value);
         }
+    }
+
+    #[test]
+    fn headroom_stays_in_a_safe_range() {
+        let shared = EffectsShared::new();
+        assert_eq!(shared.headroom(), 1.0);
+        shared.set_headroom(0.75);
+        assert!((shared.headroom() - 0.75).abs() < 1e-6);
+        shared.set_headroom(f32::NAN);
+        assert_eq!(shared.headroom(), 1.0);
+        shared.set_headroom(0.1);
+        assert_eq!(shared.headroom(), MIN_HEADROOM);
+        shared.set_headroom(2.0);
+        assert_eq!(shared.headroom(), 1.0);
+    }
+
+    #[test]
+    fn the_crossfade_headroom_lowers_the_limiter_ceiling_for_both_decks() {
+        let boosted: Vec<f32> = sine_pair(44_100.0, 440.0, 4_000)
+            .iter()
+            .map(|sample| sample * 8.0)
+            .collect();
+        let shared = Arc::new(EffectsShared::new());
+        shared.set(EffectsConfig::default());
+        let full: Vec<f32> = apply(TestSource::stereo(boosted.clone()), shared.clone()).collect();
+        let peak_full = full
+            .iter()
+            .fold(0.0f32, |peak, value| peak.max(value.abs()));
+        assert!(peak_full <= LIMIT_CEILING + 1e-5, "peak {peak_full}");
+        assert!(peak_full > 0.95, "peak {peak_full}");
+        let headroom = 0.5f32.sqrt();
+        shared.set_headroom(headroom);
+        let split: Vec<f32> = apply(TestSource::stereo(boosted), shared.clone()).collect();
+        let peak_split = split
+            .iter()
+            .fold(0.0f32, |peak, value| peak.max(value.abs()));
+        assert!(peak_split <= headroom + 1e-5, "peak {peak_split}");
+        assert!(peak_split > headroom * 0.9, "peak {peak_split}");
     }
 
     #[test]
