@@ -79,6 +79,20 @@ impl Biquad {
 struct Channel {
     shelf: Biquad,
     highpass: Biquad,
+    weight: f64,
+}
+
+const SURROUND_WEIGHT: f64 = 1.41;
+
+fn channel_weights(channels: usize) -> Vec<f64> {
+    let mut weights = vec![1.0; channels.max(1)];
+    if weights.len() >= 6 {
+        weights[3] = 0.0;
+        for weight in weights.iter_mut().skip(4) {
+            *weight = SURROUND_WEIGHT;
+        }
+    }
+    weights
 }
 
 pub struct Meter {
@@ -98,10 +112,12 @@ impl Meter {
         let block_frames = (rate * 0.4).round().max(1.0) as usize;
         let hop_frames = (rate * 0.1).round().max(1.0) as usize;
         Self {
-            channels: (0..channels)
-                .map(|_| Channel {
+            channels: channel_weights(channels)
+                .into_iter()
+                .map(|weight| Channel {
                     shelf: Biquad::shelf(rate),
                     highpass: Biquad::highpass(rate),
+                    weight,
                 })
                 .collect(),
             ring: VecDeque::with_capacity(block_frames),
@@ -116,9 +132,12 @@ impl Meter {
     pub fn push(&mut self, frame: &[f32]) {
         let mut energy = 0.0;
         for (index, channel) in self.channels.iter_mut().enumerate() {
+            if channel.weight == 0.0 {
+                continue;
+            }
             let value = frame.get(index).copied().unwrap_or(0.0) as f64;
             let filtered = channel.highpass.process(channel.shelf.process(value));
-            energy += filtered * filtered;
+            energy += channel.weight * filtered * filtered;
         }
         self.running += energy;
         self.ring.push_back(energy);
@@ -223,6 +242,49 @@ mod tests {
             }
         }
         out
+    }
+
+    fn tone_on_channel(index: usize, channels: usize, amplitude: f32, seconds: f32) -> Vec<f32> {
+        let rate = 48_000u32;
+        let frames = (rate as f32 * seconds).round() as usize;
+        let mut out = vec![0.0f32; frames * channels];
+        for frame in 0..frames {
+            let value =
+                (std::f32::consts::TAU * 997.0 * frame as f32 / rate as f32).sin() * amplitude;
+            out[frame * channels + index] = value;
+        }
+        out
+    }
+
+    #[test]
+    fn surround_channels_weigh_more_and_the_lfe_is_ignored() {
+        let front = tone_on_channel(2, 6, 0.2, 4.0);
+        let surround = tone_on_channel(4, 6, 0.2, 4.0);
+        let lfe = tone_on_channel(3, 6, 0.2, 4.0);
+        assert_eq!(measure(&lfe, 48_000, 6), None);
+        let front_lufs = measure(&front, 48_000, 6).expect("front");
+        let surround_lufs = measure(&surround, 48_000, 6).expect("surround");
+        let expected = 10.0 * (SURROUND_WEIGHT as f32).log10();
+        assert!(
+            (surround_lufs - front_lufs - expected).abs() < 0.05,
+            "{front_lufs} vs {surround_lufs}"
+        );
+    }
+
+    #[test]
+    fn a_front_pair_in_a_surround_file_measures_like_stereo() {
+        let stereo = tone(48_000, 2, 997.0, 0.2, 4.0);
+        let mut surround = vec![0.0f32; stereo.len() / 2 * 6];
+        for (index, frame) in stereo.chunks_exact(2).enumerate() {
+            surround[index * 6] = frame[0];
+            surround[index * 6 + 1] = frame[1];
+        }
+        let stereo_lufs = measure(&stereo, 48_000, 2).expect("stereo");
+        let surround_lufs = measure(&surround, 48_000, 6).expect("surround");
+        assert!(
+            (surround_lufs - stereo_lufs).abs() < 0.02,
+            "{stereo_lufs} vs {surround_lufs}"
+        );
     }
 
     #[test]
