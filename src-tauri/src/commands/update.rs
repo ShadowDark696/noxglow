@@ -1,7 +1,7 @@
 use crate::contract::UpdateInfo;
 use crate::error::{AppError, Result};
 use serde::Deserialize;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Manager};
 use tauri_plugin_updater::{Updater, UpdaterExt};
 use url::Url;
@@ -67,6 +67,18 @@ fn updater(app: &AppHandle) -> Result<Updater> {
     build_updater(app, endpoint.as_deref())
 }
 
+fn is_store_path(path: &Path) -> bool {
+    path.components()
+        .any(|part| part.as_os_str().eq_ignore_ascii_case("WindowsApps"))
+}
+
+fn store_managed() -> bool {
+    cfg!(windows)
+        && std::env::current_exe()
+            .map(|path| is_store_path(&path))
+            .unwrap_or(false)
+}
+
 fn nothing_new(current: &str) -> UpdateInfo {
     UpdateInfo {
         current: current.to_string(),
@@ -80,6 +92,9 @@ fn nothing_new(current: &str) -> UpdateInfo {
 #[tauri::command]
 pub async fn check_update(app: AppHandle) -> Result<UpdateInfo> {
     let current = env!("CARGO_PKG_VERSION").to_string();
+    if store_managed() {
+        return Ok(nothing_new(&current));
+    }
     let updater = updater(&app)?;
     let update = updater
         .check()
@@ -104,6 +119,9 @@ pub async fn check_update(app: AppHandle) -> Result<UpdateInfo> {
 
 #[tauri::command]
 pub async fn install_update(app: AppHandle) -> Result<bool> {
+    if store_managed() {
+        return Ok(false);
+    }
     let updater = updater(&app)?;
     let update = updater
         .check()
@@ -133,6 +151,26 @@ pub async fn update_install(app: AppHandle) -> Result<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_store_install_path_is_detected() {
+        assert!(is_store_path(Path::new(
+            "C:/Program Files/WindowsApps/Noxglow_0.1.0.0_x64__abc/Noxglow.exe"
+        )));
+        assert!(is_store_path(Path::new(
+            "C:/Program Files/windowsapps/App/app.exe"
+        )));
+    }
+
+    #[test]
+    fn a_regular_install_path_is_not_the_store() {
+        assert!(!is_store_path(Path::new(
+            "C:/Users/me/AppData/Local/Noxglow/Noxglow.exe"
+        )));
+        assert!(!is_store_path(Path::new(
+            "C:/Games/WindowsAppsBackup/app.exe"
+        )));
+    }
 
     #[test]
     fn empty_endpoint_from_config_is_ignored() {
