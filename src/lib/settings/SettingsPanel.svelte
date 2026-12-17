@@ -18,6 +18,7 @@
   import ShareEdgeToggle from "./ShareEdgeToggle.svelte";
   import ShortcutsPanel from "./ShortcutsPanel.svelte";
   import StickersPanel from "./StickersPanel.svelte";
+  import StoragePanel from "./StoragePanel.svelte";
   import SwitchBlock from "./SwitchBlock.svelte";
   import ProviderOrder from "./ProviderOrder.svelte";
   import TranslateNote from "./TranslateNote.svelte";
@@ -208,6 +209,7 @@
             <StickersPanel />
             <ShortcutsPanel />
             <ExtensionNotice />
+            <StoragePanel />
             <UpdateButton />
           {/if}
         </div>

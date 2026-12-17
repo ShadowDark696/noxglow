@@ -140,5 +140,6 @@ export const lyricsShare = (track: Track, lyrics: Lyrics) => invoke("lyrics_shar
 export const wallpaperOtherClip = () => invoke("wallpaper_other_clip");
 export const wallpaperCacheSize = () => invoke("wallpaper_cache_size");
 export const wallpaperCacheClear = () => invoke("wallpaper_cache_clear");
+export const storageUsage = () => invoke("storage_usage");
 export const revealInFolder = (path: string) => invoke("reveal_in_folder", { path });
 export const lyricsTranslateReady = () => invoke("lyrics_translate_ready");

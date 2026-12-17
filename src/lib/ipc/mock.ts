@@ -305,6 +305,13 @@ export async function mockInvoke<K extends keyof CommandMap>(
     ],
     wallpaper_cache_size: () => 183_500_000,
     wallpaper_cache_clear: () => undefined,
+    storage_usage: () => ({
+      database: 8_400_000,
+      artwork: 86_000_000,
+      lyrics: 7_500_000,
+      logs: 1_200_000,
+      clips: 183_500_000,
+    }),
     bridge_setup: () => ({ path: "C:/Users/you/AppData/Local/app.noxglow.desktop/bridge", opened: true }),
     local_add_folder: () => mockTracks.slice(0, 3),
     local_pick_folder: () => mockTracks.slice(0, 3),
