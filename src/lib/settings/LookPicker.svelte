@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "@/lib/i18n/index.svelte";
   import { allLooks, AUTO_LOOK, findLook, letterLooks } from "@/lib/lyrics/looks/catalog";
   import Icon from "@/lib/ui/Icon.svelte";
   import "@/lib/lyrics/looks.css";
@@ -34,7 +35,7 @@
   }
 </script>
 
-<div class="grid" role="radiogroup" aria-label="Look">
+<div class="grid" role="radiogroup" aria-label={t("look")}>
   <button
     class="card auto"
     class:selected={current === AUTO_LOOK}
@@ -44,7 +45,7 @@
   >
     <div class="preview">
       <span class="auto-mark">AUTO</span>
-      <span class="auto-hint">Picks a look per song</span>
+      <span class="auto-hint">{t("lookAutoHint")}</span>
     </div>
     <span class="name">Auto</span>
     {#if current === AUTO_LOOK}

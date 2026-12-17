@@ -105,6 +105,7 @@
   "speed": "Speed",
   "design": "Design",
   "look": "Look",
+  "lookAutoHint": "Picks a look per song",
   "size": "Size",
   "distortion": "Distortion",
   "chromatic": "Chromatic aberration",
