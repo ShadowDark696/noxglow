@@ -12,6 +12,7 @@ struct Watch {
     key: String,
     started_at: i64,
     discord_key: String,
+    track: Option<crate::contract::Track>,
 }
 
 pub fn ready() -> crate::contract::IntegrationsReady {
@@ -32,6 +33,7 @@ pub fn spawn(app: AppHandle) {
             key: String::new(),
             started_at: 0,
             discord_key: String::new(),
+            track: None,
         };
         if let Ok(dir) = app.path().app_config_dir() {
             keys::load(dir.join("integrations.json"));
@@ -53,9 +55,11 @@ pub fn spawn(app: AppHandle) {
                 continue;
             };
             if watch.key != track.id {
-                scrobble_previous(&state, &watch, &track).await;
+                let now = now_ms();
+                scrobble_previous(&state, &watch, now).await;
                 watch.key = track.id.clone();
-                watch.started_at = now_ms() / 1000;
+                watch.started_at = now / 1000;
+                watch.track = Some(track.clone());
                 if current.is_playing && settings.integrations.lastfm && lastfm::configured() {
                     if let Err(error) = lastfm::now_playing(&state.http, &track).await {
                         tracing::debug!(%error, "lastfm now playing failed");
@@ -87,30 +91,85 @@ pub fn spawn(app: AppHandle) {
     });
 }
 
-async fn scrobble_previous(state: &AppState, watch: &Watch, current: &crate::contract::Track) {
-    if watch.key.is_empty() || watch.key == current.id {
-        return;
+const MIN_SCROBBLE_MS: i64 = 30_000;
+
+fn scrobble_target(watch: &Watch, now: i64) -> Option<&crate::contract::Track> {
+    if watch.key.is_empty() || now - watch.started_at * 1000 < MIN_SCROBBLE_MS {
+        return None;
     }
-    let settings = state.settings();
-    let now = now_ms();
-    let elapsed = now - watch.started_at * 1000;
-    if elapsed < 30_000 {
-        return;
-    }
-    let Some(previous) = state.now_playing().track else {
+    watch
+        .track
+        .as_ref()
+        .filter(|previous| previous.id == watch.key)
+}
+
+async fn scrobble_previous(state: &AppState, watch: &Watch, now: i64) {
+    let Some(previous) = scrobble_target(watch, now) else {
         return;
     };
-    if previous.id != watch.key {
-        return;
-    }
+    let settings = state.settings();
     if settings.integrations.lastfm && lastfm::configured() {
-        if let Err(error) = lastfm::scrobble(&state.http, &previous, watch.started_at).await {
+        if let Err(error) = lastfm::scrobble(&state.http, previous, watch.started_at).await {
             tracing::debug!(%error, "lastfm scrobble failed");
         }
     }
     if settings.integrations.listenbrainz && listenbrainz::configured() {
-        if let Err(error) = listenbrainz::listen(&state.http, &previous, watch.started_at).await {
+        if let Err(error) = listenbrainz::listen(&state.http, previous, watch.started_at).await {
             tracing::debug!(%error, "listenbrainz scrobble failed");
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::contract::{SourceId, Track};
+
+    fn track(id: &str) -> Track {
+        Track {
+            id: id.into(),
+            source: SourceId::Spotify,
+            title: "Song".into(),
+            artist: "Band".into(),
+            album: "Album".into(),
+            artwork_url: None,
+            duration_ms: 200_000,
+            explicit: false,
+        }
+    }
+
+    fn watch(id: &str, started_at: i64) -> Watch {
+        Watch {
+            key: id.into(),
+            started_at,
+            discord_key: String::new(),
+            track: Some(track(id)),
+        }
+    }
+
+    #[test]
+    fn the_previous_track_is_scrobbled_after_thirty_seconds() {
+        let watched = watch("a", 100);
+        assert!(scrobble_target(&watched, 100_000 + 29_999).is_none());
+        let target = scrobble_target(&watched, 100_000 + 30_000).expect("scrobble");
+        assert_eq!(target.id, "a");
+    }
+
+    #[test]
+    fn a_fresh_watch_has_nothing_to_scrobble() {
+        let watched = Watch {
+            key: String::new(),
+            started_at: 0,
+            discord_key: String::new(),
+            track: None,
+        };
+        assert!(scrobble_target(&watched, 600_000).is_none());
+    }
+
+    #[test]
+    fn a_stored_track_that_does_not_match_the_key_is_skipped() {
+        let mut watched = watch("a", 100);
+        watched.track = Some(track("b"));
+        assert!(scrobble_target(&watched, 600_000).is_none());
     }
 }
