@@ -167,16 +167,16 @@ pub async fn access_token(state: &AppState) -> Result<String> {
 }
 
 fn store_refresh_token(config_dir: &Path, token: &str) -> Result<()> {
+    crate::integrations::keys::save_spotify_token(token);
+    let saved = crate::integrations::keys::spotify_token();
     let path = config_dir.join("spotify-token");
+    if !saved.is_empty() && saved == token.trim() {
+        let _ = std::fs::remove_file(&path);
+        return Ok(());
+    }
     std::fs::write(&path, token)?;
     restrict(&path);
     Ok(())
-}
-
-fn load_refresh_token(config_dir: &Path) -> Result<String> {
-    let path = config_dir.join("spotify-token");
-    let token = std::fs::read_to_string(&path)?;
-    Ok(token.trim().to_string())
 }
 
 fn restrict(path: &Path) {
@@ -191,6 +191,42 @@ fn restrict(path: &Path) {
     }
 }
 
+fn load_refresh_token(config_dir: &Path) -> Result<String> {
+    let saved = crate::integrations::keys::spotify_token();
+    if !saved.is_empty() {
+        return Ok(saved);
+    }
+    let path = config_dir.join("spotify-token");
+    let legacy = std::fs::read_to_string(&path)?.trim().to_string();
+    if legacy.is_empty() {
+        return Ok(legacy);
+    }
+    crate::integrations::keys::save_spotify_token(&legacy);
+    if crate::integrations::keys::spotify_token() == legacy {
+        let _ = std::fs::remove_file(&path);
+        tracing::info!("spotify refresh token moved to the system keyring");
+    }
+    Ok(legacy)
+}
+
 pub fn urlencode(value: &str) -> String {
     percent_encoding::utf8_percent_encode(value, percent_encoding::NON_ALPHANUMERIC).to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_pkce_challenge_matches_the_reference_vector() {
+        let verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
+        let challenge = encode(Sha256::digest(verifier.as_bytes()).as_slice());
+        assert_eq!(challenge, "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM");
+    }
+
+    #[test]
+    fn the_redirect_uri_is_local_and_the_query_is_escaped() {
+        assert_eq!(redirect_uri(), "http://127.0.0.1:43821/callback");
+        assert_eq!(urlencode("a b&c=d"), "a%20b%26c%3Dd");
+    }
 }

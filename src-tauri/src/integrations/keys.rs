@@ -175,6 +175,14 @@ fn prefer(primary: String, fallback: String) -> String {
     }
 }
 
+pub fn spotify_token() -> String {
+    read_secret("spotify_refresh_token").trim().to_string()
+}
+
+pub fn save_spotify_token(token: &str) {
+    write_secret("spotify_refresh_token", token.trim());
+}
+
 pub fn pick(saved: &str, variable: &str) -> Option<String> {
     let value = if saved.trim().is_empty() {
         std::env::var(variable).unwrap_or_default()
