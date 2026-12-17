@@ -6,10 +6,18 @@
   import { recording } from "@/lib/lyrics/recorder.svelte";
   import ExtensionNotice from "@/lib/settings/ExtensionNotice.svelte";
 
+  const OFF_KEY = "noxglow.browserHintOff";
+
   let browser = $state<string | null>(null);
+
+  function never(): void {
+    localStorage.setItem(OFF_KEY, "1");
+    browser = null;
+  }
 
   onMount(() => {
     const stopping = listen("browser-hint", (payload) => {
+      if (localStorage.getItem(OFF_KEY)) return;
       browser = payload;
     });
     return () => {
@@ -30,6 +38,7 @@
         </div>
         <p class="detail">{t("browserHintDetail")}</p>
         <ExtensionNotice />
+        <button type="button" class="never" onclick={never}>{t("browserHintNever")}</button>
       </div>
     </Glass>
   </div>
@@ -86,6 +95,21 @@
     font-size: 16px;
     line-height: 1;
     cursor: pointer;
+  }
+
+  .never {
+    justify-self: start;
+    padding: 4px 0;
+    border: 0;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.55);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+  }
+
+  .never:hover {
+    color: #fff;
   }
 
   .close:hover {

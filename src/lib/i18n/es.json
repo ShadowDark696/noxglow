@@ -377,5 +377,6 @@
   "scrollOn": "Ver más",
   "lyricStudioYes": "Mejor calidad (unos 4 GB)",
   "lyricStudioAsk": "Mejor calidad instala Python, separa la voz de la música y usa un modelo grande. Tarda más y ocupa unos 4 GB, pero acierta más palabras.",
-  "lyricStudioDownload": "Instalando mejor calidad {percent}%"
+  "lyricStudioDownload": "Instalando mejor calidad {percent}%",
+  "browserHintNever": "No volver a mostrar"
 }
