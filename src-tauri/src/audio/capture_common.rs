@@ -13,7 +13,7 @@ pub(crate) fn stalled(last_sample_ms: u64, now_ms: u64, streaming: bool, paused:
     streaming && !paused && now_ms.saturating_sub(last_sample_ms) >= STALL_LIMIT_MS
 }
 
-#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[cfg(any(target_os = "linux", test))]
 pub(crate) fn usable_bytes(read: usize, block_align: usize) -> usize {
     if block_align == 0 {
         return 0;
@@ -152,7 +152,6 @@ mod tests {
         assert!(!stalled(9_000, 1_000, true, false));
     }
 
-    #[cfg(any(target_os = "linux", target_os = "macos"))]
     #[test]
     fn partial_frames_and_partial_reads_are_cut() {
         assert_eq!(usable_bytes(8192, 8), 8192);

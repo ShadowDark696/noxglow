@@ -162,7 +162,7 @@ mod tests {
 
     #[test]
     fn a_path_without_a_stem_has_no_candidates() {
-        assert!(sidecar_candidates(Path::new("C:/")).is_empty());
+        assert!(sidecar_candidates(Path::new("/")).is_empty());
         assert!(sidecar_candidates(Path::new("")).is_empty());
     }
 
