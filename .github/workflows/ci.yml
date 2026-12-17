@@ -9,13 +9,18 @@ on:
       - "shared/**"
       - "browser-extension/**"
       - "scripts/**"
+      - "installer/**"
+      - "index.html"
       - "package.json"
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"
+      - ".npmrc"
       - "vite.config.ts"
       - "tsconfig*.json"
       - "eslint.config.*"
       - "svelte.config.*"
+      - ".prettierrc*"
+      - ".prettierignore"
       - ".github/workflows/**"
   pull_request:
   workflow_dispatch:
@@ -32,9 +37,9 @@ jobs:
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v6
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: pnpm
@@ -53,15 +58,15 @@ jobs:
       matrix:
         os: [ubuntu-24.04, windows-latest, macos-latest]
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - name: Linux system packages
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential libxdo-dev libssl-dev \
             libayatana-appindicator3-dev librsvg2-dev libasound2-dev libdbus-1-dev pkg-config
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v6
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: pnpm
@@ -88,17 +93,14 @@ jobs:
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
       - name: syntax
         run: |
-          node --check browser-extension/audio.js
-          node --check browser-extension/background.js
-          node --check browser-extension/content.js
-          node --check browser-extension/lib/core.js
-          node --check browser-extension/lib/webplaylists.js
-          node --check browser-extension/popup.js
+          for file in browser-extension/*.js browser-extension/lib/*.js scripts/*.mjs scripts/tests/*.mjs; do
+            node --check "$file"
+          done
       - name: tests
-        run: node --test browser-extension/tests/*.test.js
+        run: node --test browser-extension/tests/*.test.js scripts/tests/*.test.mjs

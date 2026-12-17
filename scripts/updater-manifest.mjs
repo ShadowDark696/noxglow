@@ -12,7 +12,7 @@ const args = parseArgs(process.argv.slice(2));
 
 if (args.help) {
   process.stdout.write(
-    "usage: node scripts/updater-manifest.mjs --bundle-dir <dir> --base-url <url> [--version <x.y.z>] [--notes <file>] [--target <target>] [--out <file>]\n",
+    "usage: node scripts/updater-manifest.mjs --bundle-dir <dir> --base-url <url> [--version <x.y.z>] [--notes <file>] [--target <target>] [--require-all] [--out <file>]\n",
   );
   process.exit(0);
 }
@@ -33,6 +33,15 @@ const platforms = collectInstalls(bundleDir, args.target);
 
 if (!Object.keys(platforms).length) {
   fail(`no signed installer found under ${bundleDir}`);
+}
+
+if (args["require-all"]) {
+  const missing = TARGETS.map(([target]) => target).filter(
+    (target) => (!args.target || args.target === target) && !platforms[target],
+  );
+  if (missing.length) {
+    fail(`missing signed installer for ${missing.join(", ")}`);
+  }
 }
 
 const manifest = {
@@ -56,6 +65,10 @@ function parseArgs(argv) {
     const token = argv[index];
     if (token === "--help" || token === "-h") {
       values.help = true;
+      continue;
+    }
+    if (token === "--require-all") {
+      values["require-all"] = true;
       continue;
     }
     if (!token.startsWith("--")) {
