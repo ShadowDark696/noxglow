@@ -45,6 +45,9 @@
       "../browser-extension/lib/*": "browser-extension/lib/",
       "../browser-extension/icons/*": "browser-extension/icons/"
     },
+    "macOS": {
+      "signingIdentity": "-"
+    },
     "windows": {
       "nsis": {
         "installerIcon": "icons/icon.ico"
