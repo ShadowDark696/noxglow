@@ -33,6 +33,9 @@ pub trait MediaSource: Send + Sync {
     fn pause_elsewhere(&self, _here_is_browser: bool) -> Result<()> {
         Ok(())
     }
+    fn unconfirmed_browser(&self) -> Option<String> {
+        None
+    }
 }
 
 pub fn current() -> &'static dyn MediaSource {
@@ -54,6 +57,7 @@ pub fn spawn(app: AppHandle) {
     tokio::spawn(async move {
         let source = current();
         let mut last_key = String::new();
+        let mut hinted = false;
         loop {
             if is_browser_active(&app) || is_local_active(&app) {
                 check_conflict(&app, source).await;
@@ -83,6 +87,9 @@ pub fn spawn(app: AppHandle) {
                     if !last_key.is_empty() {
                         last_key.clear();
                         publish(&app, NowPlaying::default());
+                    }
+                    if !hinted {
+                        hinted = hint_browser(&app, source).await;
                     }
                 }
                 Err(error) => {
@@ -131,6 +138,19 @@ async fn check_conflict(app: &AppHandle, source: &'static dyn MediaSource) {
         app,
         Event::Conflict(crate::contract::Conflict { here: label, there }),
     );
+}
+
+async fn hint_browser(app: &AppHandle, source: &'static dyn MediaSource) -> bool {
+    let found = tokio::task::spawn_blocking(move || source.unconfirmed_browser())
+        .await
+        .ok()
+        .flatten();
+    let Some(browser) = found else {
+        return false;
+    };
+    tracing::info!(%browser, "browser playing without the extension");
+    events::emit(app, Event::BrowserHint(browser));
+    true
 }
 
 fn is_browser_active(app: &AppHandle) -> bool {

@@ -547,6 +547,7 @@ export interface EventMap {
   settings: Settings;
   power: PowerState;
   conflict: Conflict;
+  "browser-hint": string;
   "lyric-sync": LyricSyncStatus;
   "guest-requests": GuestRequest[];
   "guest-link": GuestLink;

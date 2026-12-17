@@ -5,6 +5,7 @@
   import ShareEdge from "@/lib/gl/ShareEdge.svelte";
   import { applyGlassSettings } from "@/lib/glass/glassContext";
   import AutoVoiceSync from "@/lib/player/AutoVoiceSync.svelte";
+  import BrowserHint from "@/lib/player/BrowserHint.svelte";
   import ConflictPrompt from "@/lib/player/ConflictPrompt.svelte";
   import DesignHost from "@/lib/player/DesignHost.svelte";
   import GuestInbox from "@/lib/player/GuestInbox.svelte";
@@ -94,6 +95,7 @@
     <SongMenu />
     <LibraryToast />
     <ConflictPrompt />
+    <BrowserHint />
     <GuestInbox />
     <QueueRescue />
     <WelcomeTour />

@@ -350,6 +350,18 @@ impl MediaSource for WindowsMedia {
         elsewhere(here_is_browser).map(|session| app_name(&session))
     }
 
+    fn unconfirmed_browser(&self) -> Option<String> {
+        if crate::media::browser_bridge::is_connected() {
+            return None;
+        }
+        initialize_com();
+        let manager: Manager = Manager::RequestAsync().ok()?.join().ok()?;
+        sessions_of(&manager)
+            .into_iter()
+            .find(|session| is_browser(session) && is_playing(session) && !is_own(session))
+            .map(|session| app_name(&session))
+    }
+
     fn pause_elsewhere(&self, here_is_browser: bool) -> Result<()> {
         let Some(session) = elsewhere(here_is_browser) else {
             return Ok(());
