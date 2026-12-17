@@ -27,11 +27,11 @@ Noxglow convierte el escritorio en un escenario para la cancion que estas escuch
 
 Bajar el instalador de la [ultima release](../../releases/latest):
 
-| Sistema | Archivo                                                   |
-| ------- | --------------------------------------------------------- |
-| Windows | `Noxglow_x.y.z_x64-setup.exe` o `.msi`                    |
-| macOS   | `.dmg` (la primera vez: clic derecho en la app y "Abrir") |
-| Linux   | `.deb`, `.rpm` o `.AppImage`                              |
+| Sistema | Archivo                                                                                    |
+| ------- | ------------------------------------------------------------------------------------------ |
+| Windows | `Noxglow_x.y.z_x64-setup.exe` o `.msi`                                                     |
+| macOS   | `.dmg` (la primera vez: Ajustes del Sistema > Privacidad y seguridad > "Abrir igualmente") |
+| Linux   | `.deb`, `.rpm` o `.AppImage`                                                               |
 
 Para reproductores web, descomprimir `noxglow-bridge-*.zip` y cargarlo en `chrome://extensions` con el modo desarrollador. Grabar video de la letra funciona mejor con [ffmpeg](https://ffmpeg.org) instalado (`winget install ffmpeg`).
 
@@ -46,10 +46,14 @@ Tauri 2 (Rust) + Svelte 5.
 
 ### Publicar una version
 
-1. Subir la version en `package.json`, `src-tauri/tauri.conf.json` y `src-tauri/Cargo.toml` (las tres tienen que coincidir con el tag) y actualizar `.github/release-notes.md` y `docs/release-notes.md`.
+1. Subir la version en `package.json`, `src-tauri/tauri.conf.json` y `src-tauri/Cargo.toml` (las tres tienen que coincidir con el tag) y actualizar `.github/release-notes.md`.
 2. Tener el repo publico y los secrets `TAURI_SIGNING_PRIVATE_KEY` y `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` cargados en Actions.
 3. `git tag vX.Y.Z` y `git push origin vX.Y.Z`.
 4. `release.yml` arma los instaladores firmados de los 3 sistemas, el zip de la extension y `latest.json` para el actualizador, y publica la release con sus notas.
+
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org). Roles, qué se firma y política de privacidad en [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md).
 
 ## Licencia
 

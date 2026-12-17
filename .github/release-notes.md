@@ -28,3 +28,5 @@ Primera versión pública de Noxglow: luz, letras y reproductor para tu escritor
 - macOS y Linux compilan en CI pero tienen menos pruebas que Windows. La captura de audio para la luz de borde usa PipeWire o PulseAudio en Linux y ScreenCaptureKit en macOS; en macOS hay que conceder Grabación de pantalla en Ajustes del Sistema > Privacidad y seguridad.
 - Grabar el video de la letra necesita ffmpeg instalado; la app avisa si falta.
 - Esta es la primera release que ejercita el actualizador firmado de punta a punta.
+
+[Code signing policy](https://github.com/ShadowDark696/noxglow/blob/master/CODE_SIGNING_POLICY.md)
