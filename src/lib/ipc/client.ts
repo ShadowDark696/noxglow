@@ -79,7 +79,7 @@ export const setSource = (source: CommandMap["set_source"]["args"]["source"]) =>
   invoke("set_source", { source });
 export const like = (track: CommandMap["like"]["args"]["track"]) => invoke("like", { track });
 export const likedTracks = () => invoke("liked_tracks");
-export const historyList = (limit = 100) => invoke("history_list", { limit });
+export const historyList = (args: CommandMap["history_list"]["args"] = {}) => invoke("history_list", args);
 export const historyClear = (before: number | null = null) => invoke("history_clear", { before });
 export const historyStats = (range: CommandMap["history_stats"]["args"]["range"]) =>
   invoke("history_stats", { range });

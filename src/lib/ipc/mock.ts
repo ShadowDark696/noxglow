@@ -2,6 +2,7 @@ import type {
   BeatFrame,
   CommandMap,
   EventMap,
+  HistoryEntry,
   IntegrationsReady,
   Lyrics,
   NowPlaying,
@@ -54,6 +55,7 @@ let mockIntegrations: IntegrationsReady = {
 };
 let upNextMock: Track[] = mockTracks.slice(1);
 let mockOffset = 0;
+let mockHistoryEntries: HistoryEntry[] | null = null;
 
 const stickerArt = `data:image/svg+xml,${encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240"><circle cx="120" cy="120" r="112" fill="#ffcf6b"/><circle cx="86" cy="98" r="13" fill="#231f20"/><circle cx="154" cy="98" r="13" fill="#231f20"/><path d="M74 154c28 28 64 28 92 0" stroke="#231f20" stroke-width="12" fill="none" stroke-linecap="round"/></svg>',
@@ -174,6 +176,14 @@ function mergeSettings(patch: Partial<Settings>): Settings {
   return settings;
 }
 
+function mockHistoryRows(): HistoryEntry[] {
+  mockHistoryEntries ??= mockTracks.map((track, index) => ({
+    track,
+    playedAt: Date.now() - index * 240_000,
+  }));
+  return mockHistoryEntries;
+}
+
 export async function mockInvoke<K extends keyof CommandMap>(
   command: K,
   args: CommandMap[K]["args"] | undefined,
@@ -228,8 +238,28 @@ export async function mockInvoke<K extends keyof CommandMap>(
       emit("up-next", upNextMock);
       return upNextMock;
     },
-    history_list: () => mockTracks.map((track, index) => ({ track, playedAt: Date.now() - index * 240_000 })),
-    history_clear: () => undefined,
+    history_list: () => {
+      const filter = String(input.filter ?? "")
+        .trim()
+        .toLowerCase();
+      const page = Math.max(0, Number(input.page ?? 0));
+      const limit = Math.max(1, Math.min(500, Number(input.limit ?? 100)));
+      const rows = mockHistoryRows().filter(
+        (row) => !filter || `${row.track.title} ${row.track.artist}`.toLowerCase().includes(filter),
+      );
+      return rows.slice(page * limit, (page + 1) * limit);
+    },
+    history_clear: () => {
+      const rows = mockHistoryRows();
+      const before = Number(input.before ?? 0);
+      if (!before) {
+        mockHistoryEntries = [];
+        return rows.length;
+      }
+      const kept = rows.filter((row) => row.playedAt >= before);
+      mockHistoryEntries = kept;
+      return rows.length - kept.length;
+    },
     history_stats: () => ({
       listens: 42,
       minutes: 151,

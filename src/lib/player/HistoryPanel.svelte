@@ -1,11 +1,12 @@
 <script lang="ts">
   import { openSongMenu } from "@/lib/stores/songMenu.svelte";
   import type { HistoryEntry, HistoryRange, HistoryStats, Track } from "@shared/contract";
-  import { onMount } from "svelte";
+  import { onDestroy, onMount } from "svelte";
   import { glass } from "@/lib/glass/glassAction";
   import { t } from "@/lib/i18n/index.svelte";
   import { historyClear, historyList, historyStats, playTrack } from "@/lib/ipc/client";
   import Cover from "@/lib/ui/Cover.svelte";
+  import { HISTORY_PAGE_SIZE, mergeHistoryEntries, normalizeHistoryFilter } from "./historyPage";
   import { sourceName } from "./sources";
 
   type Bar = { label: string; detail: string; listens: number; minutes: number };
@@ -18,10 +19,16 @@
 
   let entries = $state<HistoryEntry[]>([]);
   let loaded = $state(false);
+  let loading = $state(false);
+  let hasMore = $state(false);
+  let filter = $state("");
+  let page = $state(0);
   let view = $state<"recent" | "stats">("recent");
   let range = $state<HistoryRange>("month");
   let stats = $state<HistoryStats | null>(null);
   let ticket = 0;
+  let browseTicket = 0;
+  let filterTimer: ReturnType<typeof setTimeout> | undefined;
 
   const groups = $derived(
     stats
@@ -54,9 +61,12 @@
       : [],
   );
 
-  onMount(async () => {
-    entries = await historyList(150).catch(() => []);
-    loaded = true;
+  onMount(() => {
+    void loadPage(true);
+  });
+
+  onDestroy(() => {
+    if (filterTimer !== undefined) clearTimeout(filterTimer);
   });
 
   $effect(() => {
@@ -81,10 +91,64 @@
     return t("daysAgo", { n: Math.floor(hours / 24) });
   }
 
+  async function loadPage(reset: boolean) {
+    if (loading && !reset) return;
+    const mine = ++browseTicket;
+    const wantedPage = reset ? 0 : page + 1;
+    loading = true;
+    try {
+      const rows = await historyList({
+        limit: HISTORY_PAGE_SIZE,
+        page: wantedPage,
+        filter: normalizeHistoryFilter(filter),
+      });
+      if (mine !== browseTicket) return;
+      entries = reset ? rows : mergeHistoryEntries(entries, rows);
+      page = wantedPage;
+      hasMore = rows.length === HISTORY_PAGE_SIZE;
+    } catch {
+      if (mine !== browseTicket) return;
+      if (reset) entries = [];
+      hasMore = false;
+    } finally {
+      if (mine === browseTicket) {
+        loaded = true;
+        loading = false;
+      }
+    }
+  }
+
+  function cancelFilterTimer() {
+    if (filterTimer === undefined) return;
+    clearTimeout(filterTimer);
+    filterTimer = undefined;
+  }
+
+  function showTab(next: "recent" | "stats") {
+    cancelFilterTimer();
+    view = next;
+  }
+
+  function onFilter(event: Event) {
+    filter = (event.currentTarget as HTMLInputElement).value;
+    cancelFilterTimer();
+    filterTimer = setTimeout(() => {
+      filterTimer = undefined;
+      void loadPage(true);
+    }, 250);
+  }
+
   async function clear() {
-    await historyClear();
+    cancelFilterTimer();
+    await historyClear().catch(() => 0);
     entries = [];
     stats = null;
+    hasMore = false;
+    filter = "";
+    page = 0;
+    browseTicket += 1;
+    loading = false;
+    loaded = true;
   }
 
   function share(bar: Bar, bars: Bar[]): number {
@@ -101,7 +165,7 @@
         role="tab"
         aria-selected={view === "recent"}
         class:on={view === "recent"}
-        onclick={() => (view = "recent")}
+        onclick={() => showTab("recent")}
       >
         {t("historyRecent")}
       </button>
@@ -110,13 +174,25 @@
         role="tab"
         aria-selected={view === "stats"}
         class:on={view === "stats"}
-        onclick={() => (view = "stats")}
+        onclick={() => showTab("stats")}
       >
         {t("historyStats")}
       </button>
     </div>
-    {#if view === "recent" && entries.length > 0}
-      <button type="button" class="clear" onclick={clear}>{t("historyClear")}</button>
+    {#if view === "recent"}
+      <div class="tools">
+        <input
+          class="search"
+          type="search"
+          placeholder={t("historyFilter")}
+          aria-label={t("historyFilter")}
+          value={filter}
+          oninput={onFilter}
+        />
+        {#if loaded}
+          <button type="button" class="clear" onclick={clear}>{t("historyClear")}</button>
+        {/if}
+      </div>
     {:else if view === "stats"}
       <div class="ranges">
         {#each RANGES as item (item.id)}
@@ -128,30 +204,41 @@
     {/if}
   </header>
   {#if view === "recent"}
-    <ul>
-      {#if loaded && entries.length === 0}
-        <li class="empty">{t("historyEmpty")}</li>
-      {/if}
-      {#each entries as entry, index (index)}
-        <li>
-          <button
-            type="button"
-            onclick={() => playTrack(entry.track)}
-            oncontextmenu={(event) => openSongMenu(event, entry.track)}
-          >
-            <Cover url={entry.track.artworkUrl} title={entry.track.title} size={36} radius={7} />
-            <span class="text">
-              <span class="title">{entry.track.title}</span>
-              <span class="artist">{entry.track.artist}</span>
-            </span>
-            <span class="meta">
-              <span>{ago(entry.playedAt)}</span>
-              <span class="source">{sourceName(entry.track.source) ?? ""}</span>
-            </span>
+    <div class="list">
+      <ul>
+        {#if loaded && entries.length === 0}
+          <li class="empty">
+            {normalizeHistoryFilter(filter) ? t("historyNoMatches") : t("historyEmpty")}
+          </li>
+        {/if}
+        {#each entries as entry, index (index)}
+          <li>
+            <button
+              type="button"
+              onclick={() => playTrack(entry.track)}
+              oncontextmenu={(event) => openSongMenu(event, entry.track)}
+            >
+              <Cover url={entry.track.artworkUrl} title={entry.track.title} size={36} radius={7} />
+              <span class="text">
+                <span class="title">{entry.track.title}</span>
+                <span class="artist">{entry.track.artist}</span>
+              </span>
+              <span class="meta">
+                <span>{ago(entry.playedAt)}</span>
+                <span class="source">{sourceName(entry.track.source) ?? ""}</span>
+              </span>
+            </button>
+          </li>
+        {/each}
+      </ul>
+      {#if hasMore}
+        <div class="more">
+          <button type="button" disabled={loading} onclick={() => loadPage(false)}>
+            {loading ? t("historyLoading") : t("historyMore")}
           </button>
-        </li>
-      {/each}
-    </ul>
+        </div>
+      {/if}
+    </div>
   {:else}
     <div class="stats">
       {#if stats && stats.listens > 0}
@@ -217,6 +304,36 @@
     font-size: 12px;
   }
 
+  .tools {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    margin-left: auto;
+  }
+
+  .search {
+    width: 128px;
+    min-width: 0;
+    padding: 4px 10px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    color: inherit;
+    font: inherit;
+    font-size: 11px;
+    outline: none;
+  }
+
+  .search::placeholder {
+    color: #fff;
+    opacity: 0.45;
+  }
+
+  .search:focus-visible {
+    border-color: rgba(255, 255, 255, 0.4);
+  }
+
   .tabs,
   .ranges {
     display: flex;
@@ -262,6 +379,33 @@
     font: inherit;
     font-size: 11px;
     cursor: pointer;
+  }
+
+  .list {
+    display: grid;
+    grid-template-rows: 1fr auto;
+    min-height: 0;
+  }
+
+  .more {
+    padding-top: 4px;
+    text-align: center;
+  }
+
+  .more button {
+    padding: 3px 12px;
+    border: 0;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.1);
+    color: inherit;
+    font: inherit;
+    font-size: 11px;
+    cursor: pointer;
+  }
+
+  .more button:disabled {
+    cursor: default;
+    opacity: 0.55;
   }
 
   ul,
