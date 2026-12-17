@@ -3,6 +3,8 @@ Primera version publica de Noxglow: luz, letras y reproductor para tu escritorio
 ## Que trae
 
 - Letras sincronizadas palabra por palabra (y silaba cuando el proveedor la tiene), coros debajo, duetos a los lados y puntos en las pausas. Mas de 40 estilos: Liquid, Kinetic, Chrome, Typewriter, Neon, Fire y otros.
+- Glowverse: letras de la comunidad. Si una cancion no esta sincronizada, la sincronizas y la compartis; se publica despues de revision.
+- Graba la letra en video para compartirla (necesita ffmpeg instalado; la app avisa si falta).
 - 12 disenos de reproductor con vidrio liquido real, aurora y luz de borde que laten con la musica.
 - Fondo con el video musical oficial cuando existe.
 - Fuentes: Spotify, Apple Music, YouTube Music, SoundCloud, Amazon Music y archivos locales. Seleccion automatica de la que suena.

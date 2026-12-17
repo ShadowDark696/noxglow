@@ -46,9 +46,10 @@ Tauri 2 (Rust) + Svelte 5.
 
 ### Publicar una version
 
-1. Subir la version en `package.json`, `src-tauri/tauri.conf.json` y `src-tauri/Cargo.toml` y actualizar `.github/release-notes.md`.
-2. `git tag vX.Y.Z` y `git push origin vX.Y.Z`.
-3. `release.yml` arma los instaladores firmados de los 3 sistemas, el zip de la extension y `latest.json` para el actualizador, y deja la release en borrador.
+1. Subir la version en `package.json`, `src-tauri/tauri.conf.json` y `src-tauri/Cargo.toml` (las tres tienen que coincidir con el tag) y actualizar `.github/release-notes.md` y `docs/release-notes.md`.
+2. Tener el repo publico y los secrets `TAURI_SIGNING_PRIVATE_KEY` y `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` cargados en Actions.
+3. `git tag vX.Y.Z` y `git push origin vX.Y.Z`.
+4. `release.yml` arma los instaladores firmados de los 3 sistemas, el zip de la extension y `latest.json` para el actualizador, y publica la release con sus notas.
 
 ## Licencia
 
