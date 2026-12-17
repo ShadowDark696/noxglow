@@ -33,13 +33,39 @@
       "artist",
     ].filter((name) => !inline.includes(name)),
   );
+
+  let host = $state<HTMLDivElement>();
+  let above = $state(false);
+
+  $effect(() => {
+    const element = host;
+    const panel = element?.firstElementChild;
+    if (!element || !(panel instanceof HTMLElement) || centered || ui.panel === "lyrics") {
+      above = false;
+      return;
+    }
+    const place = () => {
+      const unit = parseFloat(getComputedStyle(element).getPropertyValue("--u")) || 1;
+      above = innerHeight / 2 + 282 * unit + panel.offsetHeight > innerHeight * 0.98;
+    };
+    const observer = new ResizeObserver(place);
+    observer.observe(panel);
+    addEventListener("resize", place);
+    place();
+    return () => {
+      observer.disconnect();
+      removeEventListener("resize", place);
+    };
+  });
 </script>
 
 {#key panelKey}
   {#if hosted.includes(ui.panel)}
     <div
+      bind:this={host}
       class="host"
       class:below={!centered}
+      class:above={!centered && above}
       class:fill={ui.panel === "lyrics"}
       class:center={centered}
       in:popIn={{ y: 24, origin: centered ? "center" : "bottom center" }}
@@ -85,6 +111,20 @@
   .host.below {
     top: calc(50% + 282 * var(--u, 1px));
     bottom: auto;
+  }
+
+  .host.below.above {
+    top: 2vh;
+    bottom: calc(50% - 130 * var(--u, 1px));
+    grid-template-rows: minmax(0, 1fr);
+    align-items: end;
+  }
+
+  .host.below.above > :global(*) {
+    max-height: 100%;
+    overflow-y: auto;
+    background-color: rgb(8 8 12 / 0.78);
+    border-radius: 28px;
   }
 
   .host.center {
