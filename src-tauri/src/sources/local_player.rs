@@ -381,8 +381,8 @@ impl Runtime {
         self.fade = None;
         self.effects.set_headroom(1.0);
         self.gain = 1.0;
-        self.media_ms.store(length, Ordering::SeqCst);
         let Some(output) = self.output.as_ref() else {
+            self.media_ms.store(length, Ordering::SeqCst);
             self.watch.halt();
             self.current = Some(Current::new(path));
             return true;
@@ -393,6 +393,7 @@ impl Runtime {
         let deck = &output.decks[self.active];
         let started = load(deck, &path, &self.effects, self.volume);
         if started {
+            self.media_ms.store(length, Ordering::SeqCst);
             deck.play();
             self.watch.start();
             self.progress.reset(0, Instant::now());
@@ -405,9 +406,9 @@ impl Runtime {
     }
 
     fn crossfade(&mut self, path: PathBuf, length: u64, ms: u32) -> bool {
-        self.media_ms.store(length, Ordering::SeqCst);
         self.effects.set_headroom(1.0);
         let Some(output) = self.output.as_ref() else {
+            self.media_ms.store(length, Ordering::SeqCst);
             self.fade = None;
             self.current = Some(Current::new(path));
             self.watch.halt();
@@ -417,6 +418,7 @@ impl Runtime {
         output.decks[incoming].stop();
         let started = load(&output.decks[incoming], &path, &self.effects, 0.0);
         if started {
+            self.media_ms.store(length, Ordering::SeqCst);
             output.decks[incoming].play();
             output.decks[self.active].set_volume(self.volume * self.gain);
             self.fade = Some(Fade::new(ms, self.active, incoming));
