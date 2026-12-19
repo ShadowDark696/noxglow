@@ -1,20 +1,17 @@
-Primera versión pública de Noxglow: luz, letras y reproductor para tu escritorio que siguen la música que suena.
+Noxglow 0.1.1: la app habla tu idioma en todos lados y la sincronización de letras mejora en Linux y macOS.
 
-## Qué trae
+## Novedades
 
-- Letras sincronizadas palabra por palabra (y sílaba cuando el proveedor la tiene), coros debajo, duetos a los lados y puntos en las pausas. Más de 40 estilos: Liquid, Kinetic, Chrome, Typewriter, Neon, Fire y otros.
-- Glowverse: letras de la comunidad. Si una canción no está sincronizada, la sincronizás y la compartís; se publica después de revisión.
-- Graba la letra en video para compartirla (necesita ffmpeg instalado; la app avisa si falta).
-- 12 diseños de reproductor con vidrio líquido real, aurora y luz de borde que laten con la música.
-- Fondo con el video musical oficial cuando existe.
-- Fuentes: Spotify, Apple Music, YouTube Music, SoundCloud, Amazon Music y archivos locales. Selección automática de la que suena.
-- Cola, playlists y favoritos, listas inteligentes que se actualizan solas, temporizador para dormir y bandeja del sistema.
-- Ecualizador de diez bandas con frecuencias movibles, normalizador de nivel y limitador que evita el clipeo, todo en una pantalla.
-- Biblioteca local pensada para decenas de miles de pistas: el segundo indexado solo mira lo que cambió, la app sigue altas, bajas y renombres en vivo y la búsqueda encuentra por fragmentos y sin importar acentos.
-- Letras locales: un `.lrc` junto a la canción tiene prioridad y se vuelve a leer si cambia.
-- Ahorro de memoria y calidad visual ajustables (Ajustes > Rendimiento): con la música en pausa la app cierra lo que no se ve.
-- Fundido entre canciones locales (Ajustes > Rendimiento) y nivel parejo por pista en archivos propios: cada canción se mide una vez y se ajusta al nivel común.
-- Actualizaciones firmadas automáticas: Noxglow avisa cuando hay una versión nueva y la descarga e instala desde GitHub Releases (Ajustes > Extras). Sin cuenta y sin servidor propio.
+- Toda la interfaz sigue el idioma elegido: botones del reproductor, ajustes, filtros de búsqueda, integraciones, reloj, "a continuación" y aleatorio.
+- Sincronizar letras: botón "mejor calidad" que instala Python, Demucs y faster-whisper con uv; motor Whisper nativo en Linux y whisper-cli de Homebrew en macOS.
+- Si un navegador reproduce música y Noxglow no la ve, la app sugiere instalar la extensión. El aviso se puede apagar para siempre.
+
+## Arreglos
+
+- Una pestaña del navegador ya no cuenta como dos reproductores, "a continuación" sigue la radio de YouTube Music y la letra se muestra mientras carga.
+- Los videos 4:3 de fondo se reproducen en lugar de tomarse como portada fija, y los estados tardíos del navegador ya no rebobinan la letra.
+- El panel del reproductor se abre arriba de la barra cuando no entra abajo.
+- Dependencias del instalador actualizadas.
 
 ## Instalar
 
@@ -27,6 +24,6 @@ Primera versión pública de Noxglow: luz, letras y reproductor para tu escritor
 
 - macOS y Linux compilan en CI pero tienen menos pruebas que Windows. La captura de audio para la luz de borde usa PipeWire o PulseAudio en Linux y ScreenCaptureKit en macOS; en macOS hay que conceder Grabación de pantalla en Ajustes del Sistema > Privacidad y seguridad.
 - Grabar el video de la letra necesita ffmpeg instalado; la app avisa si falta.
-- Esta es la primera release que ejercita el actualizador firmado de punta a punta.
+- Es la primera actualización que llega por el actualizador firmado: quien tenga la 0.1.0 la recibe sola desde Ajustes > Extras.
 
 [Code signing policy](https://github.com/ShadowDark696/noxglow/blob/master/CODE_SIGNING_POLICY.md)
