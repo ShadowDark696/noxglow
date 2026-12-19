@@ -207,6 +207,28 @@ mod tests {
     }
 
     #[test]
+    fn every_supported_format_decodes_for_playback() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests")
+            .join("fixtures");
+        for name in [
+            "tone-cbr.mp3",
+            "tone-vbr.mp3",
+            "tone-aac.m4a",
+            "tone-aac.aac",
+            "tone.wav",
+            "tone.flac",
+            "tone.ogg",
+        ] {
+            let file = std::fs::File::open(dir.join(name)).expect("fixture");
+            assert!(
+                rodio::Decoder::try_from(file).is_ok(),
+                "{name} does not decode"
+            );
+        }
+    }
+
+    #[test]
     fn resetting_the_progress_forgets_an_old_stall() {
         let start = Instant::now();
         let mut progress = Progress::new(100, start);
