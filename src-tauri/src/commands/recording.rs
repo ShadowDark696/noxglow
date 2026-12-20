@@ -3,8 +3,11 @@ use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Manager};
 
 #[tauri::command]
-pub fn record_audio_start() {
-    crate::audio::capture::tap_start();
+pub fn record_audio_start(app: AppHandle) {
+    let is_local = app
+        .try_state::<std::sync::Arc<crate::state::AppState>>()
+        .is_some_and(|state| state.local_active.load(std::sync::atomic::Ordering::SeqCst));
+    crate::audio::capture::tap_start(is_local);
 }
 
 #[tauri::command]

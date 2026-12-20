@@ -51,7 +51,7 @@ Para colaborar, leer [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Code signing policy
 
-Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org). Roles, qué se firma y política de privacidad en [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md).
+Los instaladores de Windows no tienen firma de Authenticode por ahora. El flujo queda preparado para firmar con [SignPath.io](https://about.signpath.io) y [SignPath Foundation](https://signpath.org) si la solicitud se aprueba. Roles, qué se firmaría y política de privacidad en [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md).
 
 ## Licencia
 

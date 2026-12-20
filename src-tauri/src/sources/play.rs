@@ -1,5 +1,5 @@
 use crate::audio::crossfade;
-use crate::contract::{NowPlaying, RepeatMode, SourceId, Track};
+use crate::contract::{NowPlaying, PlayFailure, RepeatMode, SourceId, Track};
 use crate::error::{AppError, Result};
 use crate::events::{self, Event};
 use crate::sources::local;
@@ -65,27 +65,15 @@ fn play_local(
     track: &Track,
     fade_ms: Option<u32>,
 ) -> Result<()> {
-    let path = local::path_for(state, &track.id)
-        .ok_or_else(|| AppError::Message("local track is no longer indexed".into()))?;
-    let cached_gain = state
-        .db()
-        .ok()
-        .and_then(|connection| crate::audio::loudness::cached_gain(&connection, &track.id));
-    match fade_ms {
-        Some(ms) => {
-            if !state
-                .local_player
-                .crossfade(path.clone(), track.duration_ms, ms)?
-            {
-                return Err(AppError::Audio(
-                    "the next local track could not start".into(),
-                ));
-            }
+    let (cached_gain, path) = match start_local(state, track, fade_ms) {
+        Ok(started) => started,
+        Err(error) => {
+            report_local_failure(app, state, track, &error);
+            return Err(error);
         }
-        None => state.local_player.play(path.clone(), track.duration_ms)?,
-    }
-    if let Some(gain) = cached_gain {
-        state.local_player.set_track_gain(gain)?;
+    };
+    if let Ok(mut queue) = state.queue.lock() {
+        queue.mark_playing(track);
     }
     state
         .local_active
@@ -114,6 +102,65 @@ fn play_local(
         measure_gain(app.clone(), track.id.clone(), path, generation);
     }
     Ok(())
+}
+
+fn start_local(
+    state: &AppState,
+    track: &Track,
+    fade_ms: Option<u32>,
+) -> Result<(Option<f32>, std::path::PathBuf)> {
+    let path = local::path_for(state, &track.id)
+        .ok_or_else(|| AppError::Message("local track is no longer indexed".into()))?;
+    let cached_gain = state
+        .db()
+        .ok()
+        .and_then(|connection| crate::audio::loudness::cached_gain(&connection, &track.id));
+    match fade_ms {
+        Some(ms) => {
+            if !state
+                .local_player
+                .crossfade(path.clone(), track.duration_ms, ms)?
+            {
+                return Err(AppError::Audio(
+                    "the next local track could not start".into(),
+                ));
+            }
+        }
+        None => state.local_player.play(path.clone(), track.duration_ms)?,
+    }
+    if let Some(gain) = cached_gain {
+        state.local_player.set_track_gain(gain)?;
+    }
+    Ok((cached_gain, path))
+}
+
+fn report_local_failure(app: &AppHandle, state: &AppState, track: &Track, error: &AppError) {
+    tracing::warn!(%error, title = %track.title, "local playback failed");
+    let _ = state.local_player.stop();
+    state
+        .local_active
+        .store(false, std::sync::atomic::Ordering::SeqCst);
+    state
+        .queue_hold_until
+        .store(0, std::sync::atomic::Ordering::SeqCst);
+    let mut current = state.now_playing();
+    current.track = None;
+    current.is_playing = false;
+    current.position_ms = 0;
+    current.updated_at = now_ms();
+    current.liked = false;
+    current.track_gain = 0.0;
+    if let Ok(mut slot) = state.now_playing.write() {
+        *slot = current.clone();
+    }
+    events::emit(app, Event::NowPlaying(current));
+    events::emit(
+        app,
+        Event::PlayFailed(PlayFailure {
+            title: track.title.clone(),
+            message: error.to_string(),
+        }),
+    );
 }
 
 pub fn play_album(
@@ -389,6 +436,9 @@ pub fn spawn_monitor(app: AppHandle) {
                 && end == EndOfSong::Restart
                 && play_local(&app, &state, track, None).is_ok()
             {
+                continue;
+            }
+            if state.now_playing().track.is_none() {
                 continue;
             }
             let mut updated = current.clone();

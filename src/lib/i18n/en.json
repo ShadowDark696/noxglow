@@ -305,6 +305,7 @@
   "translateReady": "Translation service ready.",
   "fromAccount": "From your account",
   "libraryUpdated": "Local library updated",
+  "playFailed": "Could not play “{title}”. The file may have moved or been deleted.",
   "showInFolder": "Show in folder",
   "lyricShare": "Share with Glowverse",
   "lyricShareBusy": "Sending…",

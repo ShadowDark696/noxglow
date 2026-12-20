@@ -1,10 +1,10 @@
 # Code signing policy
 
-Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org)
+Noxglow is not currently a SignPath Foundation participant, so its Windows installers are not signed with Authenticode.
 
-## What gets signed
+## What would get signed
 
-Only the Windows installers of Noxglow (`Noxglow_x.y.z_x64-setup.exe` and `Noxglow_x.y.z_x64_en-US.msi`) published on the [releases page](https://github.com/ShadowDark696/noxglow/releases). They are built by the [`release.yml`](.github/workflows/release.yml) GitHub Actions workflow from a tagged commit of this repository. Nothing built outside that workflow is signed, and every signing request is approved by hand.
+If the project is accepted into [SignPath Foundation](https://signpath.org), only the Windows installers of Noxglow (`Noxglow_x.y.z_x64-setup.exe` and `Noxglow_x.y.z_x64_en-US.msi`) published on the [releases page](https://github.com/ShadowDark696/noxglow/releases) would be signed through [SignPath.io](https://about.signpath.io). They are built by the [`release.yml`](.github/workflows/release.yml) GitHub Actions workflow from a tagged commit of this repository. Nothing built outside that workflow would be signed, and every signing request would be approved by hand. The optional `Noxglow_x.y.z_x64-installer.exe` wrapper stays unsigned.
 
 ## Team roles
 

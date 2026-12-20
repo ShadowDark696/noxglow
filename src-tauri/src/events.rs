@@ -1,6 +1,6 @@
 use crate::contract::{
     Album, BeatFrame, Conflict, LibraryChange, LyricSyncStatus, Lyrics, NowPlaying, Palette,
-    PowerState, Settings, Track, WallpaperMedia,
+    PlayFailure, PowerState, Settings, Track, WallpaperMedia,
 };
 use std::sync::OnceLock;
 use tauri::{AppHandle, Emitter, Manager};
@@ -24,6 +24,7 @@ pub enum Event {
     GuestLink(crate::contract::GuestLink),
     PartyQueue(Vec<Track>),
     LibraryChanged(LibraryChange),
+    PlayFailed(PlayFailure),
     ToggleLyrics,
 }
 
@@ -78,6 +79,7 @@ impl Event {
             Event::GuestLink(payload) => ("guest-link", serde_json::to_value(payload)),
             Event::PartyQueue(payload) => ("party-queue-changed", serde_json::to_value(payload)),
             Event::LibraryChanged(payload) => ("library-changed", serde_json::to_value(payload)),
+            Event::PlayFailed(payload) => ("play-failed", serde_json::to_value(payload)),
             Event::ToggleLyrics => ("toggle-lyrics", Ok(serde_json::Value::Null)),
         };
         let payload = payload.unwrap_or_else(|error| {

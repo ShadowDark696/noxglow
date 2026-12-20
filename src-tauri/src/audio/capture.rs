@@ -31,14 +31,19 @@ pub(crate) fn system_tap_open() -> bool {
     true
 }
 
-pub fn tap_start() {
+pub fn tap_start(system_only: bool) {
     if let Ok(mut tap) = RECORD_TAP.lock() {
         *tap = Some(Vec::with_capacity(TAP_LIMIT));
     }
     #[cfg(target_os = "windows")]
-    super::app_tap::start();
+    if !system_only {
+        super::app_tap::start();
+    }
     #[cfg(target_os = "linux")]
-    linux::app_tap_start();
+    if !system_only {
+        linux::app_tap_start();
+    }
+    let _ = system_only;
 }
 
 pub fn tap_stop() {

@@ -107,7 +107,6 @@ fn browser_audio_pid() -> Option<u32> {
         .ok()?
         .get_audiosessionenumerator()
         .ok()?;
-    let mut idle = None;
     for index in 0..sessions.get_count().ok()? {
         let Ok(session) = sessions.get_session(index) else {
             continue;
@@ -115,15 +114,11 @@ fn browser_audio_pid() -> Option<u32> {
         let Ok(pid) = session.get_process_id() else {
             continue;
         };
-        if pid == 0 || !is_browser(pid) {
-            continue;
-        }
-        if matches!(session.get_state(), Ok(SessionState::Active)) {
+        if pid != 0 && is_browser(pid) && matches!(session.get_state(), Ok(SessionState::Active)) {
             return Some(pid);
         }
-        idle.get_or_insert(pid);
     }
-    idle
+    None
 }
 
 fn is_browser(pid: u32) -> bool {

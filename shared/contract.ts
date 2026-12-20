@@ -535,9 +535,15 @@ export interface LibraryChange {
   removed?: string[];
 }
 
+export interface PlayFailure {
+  title: string;
+  message: string;
+}
+
 export interface EventMap {
   "now-playing": NowPlaying;
   "library-changed": LibraryChange;
+  "play-failed": PlayFailure;
   palette: Palette;
   beat: BeatFrame;
   lyrics: Lyrics | null;

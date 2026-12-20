@@ -305,6 +305,7 @@
   "translateReady": "Servicio de traducción listo.",
   "fromAccount": "De tu cuenta",
   "libraryUpdated": "Biblioteca local actualizada",
+  "playFailed": "No se pudo reproducir «{title}». Puede que el archivo se haya movido o borrado.",
   "showInFolder": "Mostrar en carpeta",
   "lyricShare": "Compartir con Glowverse",
   "lyricShareBusy": "Enviando…",

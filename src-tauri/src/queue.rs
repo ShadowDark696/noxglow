@@ -45,9 +45,18 @@ fn shuffle_with_seed(items: &mut [Track], seed: u64) {
 impl Queue {
     pub fn set_items(&mut self, items: Vec<Track>) {
         self.base = items;
-        self.history.clear();
         self.seed = next_seed(self.seed);
         self.rebuild();
+    }
+
+    fn remember(&mut self, track: &Track) {
+        if self.history.last().is_none_or(|last| last.id != track.id) {
+            self.history.push(track.clone());
+        }
+    }
+
+    pub fn mark_playing(&mut self, track: &Track) {
+        self.remember(track);
     }
 
     fn rebuild(&mut self) {
@@ -84,7 +93,7 @@ impl Queue {
         }
         let track = self.items.remove(0);
         self.pinned.retain(|item| item.id != track.id);
-        self.history.push(track.clone());
+        self.remember(&track);
         Some(track)
     }
 
@@ -96,14 +105,19 @@ impl Queue {
     }
 
     pub fn take_previous(&mut self) -> Option<Track> {
-        let track = self.history.pop()?;
-        self.items.insert(0, track.clone());
-        Some(track)
+        if self.history.len() < 2 {
+            return None;
+        }
+        let current = self.history.pop()?;
+        let previous = self.history.pop()?;
+        self.items.insert(0, current);
+        self.remember(&previous);
+        Some(previous)
     }
 
     pub fn take_last(&mut self) -> Option<Track> {
         let track = self.items.pop()?;
-        self.history.push(track.clone());
+        self.remember(&track);
         Some(track)
     }
 
@@ -300,21 +314,47 @@ mod tests {
     }
 
     #[test]
-    fn previous_returns_the_track_that_was_playing() {
-        let mut queue = queue(&["a", "b", "c"]);
-        assert_eq!(queue.take_next().map(|track| track.id), Some("a".into()));
+    fn previous_returns_the_previous_track_and_next_does_not_stick() {
+        let mut queue = queue(&["b", "c", "d"]);
+        queue.mark_playing(&track("a"));
         assert_eq!(queue.take_next().map(|track| track.id), Some("b".into()));
+        assert_eq!(queue.take_next().map(|track| track.id), Some("c".into()));
         assert_eq!(
             queue.take_previous().map(|track| track.id),
             Some("b".into())
         );
-        assert_eq!(ids(&queue.snapshot()), ["b", "c"]);
+        assert_eq!(ids(&queue.snapshot()), ["c", "d"]);
+        assert_eq!(queue.take_next().map(|track| track.id), Some("c".into()));
+        assert_eq!(
+            queue.take_previous().map(|track| track.id),
+            Some("b".into())
+        );
+        assert_eq!(
+            queue.take_previous().map(|track| track.id),
+            Some("a".into())
+        );
+        assert_eq!(ids(&queue.snapshot()), ["b", "c", "d"]);
+        assert_eq!(queue.take_next().map(|track| track.id), Some("b".into()));
     }
 
     #[test]
     fn previous_on_an_empty_history_is_none() {
         let mut queue = queue(&["a"]);
+        queue.mark_playing(&track("a"));
         assert!(queue.take_previous().is_none());
+    }
+
+    #[test]
+    fn refreshing_suggestions_keeps_the_play_history() {
+        let mut queue = queue(&["b"]);
+        queue.mark_playing(&track("a"));
+        assert_eq!(queue.take_next().map(|track| track.id), Some("b".into()));
+        queue.set_items(vec![track("x"), track("y")]);
+        assert_eq!(
+            queue.take_previous().map(|track| track.id),
+            Some("a".into())
+        );
+        assert_eq!(queue.take_next().map(|track| track.id), Some("b".into()));
     }
 
     #[test]
