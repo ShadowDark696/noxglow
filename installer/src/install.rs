@@ -1,3 +1,4 @@
+use std::ffi::OsString;
 use std::path::PathBuf;
 use std::process::Command;
 use std::time::{Duration, Instant, SystemTime};
@@ -60,12 +61,42 @@ pub fn stage(value: f64) -> &'static str {
     }
 }
 
-fn arguments(shortcut: bool) -> Vec<&'static str> {
-    if shortcut {
-        vec!["/S"]
-    } else {
-        vec!["/S", "/NS"]
+fn forwarded_args_from(args: &[OsString]) -> Vec<OsString> {
+    let mut forwarded = Vec::new();
+    let mut index = 0;
+    while index < args.len() {
+        let token = args[index].to_string_lossy();
+        if token.eq_ignore_ascii_case("/ARGS") {
+            forwarded.push(args[index].clone());
+            forwarded.extend(args[index + 1..].iter().cloned());
+            break;
+        }
+        if ["/UPDATE", "/R", "/NS"]
+            .iter()
+            .any(|flag| token.eq_ignore_ascii_case(flag))
+        {
+            forwarded.push(args[index].clone());
+        }
+        index += 1;
     }
+    forwarded
+}
+
+fn forwarded_args() -> Vec<OsString> {
+    let args: Vec<OsString> = std::env::args_os().skip(1).collect();
+    forwarded_args_from(&args)
+}
+
+fn payload_arguments(shortcut: bool, extra: &[OsString]) -> Vec<OsString> {
+    let mut args = vec![OsString::from("/S")];
+    let has_no_shortcut = extra
+        .iter()
+        .any(|arg| arg.to_string_lossy().eq_ignore_ascii_case("/NS"));
+    if !shortcut && !has_no_shortcut {
+        args.push(OsString::from("/NS"));
+    }
+    args.extend(extra.iter().cloned());
+    args
 }
 
 fn watch(proxy: &EventLoopProxy<Signal>, mut child: std::process::Child) -> Result<(), String> {
@@ -88,12 +119,13 @@ fn watch(proxy: &EventLoopProxy<Signal>, mut child: std::process::Child) -> Resu
 }
 
 pub fn run(proxy: EventLoopProxy<Signal>, shortcut: bool) {
+    let extra = forwarded_args();
     std::thread::spawn(move || {
         let outcome = write_payload()
             .map_err(|error| error.to_string())
             .and_then(|path| {
                 let result = Command::new(&path)
-                    .args(arguments(shortcut))
+                    .args(payload_arguments(shortcut, &extra))
                     .spawn()
                     .map_err(|error| error.to_string())
                     .and_then(|child| watch(&proxy, child));
@@ -121,9 +153,27 @@ pub fn demo(proxy: EventLoopProxy<Signal>) {
     });
 }
 
+pub fn silent() -> bool {
+    let Ok(path) = write_payload() else {
+        return false;
+    };
+    let extra = forwarded_args();
+    let result = Command::new(&path)
+        .args(payload_arguments(true, &extra))
+        .status()
+        .map(|status| status.success())
+        .unwrap_or(false);
+    let _ = std::fs::remove_file(&path);
+    result
+}
+
 pub fn classic() -> bool {
+    let args: Vec<OsString> = std::env::args_os()
+        .skip(1)
+        .filter(|arg| arg.to_string_lossy() != "--demo")
+        .collect();
     write_payload()
-        .and_then(|path| Command::new(path).spawn())
+        .and_then(|path| Command::new(path).args(args).spawn())
         .is_ok()
 }
 
@@ -152,7 +202,27 @@ mod tests {
 
     #[test]
     fn no_shortcut_asks_nsis_to_skip_it() {
-        assert_eq!(arguments(true), vec!["/S"]);
-        assert_eq!(arguments(false), vec!["/S", "/NS"]);
+        let none: Vec<OsString> = Vec::new();
+        assert_eq!(payload_arguments(true, &none), vec![OsString::from("/S")]);
+        assert_eq!(
+            payload_arguments(false, &none),
+            vec![OsString::from("/S"), OsString::from("/NS")]
+        );
+    }
+
+    #[test]
+    fn updater_flags_reach_the_embedded_installer() {
+        let raw: Vec<OsString> = ["/P", "/UPDATE", "/R", "/ARGS", "--hidden"]
+            .into_iter()
+            .map(OsString::from)
+            .collect();
+        let extra = forwarded_args_from(&raw);
+        assert_eq!(
+            payload_arguments(true, &extra),
+            ["/S", "/UPDATE", "/R", "/ARGS", "--hidden"]
+                .into_iter()
+                .map(OsString::from)
+                .collect::<Vec<_>>()
+        );
     }
 }

@@ -59,12 +59,13 @@ fn center(window: &Window) {
     window.set_outer_position(PhysicalPosition::new(x, y));
 }
 
-fn boot_script() -> String {
+fn boot_script(auto: bool) -> String {
     let info = json!({
         "version": env!("NOXGLOW_VERSION"),
         "path": install::install_dir().display().to_string(),
         "bytes": env!("NOXGLOW_APP_BYTES").parse::<u64>().unwrap_or(0),
         "installed": install::app_exe().is_file(),
+        "auto": auto,
     });
     format!("window.noxSetupInfo = {info};")
 }
@@ -128,12 +129,23 @@ impl Session {
     }
 }
 
+fn flag(name: &str) -> bool {
+    std::env::args()
+        .skip(1)
+        .any(|arg| arg.eq_ignore_ascii_case(name))
+}
+
 fn main() {
+    let demo = flag("--demo");
+    let passive = flag("/P");
+    if flag("/S") && !passive && !demo {
+        std::process::exit(if install::silent() { 0 } else { 1 });
+    }
     if wry::webview_version().is_err() {
         install::classic();
         return;
     }
-    let demo = std::env::args().any(|arg| arg == "--demo");
+    let auto = passive || flag("/UPDATE");
     let event_loop = EventLoopBuilder::<Signal>::with_user_event().build();
     let proxy = event_loop.create_proxy();
     let window = WindowBuilder::new()
@@ -154,7 +166,7 @@ fn main() {
     let webview = WebViewBuilder::new_with_web_context(&mut context)
         .with_transparent(true)
         .with_custom_protocol("noxsetup".into(), |_, request| asset(request))
-        .with_initialization_script(boot_script())
+        .with_initialization_script(boot_script(auto))
         .with_ipc_handler(move |request| {
             let _ = ipc.send_event(Signal::Command(request.into_body()));
         })

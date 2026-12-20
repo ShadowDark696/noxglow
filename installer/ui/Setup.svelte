@@ -9,7 +9,7 @@
   import Nebula from "./Nebula.svelte";
   import Orb from "./Orb.svelte";
   import { roman } from "./phase";
-  import { text } from "./text";
+  import { en, es } from "./text";
 
   type Phase = "welcome" | "installing" | "done" | "failed";
 
@@ -18,6 +18,8 @@
   const stages: Stage[] = ["prepare", "copy", "shortcuts", "finish"];
   const megabytes = Math.max(1, Math.round(info.bytes / 1_000_000));
 
+  let lang = $state<"es" | "en">("es");
+  let text = $derived(lang === "es" ? es : en);
   let phase = $state<Phase>("welcome");
   let progress = $state(0);
   let stage = $state<Stage>("prepare");
@@ -29,6 +31,7 @@
   let pointerY = $state(0);
   let fit = $state(1);
   let timer: ReturnType<typeof setInterval> | undefined;
+  let closeTimer: ReturnType<typeof setTimeout> | undefined;
 
   let lunation = $derived(phase === "installing" ? 1 + progress * 5 : phase === "done" ? 6 : 1);
   let energy = $derived(phase === "installing" ? 0.5 + progress * 0.5 : phase === "done" ? 1 : 0);
@@ -46,9 +49,11 @@
     const observer = new ResizeObserver(measure);
     observer.observe(root);
     measure();
+    if (info.auto) install();
     return () => {
       observer.disconnect();
       clearInterval(timer);
+      clearTimeout(closeTimer);
     };
   });
 
@@ -76,7 +81,11 @@
     if (message.kind === "done") {
       progress = 1;
       phase = "done";
-      if (openAfter) startCountdown();
+      if (info.auto) {
+        closeTimer = setTimeout(() => send("close"), 1400);
+      } else if (openAfter) {
+        startCountdown();
+      }
       return;
     }
     reason = message.reason;
@@ -120,7 +129,17 @@
     <span class="grain" aria-hidden="true"></span>
 
     <header>
-      <span class="mark">N°&nbsp;{info.version}</span>
+      <div class="top">
+        <span class="mark">N°&nbsp;{info.version}</span>
+        <div class="lang" role="group" aria-label={text.language}>
+          <button class:on={lang === "es"} aria-pressed={lang === "es"} onclick={() => (lang = "es")}>
+            ES
+          </button>
+          <button class:on={lang === "en"} aria-pressed={lang === "en"} onclick={() => (lang = "en")}>
+            EN
+          </button>
+        </div>
+      </div>
       <div class="controls">
         <Glass radius={13} variant="tiny">
           <button class="control" aria-label={text.minimize} onclick={() => send("minimize")}>
@@ -277,12 +296,48 @@
     animation: fade 0.8s 1.1s ease-out backwards;
   }
 
+  .top {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+  }
+
   .mark {
     font-family: "Sofia Sans Extra Condensed", sans-serif;
     font-size: 13px;
     font-weight: 600;
     letter-spacing: 0.24em;
     color: rgba(190, 204, 255, 0.45);
+  }
+
+  .lang {
+    display: flex;
+    gap: 2px;
+  }
+
+  .lang button {
+    border: 0;
+    border-radius: 8px;
+    padding: 3px 7px;
+    background: transparent;
+    font-family: "Sofia Sans Extra Condensed", sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.18em;
+    color: rgba(190, 204, 255, 0.4);
+    cursor: pointer;
+    transition:
+      color 0.2s ease,
+      background 0.2s ease;
+  }
+
+  .lang button:hover {
+    color: rgba(236, 240, 255, 0.9);
+  }
+
+  .lang button.on {
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff;
   }
 
   .controls {

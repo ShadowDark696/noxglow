@@ -30,9 +30,13 @@ Bajar el instalador de la [ultima release](../../releases/latest):
 
 | Sistema | Archivo                                                                                    |
 | ------- | ------------------------------------------------------------------------------------------ |
-| Windows | `Noxglow_x.y.z_x64-setup.exe` o `.msi`                                                     |
+| Windows | `Noxglow_x.y.z_x64-installer.exe` (recomendado)                                            |
 | macOS   | `.dmg` (la primera vez: Ajustes del Sistema > Privacidad y seguridad > "Abrir igualmente") |
 | Linux   | `.deb`, `.rpm` o `.AppImage`                                                               |
+
+En Windows, `Noxglow_x.y.z_x64-installer.exe` y `Noxglow_x.y.z_x64-setup.exe` son el mismo instalador con la interfaz de Noxglow (luna y nebulosa), en espanol por defecto y con opcion de ingles. `Noxglow_x.y.z_x64-installer.exe` es la descarga recomendada; `Noxglow_x.y.z_x64-setup.exe` se mantiene publicado porque lo usa el actualizador y lleva su firma. El `.msi` es opcional y sobra para uso normal.
+
+Ningun instalador de Windows tiene firma de Authenticode: SmartScreen puede avisar "Windows protegio tu PC"; entrar en "Mas informacion" y elegir "Ejecutar de todas formas". El actualizador valida las descargas con una firma propia (minisign), que no es firma de Authenticode.
 
 Para reproductores web, descomprimir `noxglow-bridge-*.zip` y cargarlo en `chrome://extensions` con el modo desarrollador. Grabar video de la letra funciona mejor con [ffmpeg](https://ffmpeg.org) instalado (`winget install ffmpeg`).
 
@@ -51,7 +55,7 @@ Para colaborar, leer [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Code signing policy
 
-Los instaladores de Windows no tienen firma de Authenticode por ahora. El flujo queda preparado para firmar con [SignPath.io](https://about.signpath.io) y [SignPath Foundation](https://signpath.org) si la solicitud se aprueba. Roles, qué se firmaría y política de privacidad en [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md).
+Los instaladores de Windows salen sin firma de Authenticode. El flujo queda preparado para firmar con [SignPath.io](https://about.signpath.io) y [SignPath Foundation](https://signpath.org) si la solicitud se aprueba. Roles, que se firmaria, opciones para firmar mas adelante y politica de privacidad en [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md).
 
 ## Licencia
 

@@ -11,6 +11,7 @@ export interface SetupInfo {
   path: string;
   bytes: number;
   installed: boolean;
+  auto: boolean;
 }
 
 declare global {
@@ -26,6 +27,7 @@ export const info: SetupInfo = window.noxSetupInfo ?? {
   path: "%LOCALAPPDATA%\\Noxglow",
   bytes: 36_000_000,
   installed: false,
+  auto: false,
 };
 
 function rehearse(): void {

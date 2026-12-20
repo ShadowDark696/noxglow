@@ -1,4 +1,4 @@
-const es = {
+export const es = {
   eyebrow: "Instalador",
   versionLabel: "versión",
   tagline: "Luz, letras y reproductor para tu escritorio.",
@@ -24,9 +24,10 @@ const es = {
   retry: "Reintentar",
   minimize: "Minimizar",
   size: "MB",
+  language: "Idioma",
 };
 
-const en: typeof es = {
+export const en: typeof es = {
   eyebrow: "Installer",
   versionLabel: "version",
   tagline: "Light, lyrics and a player for your desktop.",
@@ -52,6 +53,5 @@ const en: typeof es = {
   retry: "Try again",
   minimize: "Minimize",
   size: "MB",
+  language: "Language",
 };
-
-export const text = navigator.language.toLowerCase().startsWith("es") ? es : en;
