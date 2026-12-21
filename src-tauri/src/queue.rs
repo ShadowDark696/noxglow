@@ -181,6 +181,14 @@ impl Queue {
         true
     }
 
+    pub fn remove_id(&mut self, id: &str) -> bool {
+        let items = self.items.len();
+        let pinned = self.pinned.len();
+        self.items.retain(|track| track.id != id);
+        self.pinned.retain(|track| track.id != id);
+        self.items.len() != items || self.pinned.len() != pinned
+    }
+
     pub fn snapshot(&self) -> Vec<Track> {
         self.items.clone()
     }
@@ -426,6 +434,20 @@ mod tests {
     fn remove_rejects_out_of_range() {
         let mut queue = queue(&["a"]);
         assert!(queue.remove(2).is_err());
+    }
+
+    #[test]
+    fn removing_a_played_track_drops_only_the_pending_copy() {
+        let mut queue = queue(&["a", "b"]);
+        queue.add(track("x"), false);
+        assert!(queue.remove_id("x"));
+        assert_eq!(ids(&queue.snapshot()), ["a", "b"]);
+        assert_eq!(ids(&queue.pinned_in_order()), Vec::<&str>::new());
+        assert!(queue.remove_id("a"));
+        assert_eq!(ids(&queue.snapshot()), ["b"]);
+        queue.cycle();
+        assert_eq!(ids(&queue.snapshot()), ["a", "b"]);
+        assert!(!queue.remove_id("missing"));
     }
 
     #[test]

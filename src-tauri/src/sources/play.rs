@@ -72,8 +72,14 @@ fn play_local(
             return Err(error);
         }
     };
-    if let Ok(mut queue) = state.queue.lock() {
+    let next_items = if let Ok(mut queue) = state.queue.lock() {
         queue.mark_playing(track);
+        queue.remove_id(&track.id).then(|| queue.snapshot())
+    } else {
+        None
+    };
+    if let Some(items) = next_items {
+        events::emit(app, Event::UpNext(items));
     }
     state
         .local_active

@@ -16,7 +16,15 @@
   const entries = $derived(nowPlaying.track ? [nowPlaying.track, ...library.upNext] : library.upNext);
   const chosen = $derived(settingsState.current?.source ?? "auto");
   const source = $derived(sourceName(chosen === "auto" ? (nowPlaying.track?.source ?? "auto") : chosen));
-  const mosaic = $derived(entries.slice(0, 4));
+  const rows = $derived.by(() => {
+    const seenIds: string[] = [];
+    return entries.map((track, index) => {
+      const seen = seenIds.filter((id) => id === track.id).length;
+      seenIds.push(track.id);
+      return { track, index, key: seen === 0 ? track.id : `${track.id}#${seen}` };
+    });
+  });
+  const mosaic = $derived(rows.slice(0, 4));
   const base = $derived(nowPlaying.track ? 1 : 0);
   let dragFrom = $state<number | null>(null);
   let dragTo = $state<number | null>(null);
@@ -75,8 +83,8 @@
 <aside class="up-next">
   <header>
     <div class="mosaic">
-      {#each mosaic as track (track.id)}
-        <Cover url={track.artworkUrl} title={track.title} size={scaled(19)} radius={0} />
+      {#each mosaic as row (row.key)}
+        <Cover url={row.track.artworkUrl} title={row.track.title} size={scaled(19)} radius={0} />
       {/each}
     </div>
     <div class="titles">
@@ -86,11 +94,13 @@
       <span>{source ? t("upNextOn", { name: source }) : t("upNext")}</span>
     </div>
   </header>
-  {#if entries.length === 0}
+  {#if rows.length === 0}
     <p class="hint">{t("emptyHint")}</p>
   {/if}
   <ul>
-    {#each entries as track, index (track.id)}
+    {#each rows as row (row.key)}
+      {@const track = row.track}
+      {@const index = row.index}
       <li
         animate:flip={{ duration: 520, easing: springy }}
         out:popOut
