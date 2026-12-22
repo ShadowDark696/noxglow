@@ -1,33 +1,33 @@
-Noxglow 0.1.7: instalador nuevo, carpetas que se actualizan solas y paquetes de macOS y Linux.
+Noxglow 0.1.7: new installer, folders that keep themselves up to date, and macOS and Linux packages.
 
-## Nuevo
+## New
 
-- Instalador de Windows rediseñado, en español o inglés según el idioma del sistema.
-- Las carpetas de música se vigilan: lo que agregas, renombras o borras aparece en la biblioteca sin volver a escanear.
-- Abre un archivo de audio con Noxglow y suena.
-- Ajustes: idioma de la app e iniciar con Windows.
-- Reproduce ALAC (`.m4a` sin pérdida).
+- Redesigned Windows installer, in English or Spanish depending on your system.
+- Music folders are watched: songs you add, rename or delete show up in the library without scanning again.
+- Open an audio file with Noxglow and it plays.
+- Settings: app language and start with Windows.
+- Plays ALAC (lossless `.m4a`).
 
-## Arreglos
+## Fixed
 
-- Al terminar una canción local, la app pasa a la siguiente también con el fundido en 0. Con Repetir una repite la misma y con Repetir todo da la vuelta a la cola.
-- Los archivos dañados se saltan en vez de parar la cola.
-- La luz de borde y el fondo ya no se quedan congelados.
-- Las letras `.lrc` en ANSI o UTF-16 se leen bien, y las gigantes ya no traban la app.
+- When a local song ends, the app moves on to the next one even with crossfade at 0. Repeat one repeats it, and Repeat all goes back to the start of the queue.
+- Damaged files are skipped instead of stopping the queue.
+- The edge light and the wallpaper no longer freeze.
+- `.lrc` lyrics saved as ANSI or UTF-16 read correctly, and huge ones no longer choke the app.
 
-## macOS y Linux
+## macOS and Linux
 
-- Paquetes de macOS (`.dmg`, Apple Silicon) y de Linux (`.deb`, `.rpm` y `.AppImage`). Se generan en CI y tienen menos pruebas manuales que Windows.
-- La luz de borde captura el audio con ScreenCaptureKit en macOS (pide permiso de Grabación de pantalla) y con PipeWire o PulseAudio en Linux.
+- Packages for macOS (`.dmg`, Apple Silicon) and Linux (`.deb`, `.rpm` and `.AppImage`). They are built in CI and have had less hands-on testing than Windows.
+- The edge light listens through ScreenCaptureKit on macOS (it asks for Screen Recording permission) and through PipeWire or PulseAudio on Linux.
 
-## Al instalar en Windows
+## Installing on Windows
 
-- Descarga `Noxglow_x.y.z_x64-installer.exe`. `-setup.exe` es el mismo archivo y existe para el actualizador.
-- No tiene firma de Authenticode: SmartScreen puede avisar "Windows protegió tu PC"; entra en "Más información" y elige "Ejecutar de todas formas".
-- Si una versión anterior no encuentra esta actualización, instálala a mano una vez.
+- Download `Noxglow_x.y.z_x64-installer.exe`. `-setup.exe` is the same file and exists for the updater.
+- It has no Authenticode signature, so SmartScreen may say "Windows protected your PC". Click "More info", then "Run anyway".
+- If an older version does not find this update, install it by hand once.
 
-## Conocido
+## Known
 
-- Grabar el video de la letra necesita ffmpeg instalado; la app avisa si falta.
+- Recording the lyrics video needs ffmpeg installed; the app tells you if it is missing.
 
 [Code signing policy](https://github.com/ShadowDark696/noxglow/blob/master/CODE_SIGNING_POLICY.md)
