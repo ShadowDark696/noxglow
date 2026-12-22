@@ -11,10 +11,40 @@
   let { title, hint, checked, onchange }: Props = $props();
 </script>
 
-<div class="set-row">
-  <span class="set-title">
-    {title}
-    <small>{hint}</small>
-  </span>
+<div class="block">
+  <div class="text">
+    <b>{title}</b>
+    <p>{hint}</p>
+  </div>
   <Switch {checked} label={title} {onchange} />
 </div>
+
+<style>
+  .block {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 14px 16px;
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.05);
+  }
+
+  .text {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  b {
+    font-size: 13.5px;
+    font-weight: 650;
+  }
+
+  p {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.5;
+    color: rgba(255, 255, 255, 0.62);
+  }
+</style>

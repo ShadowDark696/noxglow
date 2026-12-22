@@ -135,7 +135,7 @@
           <i class="words">you spin me right round</i>
         {/if}
       </span>
-      <span class="set-pick">{option.label}</span>
+      <span class="name">{option.label}</span>
     </button>
   {/each}
 </div>
@@ -144,7 +144,7 @@
   .grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
-    gap: 14px;
+    gap: 10px;
   }
 
   .tile {
@@ -153,22 +153,31 @@
     gap: 8px;
     padding: 0 0 6px;
     border: 0;
-    border-radius: 5px;
+    border-radius: 12px;
     background: none;
     color: rgba(255, 255, 255, 0.7);
     font: inherit;
     cursor: pointer;
     animation: tile-in 480ms var(--ease-out) both;
     animation-delay: calc(min(var(--i), 18) * 18ms);
+    transition:
+      transform 320ms cubic-bezier(0.34, 1.5, 0.5, 1),
+      color 220ms var(--ease-out);
   }
 
-  .tile:not(.active, :hover, :focus-visible) .screen {
-    opacity: 0.66;
+  .tile:hover {
+    transform: translateY(-3px);
+    color: #fff;
   }
 
   .tile:focus-visible {
     outline: 2px solid var(--hue);
     outline-offset: 2px;
+  }
+
+  .tile.active .name {
+    background: oklch(from var(--np-accent) 0.82 max(c, 0.12) h);
+    color: #0b0b0f;
   }
 
   .tile:not(:hover, :focus-visible, .active) .screen,
@@ -183,14 +192,26 @@
     }
   }
 
+  .name {
+    font-size: 12px;
+    font-weight: 600;
+    text-align: center;
+    letter-spacing: -0.01em;
+    justify-self: center;
+    padding: 3px 10px;
+    border-radius: 999px;
+    transition:
+      background 220ms var(--ease-out),
+      color 220ms var(--ease-out);
+  }
+
   .screen {
     --glow: var(--hue);
     position: relative;
     display: block;
     aspect-ratio: 16 / 10;
     overflow: hidden;
-    border-radius: 5px;
-    transition: opacity 240ms var(--ease-out);
+    border-radius: 12px;
     background: radial-gradient(120% 90% at 50% 120%, #1a1a22, #08080b);
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
   }
@@ -261,7 +282,7 @@
     border-radius: 3px;
     background: linear-gradient(90deg, transparent, var(--glow));
     box-shadow: 0 0 8px var(--glow);
-    offset-path: inset(1px round 4px);
+    offset-path: inset(1px round 9px);
     offset-rotate: auto;
     animation: orbit 2.6s linear infinite;
   }

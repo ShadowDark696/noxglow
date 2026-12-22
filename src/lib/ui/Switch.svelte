@@ -1,6 +1,4 @@
 <script lang="ts">
-  import "@/styles/moon.css";
-
   interface Props {
     checked: boolean;
     label: string;
@@ -11,7 +9,6 @@
 </script>
 
 <button
-  type="button"
   class="switch"
   class:on={checked}
   role="switch"
@@ -19,56 +16,73 @@
   aria-label={label}
   onclick={() => onchange(!checked)}
 >
-  <span class="moon" style:--phase={checked ? 1 : 0}></span>
+  <span class="knob"></span>
 </button>
 
 <style>
   .switch {
+    --w: 46px;
+    --h: 26px;
+    --pad: 3px;
+    --knob: calc(var(--h) - var(--pad) * 2);
     position: relative;
     flex: none;
-    width: 48px;
-    height: 30px;
+    width: var(--w);
+    height: var(--h);
     padding: 0;
     border: 0;
-    background: none;
+    border-radius: var(--radius-pill);
+    background: rgba(255, 255, 255, 0.1);
+    box-shadow:
+      inset 0 1px 2px rgba(0, 0, 0, 0.45),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.1);
     cursor: pointer;
-  }
-
-  .switch::before {
-    position: absolute;
-    top: 14px;
-    right: 6px;
-    left: 6px;
-    height: 2px;
-    border-radius: 1px;
-    background: rgba(232, 228, 242, 0.2);
-    content: "";
-  }
-
-  .switch.on::before {
-    background: linear-gradient(90deg, rgba(232, 228, 242, 0.12), var(--moon-deep));
-  }
-
-  .moon {
-    position: absolute;
-    top: 6px;
-    left: 2px;
     transition:
-      left 480ms cubic-bezier(0.4, 0, 0.1, 1),
-      box-shadow 480ms var(--ease-out);
+      background 320ms var(--ease-out),
+      box-shadow 320ms var(--ease-out);
   }
 
-  .on .moon {
-    left: 28px;
+  .switch.on {
+    background: linear-gradient(
+      100deg,
+      oklch(from var(--np-accent) 0.72 max(c, 0.14) h),
+      oklch(from var(--np-accent) 0.84 max(c, 0.12) calc(h + 30))
+    );
+    box-shadow:
+      inset 0 1px 1px rgba(255, 255, 255, 0.45),
+      0 0 18px oklch(from var(--np-accent) 0.75 max(c, 0.14) h / 0.45);
   }
 
-  .switch:hover .moon {
-    --moon-ring: rgba(255, 255, 255, 0.7);
+  .knob {
+    position: absolute;
+    top: var(--pad);
+    left: var(--pad);
+    width: var(--knob);
+    height: var(--knob);
+    border-radius: var(--radius-pill);
+    background: radial-gradient(circle at 35% 30%, #fff, #e9ecf2 60%, #c9ced8);
+    box-shadow:
+      0 2px 6px rgba(0, 0, 0, 0.4),
+      inset 0 -1px 1px rgba(0, 0, 0, 0.15);
+    transition:
+      left 420ms cubic-bezier(0.34, 1.5, 0.5, 1),
+      width 220ms var(--ease-out);
+  }
+
+  .switch.on .knob {
+    left: calc(var(--w) - var(--knob) - var(--pad));
+  }
+
+  .switch:active .knob {
+    width: calc(var(--knob) + 8px);
+  }
+
+  .switch.on:active .knob {
+    left: calc(var(--w) - var(--knob) - var(--pad) - 8px);
   }
 
   .switch:focus-visible {
-    border-radius: 6px;
-    outline: 1.5px solid var(--moon-lit);
-    outline-offset: 2px;
+    outline: 2px solid oklch(from var(--np-accent) 0.8 max(c, 0.12) h);
+    outline-offset: 3px;
   }
 </style>

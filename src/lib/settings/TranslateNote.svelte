@@ -41,8 +41,8 @@
 </script>
 
 {#if chosen}
-  <div class="set-block">
-    <label class="set-field">
+  <div class="service">
+    <label>
       <span>{t("translateEndpoint")}</span>
       <input
         type="url"
@@ -52,27 +52,89 @@
       />
     </label>
     <form onsubmit={(event) => (event.preventDefault(), saveKey())}>
-      <label class="set-field">
+      <label>
         <span>{t("translateKey")}</span>
         <input type="password" bind:value={key} autocomplete="off" placeholder={t("translateKeyHint")} />
       </label>
-      <button type="submit" class="set-button" disabled={!key.trim()}>{t("save")}</button>
+      <button type="submit" disabled={!key.trim()}>{t("save")}</button>
     </form>
     {#if saved}
-      <p class="set-note good">{t("translateKeySaved")}</p>
+      <p class="ok">{t("translateKeySaved")}</p>
     {/if}
     {#if !ready}
-      <p class="set-note bad">{t("translateNeedsService")}</p>
+      <p class="note">{t("translateNeedsService")}</p>
     {:else}
-      <p class="set-note good">{t("translateReady")}</p>
+      <p class="ok">{t("translateReady")}</p>
     {/if}
   </div>
 {/if}
 
 <style>
+  .service {
+    display: grid;
+    gap: 8px;
+    margin: 4px 0 0;
+  }
+
+  label {
+    display: grid;
+    flex: 1;
+    gap: 4px;
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.7);
+  }
+
   form {
     display: flex;
     gap: 8px;
     align-items: end;
+  }
+
+  input {
+    padding: 8px 12px;
+    border: 0;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.08);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+    color: #fff;
+    font: inherit;
+    font-size: 13px;
+  }
+
+  button {
+    padding: 8px 14px;
+    border: 0;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.14);
+    color: inherit;
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+  }
+
+  button:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+
+  .note,
+  .ok {
+    margin: 0;
+    padding: 10px 14px;
+    border-radius: 14px;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  .note {
+    background: rgba(255, 200, 120, 0.1);
+    box-shadow: inset 0 0 0 1px rgba(255, 200, 120, 0.18);
+    color: rgba(255, 232, 200, 0.85);
+  }
+
+  .ok {
+    background: rgba(120, 255, 180, 0.08);
+    box-shadow: inset 0 0 0 1px rgba(120, 255, 180, 0.16);
+    color: rgba(210, 255, 225, 0.85);
   }
 </style>

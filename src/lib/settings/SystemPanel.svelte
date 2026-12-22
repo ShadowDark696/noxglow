@@ -2,12 +2,8 @@
   import { onMount } from "svelte";
   import { chooseLanguage, locale, t, type Language } from "@/lib/i18n/index.svelte";
   import { readAutostart, writeAutostart } from "@/lib/ipc/autostart";
-  import { openLogs } from "@/lib/ipc/client";
   import Segmented from "@/lib/ui/Segmented.svelte";
-  import ShortcutsPanel from "./ShortcutsPanel.svelte";
-  import StoragePanel from "./StoragePanel.svelte";
   import SwitchBlock from "./SwitchBlock.svelte";
-  import UpdateButton from "./UpdateButton.svelte";
 
   let startsWithSystem = $state(false);
   let hasFailed = $state(false);
@@ -32,8 +28,8 @@
   }
 </script>
 
-<div class="set-row">
-  <span class="set-title">{t("language")}</span>
+<div class="block">
+  <b>{t("language")}</b>
   <Segmented
     options={languages}
     value={locale.choice}
@@ -43,14 +39,24 @@
 </div>
 <SwitchBlock
   title={t("autostart")}
-  hint={t("autostartHint")}
+  hint={hasFailed ? t("autostartFailed") : t("autostartHint")}
   checked={startsWithSystem}
   onchange={setAutostart}
 />
-{#if hasFailed}
-  <p class="set-note bad">{t("autostartFailed")}</p>
-{/if}
-<UpdateButton />
-<ShortcutsPanel />
-<StoragePanel />
-<button type="button" class="set-button" onclick={() => openLogs()}>{t("openLogs")}</button>
+
+<style>
+  .block {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 14px 16px;
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.05);
+  }
+
+  b {
+    font-size: 13.5px;
+    font-weight: 650;
+  }
+</style>

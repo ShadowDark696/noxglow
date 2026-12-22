@@ -78,8 +78,8 @@
     display: grid;
     aspect-ratio: 16 / 10;
     overflow: hidden;
-    border: 1.5px solid transparent;
-    border-radius: 5px;
+    border: 2px solid transparent;
+    border-radius: 12px;
     background: rgba(255, 255, 255, 0.08);
     color: inherit;
     font: inherit;
@@ -89,7 +89,7 @@
   }
 
   .tile.on {
-    border-color: var(--moon-lit);
+    border-color: #fff;
   }
 
   .pick {
@@ -128,7 +128,7 @@
     width: 20px;
     height: 20px;
     border: 0;
-    border-radius: 4px;
+    border-radius: 999px;
     background: rgba(0, 0, 0, 0.6);
     color: #fff;
     font-size: 14px;

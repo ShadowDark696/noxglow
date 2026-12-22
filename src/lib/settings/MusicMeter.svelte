@@ -56,6 +56,7 @@
 </script>
 
 <div class="meter" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={BARS} aria-valuenow={lit}>
+  <span class="caption">{label}</span>
   <div class="bars">
     {#each colors as color, index (index)}
       <i style:background={index < lit ? color : null}></i>
@@ -65,8 +66,18 @@
 
 <style>
   .meter {
-    flex: none;
-    width: 242px;
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    padding: 4px 18px;
+  }
+
+  .caption {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.5);
   }
 
   .bars {
@@ -77,8 +88,8 @@
 
   i {
     flex: 1;
-    height: 12px;
-    border-radius: 1px;
+    height: 10px;
+    border-radius: 3px;
     background: rgba(255, 255, 255, 0.08);
     transition: background 90ms linear;
   }

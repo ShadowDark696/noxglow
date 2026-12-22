@@ -82,20 +82,20 @@
   }
 </script>
 
-<div class="set-line apart top">
-  <h3 class="set-head">{t("party")}</h3>
-  <span class="set-state" class:on={link.state === "online"}>{stateLabel}</span>
-</div>
-<div class="set-block">
-  <p class="set-note">{t("partyHint")}</p>
+<div class="block">
+  <div class="head">
+    <span class="caption">{t("party")}</span>
+    <span class="state" class:on={link.state === "online"}>{stateLabel}</span>
+  </div>
+  <p class="hint">{t("partyHint")}</p>
   <Segmented
     options={modes}
     value={mode}
     label={t("party")}
     onchange={(value) => save({ mode: value as GuestMode })}
   />
-  <p class="set-note">{modeHint}</p>
-  <div class="set-line apart limit">
+  <p class="hint">{modeHint}</p>
+  <div class="limit">
     <span>{t("partyLimit")}</span>
     <div class="stepper">
       <button type="button" aria-label="-" disabled={limit <= MIN_LIMIT} onclick={() => step(-1)}>−</button>
@@ -105,16 +105,17 @@
   </div>
   {#if link.url}
     <div class="link">
+      <span class="dot" aria-hidden="true"></span>
       <span class="url" title={link.url}>{link.url}</span>
-      <button type="button" class="set-button strong" onclick={copy}>
+      <button type="button" class="copy" class:done={copied} onclick={copy}>
         {copied ? t("linkCopied") : t("copyLink")}
       </button>
     </div>
   {/if}
   <button
     type="button"
-    class="set-button"
-    class:strong={!isOpen}
+    class="primary"
+    class:stop={isOpen}
     disabled={link.state === "starting"}
     onclick={toggle}
   >
@@ -125,74 +126,193 @@
         : t("partyStart")}
   </button>
   {#if link.state === "failed" && link.message}
-    <p class="set-note bad">{link.message}</p>
+    <p class="error">{link.message}</p>
   {/if}
-  <p class="set-note">{t("partyWarning")}</p>
+  <p class="warning">{t("partyWarning")}</p>
 </div>
 
 <style>
-  .top {
-    margin-top: 30px;
+  .block {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    margin-top: 12px;
+    padding: 14px 16px;
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.05);
   }
 
-  .top h3 {
+  .head,
+  .limit,
+  .link {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .caption {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.5);
+  }
+
+  .state {
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.1);
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .state.on {
+    background: oklch(from var(--np-accent) 0.7 max(c, 0.14) h / 0.5);
+    color: #fff;
+  }
+
+  .hint,
+  .warning,
+  .error {
     margin: 0;
+    font-size: 12px;
+    line-height: 1.5;
+    color: rgba(255, 255, 255, 0.62);
+  }
+
+  .warning {
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.48);
+  }
+
+  .error {
+    color: #ff8a94;
   }
 
   .limit {
-    font-size: 14px;
-    font-weight: 500;
+    font-size: 12.5px;
+    color: rgba(255, 255, 255, 0.78);
   }
 
   .stepper {
     display: flex;
-    gap: 6px;
+    gap: 10px;
     align-items: center;
   }
 
   .stepper b {
-    min-width: 24px;
-    font-variant-numeric: tabular-nums;
-    font-weight: 500;
+    min-width: 18px;
     text-align: center;
   }
 
-  .stepper button {
-    width: 30px;
-    height: 30px;
-    padding: 0;
+  button {
     border: 0;
-    background: none;
-    color: var(--ink-soft);
+    color: inherit;
     font: inherit;
-    font-size: 19px;
     cursor: pointer;
   }
 
-  .stepper button:hover:not(:disabled) {
-    color: #fff;
+  .stepper button {
+    width: 28px;
+    height: 28px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.1);
   }
 
-  .stepper button:disabled {
-    opacity: 0.35;
+  button:disabled {
+    opacity: 0.4;
     cursor: default;
   }
 
+  .primary {
+    justify-self: start;
+    height: 36px;
+    padding: 0 22px;
+    border-radius: 999px;
+    background: #fff;
+    color: #111116;
+    font-size: 13px;
+    font-weight: 700;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+    transition:
+      transform 360ms cubic-bezier(0.34, 1.6, 0.5, 1),
+      background 220ms var(--ease-out),
+      color 220ms var(--ease-out);
+  }
+
+  .primary:not(:disabled):hover {
+    transform: translateY(-1px) scale(1.03);
+  }
+
+  .primary:not(:disabled):active {
+    transform: scale(0.96);
+  }
+
+  .primary.stop {
+    background: rgba(255, 255, 255, 0.08);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+    color: rgba(255, 255, 255, 0.82);
+  }
+
+  .primary.stop:hover {
+    background: rgba(255, 90, 100, 0.16);
+    box-shadow: inset 0 0 0 1px rgba(255, 120, 130, 0.4);
+    color: #ffb3b9;
+  }
+
   .link {
-    display: flex;
-    gap: 14px;
-    align-items: center;
     min-width: 0;
+    padding: 6px 6px 6px 14px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.28);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  }
+
+  .dot {
+    flex: none;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: oklch(from var(--np-accent) 0.82 max(c, 0.16) h);
+    box-shadow: 0 0 10px oklch(from var(--np-accent) 0.82 max(c, 0.16) h);
+    animation: pulse 1.8s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    50% {
+      opacity: 0.35;
+    }
   }
 
   .url {
     flex: 1;
     min-width: 0;
     overflow: hidden;
-    color: var(--moon-lit);
-    font-size: 13px;
-    text-overflow: ellipsis;
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.82);
     white-space: nowrap;
+    text-overflow: ellipsis;
     user-select: all;
+  }
+
+  .copy {
+    flex: none;
+    height: 28px;
+    padding: 0 14px;
+    border-radius: 999px;
+    background: #fff;
+    color: #111116;
+    font-size: 12px;
+    font-weight: 700;
+    transition: transform 360ms cubic-bezier(0.34, 1.6, 0.5, 1);
+  }
+
+  .copy:active {
+    transform: scale(0.92);
+  }
+
+  .copy.done {
+    background: oklch(from var(--np-accent) 0.82 max(c, 0.14) h);
   }
 </style>

@@ -1,8 +1,8 @@
 <script lang="ts">
   import type { StorageUsage } from "@shared/contract";
   import { onMount } from "svelte";
-  import { t } from "@/lib/i18n/index.svelte";
   import { storageUsage } from "@/lib/ipc/client";
+  import { t } from "@/lib/i18n/index.svelte";
   import { formatBytes, totalBytes } from "./storageFormat";
 
   let usage = $state<StorageUsage | null>(null);
@@ -15,7 +15,7 @@
     { key: "logs", label: t("storageLogs"), bytes: usage?.logs ?? 0 },
     { key: "clips", label: t("storageClips"), bytes: usage?.clips ?? 0 },
   ]);
-  const sum = $derived(usage ? totalBytes(usage) : 0);
+  const total = $derived(usage ? formatBytes(totalBytes(usage)) : "...");
 
   async function refresh(): Promise<void> {
     if (isBusy) return;
@@ -29,47 +29,106 @@
   });
 </script>
 
-<h3 class="set-head">{t("storage")}</h3>
-<div class="set-block">
-  <div class="set-line apart">
-    <p class="set-note">{t("storageHint", { size: usage ? formatBytes(sum) : "..." })}</p>
-    <button type="button" class="set-button" disabled={isBusy} onclick={refresh}>{t("refresh")}</button>
+<div class="storage">
+  <div class="head">
+    <span class="title">
+      {t("storage")}
+      <small>{t("storageHint")}</small>
+    </span>
+    <button class="refresh" disabled={isBusy} onclick={refresh}>{t("refresh")}</button>
   </div>
-  <dl>
+  <div class="rows">
     {#each rows as row (row.key)}
-      <dt>{row.label}</dt>
-      <dd class="track"><i style:width="{sum ? Math.max(0.5, (row.bytes / sum) * 100) : 0}%"></i></dd>
-      <dd>{usage ? formatBytes(row.bytes) : "..."}</dd>
+      <div class="row">
+        <span>{row.label}</span>
+        <span class="size">{usage ? formatBytes(row.bytes) : "..."}</span>
+      </div>
     {/each}
-  </dl>
+    <div class="row total">
+      <span>{t("storageTotal")}</span>
+      <span class="size">{total}</span>
+    </div>
+  </div>
 </div>
 
 <style>
-  dl {
+  .storage {
     display: grid;
-    grid-template-columns: max-content 1fr max-content;
-    gap: 9px 18px;
+    gap: 10px;
+    padding: 14px 14px 16px 18px;
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.05);
+  }
+
+  .head {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-4);
+  }
+
+  .title {
+    display: grid;
+    flex: 1;
+    gap: 2px;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  .title small {
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.35;
+    color: rgba(255, 255, 255, 0.5);
+  }
+
+  .refresh {
+    flex: none;
+    padding: 7px 14px;
+    border: 0;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 200ms var(--ease-out);
+  }
+
+  .refresh:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.18);
+  }
+
+  .refresh:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+
+  .rows {
+    display: grid;
+    gap: 5px;
+    padding-top: 9px;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+  }
+
+  .row {
+    display: flex;
     align-items: center;
-    margin: 0;
-    color: var(--ink-soft);
-    font-size: 12.5px;
+    justify-content: space-between;
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.65);
   }
 
-  dd {
-    margin: 0;
+  .row.total {
+    margin-top: 3px;
+    padding-top: 7px;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.9);
+  }
+
+  .size {
     font-variant-numeric: tabular-nums;
-    text-align: right;
-  }
-
-  .track {
-    height: 2px;
-    background: var(--hairline);
-  }
-
-  i {
-    display: block;
-    height: 100%;
-    background: var(--moon-lit);
-    transition: width 620ms var(--ease-out);
   }
 </style>

@@ -3,7 +3,6 @@
   import { onMount } from "svelte";
   import { t } from "@/lib/i18n/index.svelte";
   import { bridgeSetup, extensionState, openExtensionFolder } from "@/lib/ipc/client";
-  import Segmented from "@/lib/ui/Segmented.svelte";
 
   const BROWSERS: { id: BridgeBrowser; name: string }[] = [
     { id: "chrome", name: "Chrome" },
@@ -54,30 +53,36 @@
   }
 </script>
 
-<div class="set-block notice">
-  <div class="set-line apart">
-    <h3 class="set-head">{t("browserExtension")}</h3>
+<div class="block">
+  <div class="head">
+    <span class="caption">{t("browserExtension")}</span>
     {#if setup}
-      <span class="set-state" class:on={setup.connected}>
+      <span class="state" class:on={setup.connected}>
         {setup.connected ? t("extensionConnected") : t("extensionDisconnected")}
       </span>
     {/if}
   </div>
   {#if setup?.connected}
-    {#if setup.version}<p class="set-note">v{setup.version}</p>{/if}
+    {#if setup.version}<p class="version">v{setup.version}</p>{/if}
   {:else}
-    <p class="set-note">{t("bridgeWhy")}</p>
-    <Segmented
-      options={BROWSERS.map((item) => ({ value: item.id, label: item.name }))}
-      value={browser}
-      label={t("bridgeBrowser")}
-      onchange={(value) => (browser = value as BridgeBrowser)}
-    />
-    <button type="button" class="set-button strong" onclick={() => void connect()}>
-      {t("bridgeConnect")}
-    </button>
+    <p class="hint">{t("bridgeWhy")}</p>
+    <div class="chips" role="radiogroup" aria-label={t("bridgeBrowser")}>
+      {#each BROWSERS as item (item.id)}
+        <button
+          type="button"
+          class="chip"
+          class:on={browser === item.id}
+          role="radio"
+          aria-checked={browser === item.id}
+          onclick={() => (browser = item.id)}
+        >
+          {item.name}
+        </button>
+      {/each}
+    </div>
+    <button type="button" class="action primary" onclick={() => void connect()}>{t("bridgeConnect")}</button>
     {#if failed}
-      <p class="set-note bad">{t("bridgeFailed")}</p>
+      <p class="hint warn">{t("bridgeFailed")}</p>
     {/if}
     {#if guide}
       <ol class="steps">
@@ -89,11 +94,11 @@
       </ol>
       <div class="path">
         <code>{guide.path}</code>
-        <button type="button" class="set-button" onclick={() => void copyPath()}>
+        <button type="button" class="action" onclick={() => void copyPath()}>
           {copied ? t("bridgeCopied") : t("bridgeCopy")}
         </button>
       </div>
-      <button type="button" class="set-button" onclick={() => openExtensionFolder()}>
+      <button type="button" class="action" onclick={() => openExtensionFolder()}>
         {t("openExtensionFolder")}
       </button>
     {/if}
@@ -101,13 +106,107 @@
 </div>
 
 <style>
+  .block {
+    display: grid;
+    gap: 8px;
+    padding: 14px 16px;
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.05);
+  }
+
+  .head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .caption {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.5);
+  }
+
+  .state {
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.1);
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .state.on {
+    background: oklch(from var(--np-accent) 0.7 max(c, 0.14) h / 0.5);
+    color: #fff;
+  }
+
+  .hint {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.5;
+    color: rgba(255, 255, 255, 0.62);
+  }
+
+  .version {
+    margin: 0;
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.45);
+  }
+
+  .action {
+    justify-self: start;
+    padding: 8px 14px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.06);
+    color: inherit;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+    transition: background 220ms var(--ease-out);
+  }
+
+  .action:hover {
+    background: rgba(255, 255, 255, 0.14);
+  }
+
+  .action.primary {
+    border-color: transparent;
+    background: oklch(from var(--np-accent) 0.62 max(c, 0.14) h / 0.55);
+    color: #fff;
+  }
+
+  .chips {
+    display: flex;
+    gap: 6px;
+  }
+
+  .chip {
+    padding: 6px 12px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 999px;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.7);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+  }
+
+  .chip.on {
+    background: rgba(255, 255, 255, 0.16);
+    color: #fff;
+  }
+
   .steps {
     display: grid;
     gap: 6px;
     margin: 0;
     padding-left: 20px;
-    font-size: 13px;
+    font-size: 12px;
     line-height: 1.5;
+    color: rgba(255, 255, 255, 0.78);
   }
 
   .path {
@@ -121,19 +220,14 @@
     min-width: 0;
     overflow: hidden;
     padding: 6px 10px;
-    border-radius: 4px;
+    border-radius: 10px;
     background: rgba(0, 0, 0, 0.3);
     font-size: 11px;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .set-head {
-    margin: 0;
-  }
-
-  :global(.set-row) + .notice {
-    margin-top: 18px;
-    border-top: 0;
+  .warn {
+    color: rgb(255, 170, 160);
   }
 </style>
