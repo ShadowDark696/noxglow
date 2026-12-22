@@ -24,3 +24,4 @@ AGENTS.md
 services/
 scripts/lyrics-moderate.mjs
 scripts/idle-usage.ps1
+/tests/
