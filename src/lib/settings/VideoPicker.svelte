@@ -27,7 +27,7 @@
   }
 
   function name(path: string): string {
-    return path.split(/[\/]/).pop() ?? path;
+    return path.split(/[\\/]/).pop() ?? path;
   }
 
   async function add() {
@@ -61,7 +61,7 @@
   {/each}
   <button type="button" class="tile add" disabled={isAdding} onclick={add}>
     <span class="plus">+</span>
-    <span>{isAdding ? "Pick a file in the window that opened" : t("addVideo")}</span>
+    <span>{isAdding ? t("pickVideoNow") : t("addVideo")}</span>
     <small>MP4, WebM, MOV</small>
   </button>
 </div>
@@ -78,8 +78,8 @@
     display: grid;
     aspect-ratio: 16 / 10;
     overflow: hidden;
-    border: 2px solid transparent;
-    border-radius: 12px;
+    border: 1.5px solid transparent;
+    border-radius: 5px;
     background: rgba(255, 255, 255, 0.08);
     color: inherit;
     font: inherit;
@@ -89,7 +89,7 @@
   }
 
   .tile.on {
-    border-color: #fff;
+    border-color: var(--moon-lit);
   }
 
   .pick {
@@ -128,7 +128,7 @@
     width: 20px;
     height: 20px;
     border: 0;
-    border-radius: 999px;
+    border-radius: 4px;
     background: rgba(0, 0, 0, 0.6);
     color: #fff;
     font-size: 14px;

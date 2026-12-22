@@ -1,30 +1,33 @@
 <script lang="ts">
-  import { glass } from "@/lib/glass/glassAction";
+  import "@fontsource/gloock/latin-400.css";
+  import "@fontsource/libre-franklin/latin-400.css";
+  import "@fontsource/libre-franklin/latin-500.css";
+  import "@/styles/moon.css";
+  import "./settings.css";
   import { onMount } from "svelte";
-  import { openLogs } from "@/lib/ipc/client";
+  import { glass } from "@/lib/glass/glassAction";
   import { t } from "@/lib/i18n/index.svelte";
-  import { say } from "./schemaEs";
   import PlaylistsPanel from "@/lib/player/PlaylistsPanel.svelte";
   import { autoSync, setAutoSync } from "@/lib/stores/autoSync.svelte";
   import { patchSettings, settingsState } from "@/lib/stores/settings.svelte";
   import { ui } from "@/lib/stores/ui.svelte";
-  import Icon, { type IconName } from "@/lib/ui/Icon.svelte";
+  import Icon from "@/lib/ui/Icon.svelte";
   import { slideSection } from "@/lib/ui/motion";
   import EdgePreview from "./EdgePreview.svelte";
   import ExtensionNotice from "./ExtensionNotice.svelte";
   import FieldRow from "./FieldRow.svelte";
+  import GeneralPanel from "./GeneralPanel.svelte";
   import IntegrationsPanel from "./IntegrationsPanel.svelte";
   import LocalFolders from "./LocalFolders.svelte";
-  import RemotePanel from "./RemotePanel.svelte";
-  import ShareEdgeToggle from "./ShareEdgeToggle.svelte";
-  import ShortcutsPanel from "./ShortcutsPanel.svelte";
-  import StickersPanel from "./StickersPanel.svelte";
-  import StoragePanel from "./StoragePanel.svelte";
-  import SwitchBlock from "./SwitchBlock.svelte";
+  import { BEND, layOut, orbitPath, ROW } from "./orbit";
   import ProviderOrder from "./ProviderOrder.svelte";
+  import RemotePanel from "./RemotePanel.svelte";
+  import { isAwake, sections, visibleFields, type Field, type SectionId } from "./schema";
+  import { say } from "./schemaEs";
+  import ShareEdgeToggle from "./ShareEdgeToggle.svelte";
+  import StickersPanel from "./StickersPanel.svelte";
+  import SwitchBlock from "./SwitchBlock.svelte";
   import TranslateNote from "./TranslateNote.svelte";
-  import UpdateButton from "./UpdateButton.svelte";
-  import { sections, type Field, type SectionId } from "./schema";
 
   interface Props {
     onclose?: () => void;
@@ -35,33 +38,29 @@
 
   const OFFSET_KEY = "noxglow.settingsOffset";
   const VISIBLE_EDGE = 80;
+  const orbit = layOut(sections.map((entry) => entry.block));
 
   let activeId = $state<SectionId>(sections.find((entry) => entry.id === ui.settingsSection)?.id ?? "light");
   let scroller = $state<HTMLDivElement>();
-  let goingDown = $state(true);
   let offset = $state(readOffset());
   let drag: { x: number; y: number } | null = null;
 
-  const section = $derived(sections.find((entry) => entry.id === activeId) ?? sections[0]!);
-  const shownFields = $derived(
-    section.fields.filter(
-      (field) => !field.when || (settingsState.current && field.when(settingsState.current)),
-    ),
-  );
   const slot = $derived(
     Math.max(
       0,
       sections.findIndex((entry) => entry.id === activeId),
     ),
   );
+  const section = $derived(sections[slot]!);
+  const settings = $derived(settingsState.current);
+  const isOn = $derived(settings ? isAwake(section, settings) : false);
+  const fields = $derived(settings ? visibleFields(section, settings) : []);
 
   function surface(node: HTMLElement) {
     if (!fill) return glass(node, { radius: 30, variant: "menu" });
   }
 
   function pick(id: SectionId): void {
-    const next = sections.findIndex((entry) => entry.id === id);
-    goingDown = next >= slot;
     activeId = id;
     ui.settingsSection = id;
     ui.settingsScroll = 0;
@@ -127,7 +126,10 @@
   role="dialog"
   aria-label={t("settings")}
 >
-  <nav class:down={goingDown} style:--slot={slot}>
+  {#if section.id === "light" && isOn && settings}
+    <EdgePreview settings={settings.edge} />
+  {/if}
+  <nav>
     <h1
       class:handle={!fill}
       onpointerdown={startDrag}
@@ -137,11 +139,28 @@
     >
       {t("settings")}
     </h1>
-    <div class="rail">
-      <span class="indicator" aria-hidden="true"></span>
-      {#each sections as entry (entry.id)}
-        <button class:active={entry.id === activeId} onclick={() => pick(entry.id)}>
-          <span class="glyph"><Icon name={entry.icon as IconName} size={16} /></span>
+    <div class="orbit" style:height="{orbit.height}px">
+      <svg width={BEND + 1} height={orbit.height} aria-hidden="true">
+        <path d={orbitPath(orbit.height)} />
+      </svg>
+      <span
+        class="traveller"
+        aria-hidden="true"
+        style:offset-path={`path("${orbitPath(orbit.height)}")`}
+        style:offset-distance="{orbit.stops[slot]!.travelled}%"
+      >
+        <span class="moon" style:--phase={slot / (sections.length - 1)}></span>
+      </span>
+      {#each sections as entry, index (entry.id)}
+        {@const stop = orbit.stops[index]!}
+        <button
+          type="button"
+          class:active={index === slot}
+          aria-current={index === slot ? "page" : undefined}
+          style:top="{stop.y - ROW / 2}px"
+          style:padding-left="{stop.x + 20}px"
+          onclick={() => pick(entry.id)}
+        >
           {t(entry.label)}
         </button>
       {/each}
@@ -157,14 +176,14 @@
       onpointercancel={endDrag}
     >
       {#key activeId}
-        <div class="title" in:slideSection>
+        <div in:slideSection>
           <h2>{t(section.label)}</h2>
           <p>{say(section.blurb)}</p>
         </div>
       {/key}
       {#if onclose}
-        <button class="close" aria-label={t("close")} onclick={onclose}>
-          <Icon name="close" size={15} />
+        <button type="button" class="close" aria-label={t("close")} onclick={onclose}>
+          <Icon name="close" size={16} />
         </button>
       {/if}
     </header>
@@ -175,10 +194,7 @@
     >
       {#key activeId}
         <div class="fields">
-          {#if section.id === "light" && settingsState.current}
-            <EdgePreview settings={settingsState.current.edge} />
-          {/if}
-          {#each shownFields as field, index (`${field.group}.${field.key}`)}
+          {#each fields as field, index (`${field.group}.${field.key}`)}
             <FieldRow
               {field}
               order={index}
@@ -186,38 +202,30 @@
               onchange={(value) => writeValue(field, value)}
             />
           {/each}
-          {#if section.id === "light"}
+          {#if section.id === "light" && isOn}
             <ShareEdgeToggle />
-          {/if}
-          {#if section.id === "performance"}
-            <button class="logs" onclick={() => openLogs()}>{t("openLogs")}</button>
-          {/if}
-          {#if section.id === "lyrics"}
+          {:else if section.id === "lyrics" && isOn}
+            <TranslateNote />
             <SwitchBlock
               title={t("lyricAutoSync")}
               hint={t("lyricAutoSyncHint")}
               checked={autoSync.on}
               onchange={setAutoSync}
             />
-            <TranslateNote />
             <ProviderOrder />
-          {/if}
-          {#if section.id === "playlists"}
-            <PlaylistsPanel embedded />
-          {/if}
-          {#if section.id === "integrations"}
-            <IntegrationsPanel />
-          {/if}
-          {#if section.id === "remote"}
-            <RemotePanel />
-          {/if}
-          {#if section.id === "extras"}
-            <LocalFolders />
+          {:else if section.id === "desktop"}
             <StickersPanel />
-            <ShortcutsPanel />
+          {:else if section.id === "sources"}
             <ExtensionNotice />
-            <StoragePanel />
-            <UpdateButton />
+            <LocalFolders />
+          {:else if section.id === "playlists"}
+            <PlaylistsPanel embedded />
+          {:else if section.id === "integrations"}
+            <IntegrationsPanel />
+          {:else if section.id === "remote"}
+            <RemotePanel />
+          {:else if section.id === "general"}
+            <GeneralPanel />
           {/if}
         </div>
       {/key}
@@ -227,147 +235,114 @@
 
 <style>
   .settings {
-    --item: 42px;
-    --gap: 4px;
+    position: relative;
     display: grid;
-    grid-template-columns: 214px 1fr;
+    grid-template-columns: 206px minmax(0, 1fr);
     width: min(900px, 92vw);
-    height: min(600px, 76vh);
+    height: min(640px, 82vh);
     overflow: hidden;
-    color: #fff;
   }
 
   .settings.fill {
     width: 100%;
     height: 100%;
-    background: linear-gradient(180deg, #100e17, rgba(16, 14, 23, 0.78) 140px);
+    background: linear-gradient(180deg, #100e17, rgba(16, 14, 23, 0.82) 140px);
   }
 
-  .fill nav {
-    background: none;
-    box-shadow: none;
+  nav,
+  section {
+    position: relative;
+    min-height: 0;
   }
 
   nav {
-    display: grid;
-    align-content: start;
-    gap: 18px;
-    padding: 26px 14px 26px 18px;
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.015));
-    box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.07);
+    padding: 34px 0 20px 34px;
+    overflow: hidden auto;
+    scrollbar-width: none;
   }
 
   h1 {
-    margin: 0;
-    padding-left: 12px;
-    font-size: 22px;
-    font-weight: 800;
-    letter-spacing: -0.03em;
-  }
-
-  .rail {
-    position: relative;
-    display: grid;
-    gap: var(--gap);
-  }
-
-  .indicator {
-    position: absolute;
-    top: calc(var(--slot) * (var(--item) + var(--gap)));
-    right: 0;
-    bottom: calc(100% - var(--slot) * (var(--item) + var(--gap)) - var(--item));
-    left: 0;
-    border-radius: 13px;
-    background: rgba(255, 255, 255, 0.11);
-    transition:
-      top 300ms var(--ease-out),
-      bottom 580ms cubic-bezier(0.34, 1.3, 0.5, 1);
-  }
-
-  nav.down .indicator {
-    transition:
-      top 580ms cubic-bezier(0.34, 1.3, 0.5, 1),
-      bottom 300ms var(--ease-out);
-  }
-
-  .rail button {
-    position: relative;
-    z-index: 1;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    height: var(--item);
-    padding: 0 14px;
-    border: 0;
-    border-radius: 13px;
-    background: transparent;
-    color: rgba(255, 255, 255, 0.64);
-    font: inherit;
-    font-size: 14px;
-    font-weight: 600;
-    text-align: left;
-    cursor: pointer;
-    transition:
-      color 240ms var(--ease-out),
-      transform 300ms cubic-bezier(0.34, 1.5, 0.5, 1);
-  }
-
-  .rail button:hover {
-    color: #fff;
-    transform: translateX(3px);
-  }
-
-  .rail button.active {
-    color: #fff;
-    transform: translateX(4px);
-  }
-
-  .glyph {
-    display: grid;
-    place-items: center;
-    width: 26px;
-    height: 26px;
-    border-radius: 9px;
-    background: rgba(255, 255, 255, 0.06);
-    transition:
-      background 260ms var(--ease-out),
-      color 260ms var(--ease-out),
-      transform 360ms cubic-bezier(0.34, 1.6, 0.5, 1);
-  }
-
-  .rail button:hover .glyph {
-    transform: rotate(-8deg) scale(1.08);
-  }
-
-  .rail button.active .glyph {
-    background: oklch(from var(--np-accent) 0.78 max(c, 0.14) h / 0.9);
-    color: #0b0b0f;
-  }
-
-  .title p {
-    margin: 4px 0 0;
+    margin: 0 0 24px;
+    color: var(--ink-soft);
     font-size: 13px;
-    color: rgba(255, 255, 255, 0.55);
+    font-weight: 500;
+  }
+
+  .orbit {
+    position: relative;
+  }
+
+  svg {
+    position: absolute;
+    overflow: visible;
+  }
+
+  path {
+    fill: none;
+    stroke: rgba(232, 228, 242, 0.16);
+  }
+
+  .traveller {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 1;
+    offset-rotate: 0deg;
+    transition: offset-distance 620ms cubic-bezier(0.4, 0, 0.1, 1);
+  }
+
+  .orbit button {
+    position: absolute;
+    right: 0;
+    left: 0;
+    height: 34px;
+    border: 0;
+    background: none;
+    color: var(--ink-soft);
+    font-family: var(--serif);
+    font-size: 17px;
+    line-height: 34px;
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color 240ms var(--ease-out);
+  }
+
+  .orbit button:hover,
+  .orbit button.active {
+    color: #fff;
+  }
+
+  .orbit button:focus-visible {
+    border-radius: 6px;
+    outline: 1.5px solid var(--moon-lit);
+    outline-offset: -3px;
   }
 
   section {
     display: grid;
-    grid-template-rows: auto 1fr;
-    min-height: 0;
+    grid-template-rows: auto minmax(0, 1fr);
   }
 
   header {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
-    padding: 24px 22px 10px 28px;
+    padding: 24px 30px 12px 26px;
   }
 
   h2 {
     margin: 0;
-    font-size: 26px;
-    font-weight: 800;
-    letter-spacing: -0.035em;
+    font-family: var(--serif);
+    font-size: 38px;
+    font-weight: 400;
+    line-height: 1.15;
+  }
+
+  header p {
+    margin: 4px 0 0;
+    color: var(--ink-soft);
+    font-size: 13.5px;
   }
 
   .handle {
@@ -385,39 +360,29 @@
     place-items: center;
     width: 32px;
     height: 32px;
+    padding: 0;
     border: 0;
-    border-radius: 50%;
-    background: rgba(255, 255, 255, 0.1);
-    box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.25);
-    color: inherit;
+    background: none;
+    color: var(--ink-soft);
     cursor: pointer;
-    transition:
-      transform 420ms cubic-bezier(0.34, 1.6, 0.5, 1),
-      background 220ms var(--ease-out);
+    transition: color 200ms var(--ease-out);
   }
 
   .close:hover {
-    background: rgba(255, 255, 255, 0.2);
-    transform: rotate(90deg) scale(1.08);
+    color: #fff;
   }
 
   .scroll {
     min-height: 0;
+    margin-right: 14px;
+    padding: 10px 10px 34px 26px;
     overflow-y: auto;
-    padding: 8px 18px 28px 28px;
-    -webkit-mask-image: linear-gradient(
-      to bottom,
-      transparent,
-      #000 14px,
-      #000 calc(100% - 28px),
-      transparent
-    );
-    mask-image: linear-gradient(to bottom, transparent, #000 14px, #000 calc(100% - 28px), transparent);
+    mask-image: linear-gradient(to bottom, transparent, #000 14px, #000 calc(100% - 30px), transparent);
     scrollbar-gutter: stable;
   }
 
   .scroll::-webkit-scrollbar {
-    width: 10px;
+    width: 8px;
   }
 
   .scroll::-webkit-scrollbar-track {
@@ -426,32 +391,11 @@
 
   .scroll::-webkit-scrollbar-thumb {
     border: 3px solid transparent;
-    border-radius: var(--radius-pill);
-    background: rgba(255, 255, 255, 0.16) padding-box;
+    border-radius: 4px;
+    background: rgba(232, 228, 242, 0.26) padding-box;
   }
 
   .scroll::-webkit-scrollbar-thumb:hover {
-    background: oklch(from var(--np-accent) 0.8 max(c, 0.12) h / 0.7) padding-box;
-  }
-
-  .logs {
-    justify-self: start;
-    margin-top: var(--space-2);
-    padding: 8px 14px;
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.06);
-    color: inherit;
-    font: inherit;
-    cursor: pointer;
-  }
-
-  .logs:hover {
-    background: rgba(255, 255, 255, 0.12);
-  }
-
-  .fields {
-    display: grid;
-    gap: 8px;
+    background: var(--moon-lit) padding-box;
   }
 </style>

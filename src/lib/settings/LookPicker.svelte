@@ -1,7 +1,6 @@
 <script lang="ts">
   import { t } from "@/lib/i18n/index.svelte";
   import { allLooks, AUTO_LOOK, findLook, letterLooks } from "@/lib/lyrics/looks/catalog";
-  import Icon from "@/lib/ui/Icon.svelte";
   import "@/lib/lyrics/looks.css";
   import "@/lib/lyrics/looks-video.css";
 
@@ -44,13 +43,9 @@
     onclick={() => onchange(AUTO_LOOK)}
   >
     <div class="preview">
-      <span class="auto-mark">AUTO</span>
-      <span class="auto-hint">{t("lookAutoHint")}</span>
+      <span class="auto-mark">{t("lookAutoHint")}</span>
     </div>
-    <span class="name">Auto</span>
-    {#if current === AUTO_LOOK}
-      <span class="badge"><Icon name="check" size={11} /></span>
-    {/if}
+    <span class="set-pick">{t("automatic")}</span>
   </button>
   {#each allLooks as look, order (look.id)}
     {@const byLetter = letterLooks.has(look.id)}
@@ -90,10 +85,7 @@
           {/each}
         </div>
       </div>
-      <span class="name">{look.name}</span>
-      {#if look.id === current}
-        <span class="badge"><Icon name="check" size={11} /></span>
-      {/if}
+      <span class="set-pick">{look.name}</span>
     </button>
   {/each}
 </div>
@@ -106,17 +98,10 @@
     }
   }
 
-  @keyframes badge-in {
-    from {
-      transform: scale(0) rotate(-90deg);
-    }
-  }
-
   .grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
-    gap: 10px;
-    padding: 2px 2px 10px;
+    gap: 14px;
   }
 
   .card {
@@ -125,7 +110,7 @@
     gap: 8px;
     padding: 0 0 6px;
     border: 0;
-    border-radius: 14px;
+    border-radius: 5px;
     background: none;
     color: inherit;
     font: inherit;
@@ -134,15 +119,15 @@
     contain-intrinsic-size: auto 120px;
     animation: card-in 480ms var(--ease-out) both;
     animation-delay: calc(min(var(--k, 0), 18) * 22ms);
-    transition: transform 360ms cubic-bezier(0.34, 1.5, 0.5, 1);
   }
 
-  .card:hover {
-    transform: translateY(-3px);
+  .card:not(.selected, :hover, :focus-visible) .preview {
+    opacity: 0.6;
   }
 
-  .card:active {
-    transform: scale(0.97);
+  .card:focus-visible {
+    outline: 1.5px solid var(--moon-lit);
+    outline-offset: 3px;
   }
 
   .preview {
@@ -151,7 +136,8 @@
     height: 78px;
     overflow: hidden;
     contain: layout paint;
-    border-radius: 14px;
+    border-radius: 5px;
+    transition: opacity 240ms var(--ease-out);
     background:
       radial-gradient(120% 90% at 50% 0%, rgba(255, 255, 255, 0.1), transparent 60%), rgba(0, 0, 0, 0.42);
     font-size: 15px;
@@ -178,15 +164,10 @@
   }
 
   .auto-mark {
-    font-size: 20px;
-    font-weight: 900;
-    letter-spacing: 0.18em;
-  }
-
-  .auto-hint {
-    font-size: 10px;
-    font-weight: 600;
-    color: rgba(255, 255, 255, 0.75);
+    padding: 0 14px;
+    font-family: var(--serif);
+    font-size: 17px;
+    line-height: 1.2;
   }
 
   .preview .lyric-line {
@@ -196,37 +177,5 @@
 
   .preview .look-word-block {
     font-size: 12px;
-  }
-
-  .name {
-    font-size: 12px;
-    font-weight: 650;
-    color: rgba(255, 255, 255, 0.78);
-    justify-self: center;
-    padding: 3px 10px;
-    border-radius: 999px;
-    transition:
-      background 220ms var(--ease-out),
-      color 220ms var(--ease-out);
-  }
-
-  .selected .name {
-    background: oklch(from var(--np-accent) 0.82 max(c, 0.12) h);
-    color: #0b0b0f;
-  }
-
-  .badge {
-    position: absolute;
-    top: 8px;
-    right: 8px;
-    display: grid;
-    place-items: center;
-    width: 20px;
-    height: 20px;
-    border-radius: 50%;
-    background: #fff;
-    color: #111116;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
-    animation: badge-in 420ms cubic-bezier(0.34, 1.6, 0.5, 1) both;
   }
 </style>

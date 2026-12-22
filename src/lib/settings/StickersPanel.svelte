@@ -57,9 +57,9 @@
   }
 </script>
 
-<div class="block">
-  <span class="caption">{t("stickers")}</span>
-  <p class="hint">{t("stickersEmpty")}</p>
+<h3 class="set-head">{t("stickers")}</h3>
+<div class="set-block">
+  <p class="set-note">{t("stickersEmpty")}</p>
   {#if stickers.items.length > 0}
     <div class="grid">
       {#each stickers.items as sticker (sticker.id)}
@@ -78,55 +78,34 @@
       {/each}
     </div>
   {/if}
-  <div class="controls">
+  <div class="set-line">
     <Dropdown
       options={spots.map((entry) => ({ value: entry.value, label: t(entry.key) }))}
       value={spot}
       label={t("stickerSpot")}
       onchange={(next) => (spot = spots.find((entry) => entry.value === next)?.value ?? "player")}
     />
-    <button type="button" class="action" disabled={isAdding} onclick={add}>
+    <button type="button" class="set-button" disabled={isAdding} onclick={add}>
       {isAdding ? t("working") : t("addSticker")}
     </button>
-    <button type="button" class="action" disabled={cutState === "busy"} onclick={cut}>
+    <button type="button" class="set-button" disabled={cutState === "busy"} onclick={cut}>
       {cutState === "busy" ? t("working") : t("cutSticker")}
     </button>
     {#if stickers.items.length > 0}
-      <button type="button" class="action" onclick={() => clearAllStickers()}>{t("clearStickers")}</button>
+      <button type="button" class="set-button" onclick={() => clearAllStickers()}>
+        {t("clearStickers")}
+      </button>
     {/if}
   </div>
   {#if cutPath}
-    <p class="hint">{t("cutStickerSaved", { path: cutPath })}</p>
+    <p class="set-note">{t("cutStickerSaved", { path: cutPath })}</p>
   {:else if cutState === "failed"}
-    <p class="hint">{t("cutStickerFailed")}</p>
+    <p class="set-note">{t("cutStickerFailed")}</p>
   {/if}
-  <p class="hint">{t("stickersHint")}</p>
+  <p class="set-note">{t("stickersHint")}</p>
 </div>
 
 <style>
-  .block {
-    display: grid;
-    gap: 8px;
-    padding: 14px 16px;
-    border-radius: 18px;
-    background: rgba(255, 255, 255, 0.05);
-  }
-
-  .caption {
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: rgba(255, 255, 255, 0.5);
-  }
-
-  .hint {
-    margin: 0;
-    font-size: 12px;
-    line-height: 1.5;
-    color: rgba(255, 255, 255, 0.62);
-  }
-
   .grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
@@ -139,8 +118,6 @@
     display: grid;
     aspect-ratio: 1;
     place-items: center;
-    border-radius: 14px;
-    background: rgba(255, 255, 255, 0.07);
   }
 
   .tile img {
@@ -153,9 +130,7 @@
     position: absolute;
     bottom: 4px;
     left: 6px;
-    font-size: 9px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font-size: 11px;
     color: rgba(255, 255, 255, 0.55);
   }
 
@@ -167,39 +142,11 @@
     height: 18px;
     padding: 0;
     border: 0;
-    border-radius: 50%;
+    border-radius: 4px;
     background: rgba(0, 0, 0, 0.55);
     color: #fff;
     font-size: 12px;
     line-height: 1;
     cursor: pointer;
-  }
-
-  .controls {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    align-items: center;
-  }
-
-  .action {
-    padding: 8px 14px;
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.06);
-    color: inherit;
-    font: inherit;
-    font-size: 13px;
-    cursor: pointer;
-    transition: background 220ms var(--ease-out);
-  }
-
-  .action:hover {
-    background: rgba(255, 255, 255, 0.14);
-  }
-
-  .action:disabled {
-    opacity: 0.55;
-    cursor: default;
   }
 </style>

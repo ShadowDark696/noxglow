@@ -123,6 +123,8 @@
   .host.below.above > :global(*) {
     max-height: 100%;
     overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
     background-color: rgb(8 8 12 / 0.78);
     border-radius: 28px;
   }

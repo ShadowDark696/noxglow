@@ -122,7 +122,7 @@
     style:width="{place.width}px"
     use:portal
     use:closeOutside
-    use:glass={{ radius: 16, variant: "menu" }}
+    use:glass={{ radius: 10, variant: "menu" }}
     in:popIn={{ y: place.isAbove ? 8 : -8, origin: place.isAbove ? "bottom center" : "top center" }}
     out:popOut
     onkeydown={onKey}
@@ -151,31 +151,21 @@
     align-items: center;
     gap: 10px;
     min-width: 132px;
-    height: 36px;
-    padding: 0 12px 0 16px;
+    height: 34px;
+    padding: 0;
     border: 0;
-    border-radius: 999px;
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.06));
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.28),
-      inset 0 0 0 1px rgba(255, 255, 255, 0.1),
-      0 6px 16px -8px rgba(0, 0, 0, 0.6);
+    border-bottom: 1px solid rgba(232, 228, 242, 0.28);
+    background: none;
     color: #fff;
     font: inherit;
-    font-size: 13px;
-    font-weight: 650;
+    font-size: 13.5px;
+    font-weight: 500;
     cursor: pointer;
-    transition:
-      background 220ms var(--ease-out),
-      transform 300ms cubic-bezier(0.34, 1.5, 0.5, 1);
+    transition: border-color 220ms var(--ease-out);
   }
 
   .trigger:hover {
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.09));
-  }
-
-  .trigger:active {
-    transform: scale(0.97);
+    border-color: #fff;
   }
 
   .trigger:focus-visible {
@@ -220,7 +210,7 @@
     height: 34px;
     padding: 0 12px;
     border: 0;
-    border-radius: 10px;
+    border-radius: 5px;
     background: transparent;
     color: rgba(255, 255, 255, 0.82);
     font: inherit;

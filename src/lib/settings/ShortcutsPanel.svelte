@@ -80,9 +80,9 @@
         part
           .replace(/^Key(\w)$/, "$1")
           .replace(/^Digit(\d)$/, "$1")
-          .replace(/^MediaPlayPause$/, "Play/Pause")
-          .replace(/^MediaTrackNext$/, "Next track")
-          .replace(/^MediaTrackPrevious$/, "Previous track")
+          .replace(/^MediaPlayPause$/, t("keyPlayPause"))
+          .replace(/^MediaTrackNext$/, t("keyNext"))
+          .replace(/^MediaTrackPrevious$/, t("keyPrevious"))
           .replace(/^Control$/, "Ctrl")
           .replace(/^Super$/, "Win"),
       )
@@ -96,9 +96,9 @@
   }
 </script>
 
-<div class="block">
-  <span class="caption">{t("shortcuts")}</span>
-  <p class="hint">{t("shortcutsHint")}</p>
+<h3 class="set-head">{t("shortcuts")}</h3>
+<div class="set-block">
+  <p class="set-note">{t("shortcutsHint")}</p>
   {#each rows as row (row.action)}
     <div class="row">
       <span class="name">{t(row.key)}</span>
@@ -120,42 +120,12 @@
     </div>
   {/each}
   {#if warning}
-    <p class="warning">{warning}</p>
+    <p class="set-note bad">{warning}</p>
   {/if}
-  <div class="controls">
-    <button type="button" class="action" onclick={reset}>{t("shortcutsReset")}</button>
-  </div>
+  <button type="button" class="set-button" onclick={reset}>{t("shortcutsReset")}</button>
 </div>
 
 <style>
-  .block {
-    display: grid;
-    gap: 8px;
-    padding: 14px 16px;
-    border-radius: 18px;
-    background: rgba(255, 255, 255, 0.05);
-  }
-
-  .caption {
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: rgba(255, 255, 255, 0.5);
-  }
-
-  .hint,
-  .warning {
-    margin: 0;
-    font-size: 12px;
-    line-height: 1.5;
-    color: rgba(255, 255, 255, 0.62);
-  }
-
-  .warning {
-    color: #ffb4a8;
-  }
-
   .row {
     display: flex;
     align-items: center;
@@ -164,15 +134,16 @@
   }
 
   .name {
-    font-size: 13px;
+    font-size: 13.5px;
   }
 
   .combo {
     min-width: 150px;
     padding: 7px 12px;
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    border-radius: 10px;
-    background: rgba(255, 255, 255, 0.06);
+    border: 0;
+    border-bottom: 2px solid rgba(232, 228, 242, 0.24);
+    border-radius: 5px;
+    background: rgba(232, 228, 242, 0.08);
     color: inherit;
     font: inherit;
     font-size: 12px;
@@ -188,28 +159,6 @@
   }
 
   .combo.listening {
-    border-color: rgba(255, 255, 255, 0.55);
-    background: rgba(255, 255, 255, 0.16);
-  }
-
-  .controls {
-    display: flex;
-    gap: 8px;
-  }
-
-  .action {
-    padding: 8px 14px;
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.06);
-    color: inherit;
-    font: inherit;
-    font-size: 13px;
-    cursor: pointer;
-    transition: background 220ms var(--ease-out);
-  }
-
-  .action:hover {
-    background: rgba(255, 255, 255, 0.14);
+    border-color: var(--moon-lit);
   }
 </style>

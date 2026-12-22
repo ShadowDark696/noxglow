@@ -21,7 +21,6 @@
 </script>
 
 <div class="colors">
-  <span class="title">{label}</span>
   <input
     type="color"
     value={first}
@@ -41,30 +40,24 @@
 <style>
   .colors {
     display: flex;
-    align-items: center;
-    gap: 10px;
-    min-height: 56px;
-    padding: 10px 14px 10px 18px;
-    border-radius: 18px;
-    background: rgba(255, 255, 255, 0.05);
-  }
-
-  .title {
-    flex: 1;
-    font-size: 14px;
-    font-weight: 600;
-    letter-spacing: -0.01em;
-    color: rgba(255, 255, 255, 0.5);
+    gap: 12px;
   }
 
   input {
-    width: 34px;
-    height: 34px;
+    width: 30px;
+    height: 30px;
     padding: 0;
     border: 0;
     border-radius: 50%;
     background: none;
+    box-shadow: 0 0 0 1px rgba(226, 222, 244, 0.3);
     cursor: pointer;
+  }
+
+  input:hover,
+  input:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px #fff;
   }
 
   input::-webkit-color-swatch-wrapper {
@@ -72,7 +65,7 @@
   }
 
   input::-webkit-color-swatch {
-    border: 2px solid rgba(255, 255, 255, 0.25);
+    border: 0;
     border-radius: 50%;
   }
 </style>

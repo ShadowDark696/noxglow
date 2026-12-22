@@ -139,10 +139,10 @@
   {#each services as service, order (service.id)}
     {@const isOn = settingsState.current?.integrations[service.id] === true}
     {@const isReady = ready?.[service.id] === true}
-    <article class="card" style:--k={order}>
+    <article style:--k={order}>
       <header>
-        <h3>{service.name}</h3>
-        <span class="status" class:ready={isReady}>
+        <h3 class="set-head">{service.name}</h3>
+        <span class="set-state" class:on={isReady}>
           {isReady ? account(service.id) || t("intConnected") : t("intNotConnected")}
         </span>
         <Switch
@@ -151,15 +151,15 @@
           onchange={(value) => patchSettings("integrations", { [service.id]: value })}
         />
       </header>
-      <p>{service.does}</p>
-      <div class="actions">
-        <button type="button" class="pill" onclick={() => toggleGuide(service.id)}>
+      <p class="set-note">{service.does}</p>
+      <div class="set-line">
+        <button type="button" class="set-button" onclick={() => toggleGuide(service.id)}>
           {open === service.id ? t("close") : isReady ? t("intChange") : t("intConnect")}
         </button>
         {#if isReady}
           <button
             type="button"
-            class="pill ghost"
+            class="set-button"
             onclick={() => run(() => integrationForget(service.id), "")}
           >
             {t("intDisconnect")}
@@ -167,7 +167,7 @@
         {/if}
       </div>
       {#if isOn && !isReady && open !== service.id}
-        <p class="warn">{t("intSwitchedOnWarn")}</p>
+        <p class="set-note warn">{t("intSwitchedOnWarn")}</p>
       {/if}
       {#if open === service.id}
         <div class="guide">
@@ -184,7 +184,7 @@
             {/each}
           </ol>
           {#each service.fields as input (input.id)}
-            <label>
+            <label class="set-field">
               <span>{input.label}</span>
               <input
                 type="text"
@@ -196,21 +196,21 @@
               />
             </label>
           {/each}
-          <div class="actions">
-            <button type="button" class="pill" disabled={busy} onclick={() => save(service.id)}>
+          <div class="set-line">
+            <button type="button" class="set-button" disabled={busy} onclick={() => save(service.id)}>
               {t("intSave")}
             </button>
             {#if service.id === "lastfm"}
-              <button type="button" class="pill" disabled={busy || !keysSaved} onclick={signIn}>
+              <button type="button" class="set-button" disabled={busy || !keysSaved} onclick={signIn}>
                 {t("intSignIn")}
               </button>
-              <button type="button" class="pill" disabled={busy || !keysSaved} onclick={finishLastfm}>
+              <button type="button" class="set-button" disabled={busy || !keysSaved} onclick={finishLastfm}>
                 {t("intAllowed")}
               </button>
             {/if}
           </div>
           {#if message}
-            <p class="note">{message}</p>
+            <p class="set-note">{message}</p>
           {/if}
         </div>
       {/if}
@@ -219,21 +219,6 @@
 </div>
 
 <style>
-  .list {
-    display: grid;
-    gap: 8px;
-  }
-
-  .card {
-    display: grid;
-    gap: 8px;
-    padding: 14px 16px;
-    border-radius: 18px;
-    background: rgba(255, 255, 255, 0.05);
-    animation: card-in 460ms var(--ease-out) both;
-    animation-delay: calc(var(--k) * 45ms);
-  }
-
   @keyframes card-in {
     from {
       opacity: 0;
@@ -241,128 +226,58 @@
     }
   }
 
+  article {
+    display: grid;
+    gap: 10px;
+    padding: 18px 0 20px;
+    animation: card-in 460ms var(--ease-out) both;
+    animation-delay: calc(var(--k) * 45ms);
+  }
+
+  article + article {
+    border-top: 1px solid var(--hairline);
+  }
+
   header {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 16px;
   }
 
   h3 {
     flex: 1;
     margin: 0;
-    font-size: 15px;
-    font-weight: 700;
-  }
-
-  .status {
-    padding: 3px 9px;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.1);
-    font-size: 11px;
-    font-weight: 700;
-    color: rgba(255, 255, 255, 0.7);
-  }
-
-  .status.ready {
-    background: oklch(from var(--np-accent) 0.7 max(c, 0.12) h / 0.4);
-    color: #fff;
-  }
-
-  p {
-    margin: 0;
-    font-size: 12.5px;
-    line-height: 1.5;
-    color: rgba(255, 255, 255, 0.68);
   }
 
   .warn {
     color: #ffc58a;
   }
 
-  .note {
-    color: rgba(255, 255, 255, 0.88);
-  }
-
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-
-  .pill,
-  .link {
-    padding: 6px 13px;
-    border: 0;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.12);
-    color: #fff;
-    font: inherit;
-    font-size: 12px;
-    font-weight: 700;
-    cursor: pointer;
-    transition: background 160ms var(--ease-out);
-  }
-
-  .pill:hover,
-  .link:hover {
-    background: rgba(255, 255, 255, 0.2);
-  }
-
-  .pill:disabled {
-    opacity: 0.4;
-    cursor: default;
-  }
-
-  .ghost {
-    background: transparent;
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
-  }
-
-  .link {
-    margin-left: 6px;
-    padding: 3px 10px;
-    background: oklch(from var(--np-accent) 0.7 max(c, 0.12) h / 0.35);
-  }
-
   .guide {
     display: grid;
-    gap: 10px;
-    padding: 12px;
-    border-radius: 14px;
-    background: rgba(0, 0, 0, 0.22);
+    gap: 16px;
+    margin-top: 6px;
+    padding-left: 18px;
+    border-left: 1px solid var(--moon-deep);
   }
 
   ol {
     display: grid;
-    gap: 7px;
+    gap: 8px;
     margin: 0;
-    padding-left: 20px;
-    font-size: 12.5px;
-    line-height: 1.5;
-    color: rgba(255, 255, 255, 0.8);
-  }
-
-  label {
-    display: grid;
-    gap: 4px;
-    font-size: 11.5px;
-    font-weight: 700;
-    color: rgba(255, 255, 255, 0.7);
-  }
-
-  input {
-    padding: 8px 11px;
-    border: 0;
-    border-radius: 10px;
-    background: rgba(255, 255, 255, 0.08);
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
-    color: #fff;
-    font: inherit;
+    padding-left: 18px;
     font-size: 13px;
-    outline: none;
+    line-height: 1.5;
   }
 
-  input:focus {
-    box-shadow: inset 0 0 0 1px oklch(from var(--np-accent) 0.78 max(c, 0.14) h);
+  .link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--moon-lit);
+    font: inherit;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
   }
 </style>

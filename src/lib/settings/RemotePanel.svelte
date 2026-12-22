@@ -14,91 +14,59 @@
 </script>
 
 {#if info}
-  <div class="block">
-    <div class="head">
-      <span class="caption">{t("remote")}</span>
-      <span class="state" class:on={info.online}>
+  <div class="phone">
+    <img src={info.qr} alt={t("remoteScan")} />
+    <div>
+      <p class="lead">{t("remoteScan")}</p>
+      <span class="set-state" class:on={info.online}>
         {info.online ? t("remoteOnline") : t("remoteOffline")}
       </span>
+      <p class="url">{info.url}</p>
+      <p class="set-note">{t("remoteWarning")}</p>
     </div>
-    <p class="hint">{t("remoteHint")}</p>
-    <img class="qr" src={info.qr} alt={t("remoteScan")} />
-    <p class="url">{info.url}</p>
-    <p class="warning">{t("remoteWarning")}</p>
   </div>
 {/if}
-<TvPanel />
 <PartyPanel />
+<TvPanel />
 
 <style>
-  .block {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 10px;
-    justify-items: start;
-    padding: 14px 16px;
-    border-radius: 18px;
-    background: rgba(255, 255, 255, 0.05);
-  }
-
-  .head {
+  .phone {
     display: flex;
-    gap: 10px;
     align-items: center;
-    justify-content: space-between;
-    width: 100%;
+    gap: 26px;
+    padding: 10px 0 6px;
   }
 
-  .caption {
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: rgba(255, 255, 255, 0.5);
+  .phone > div {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
   }
 
-  .state {
-    padding: 2px 9px;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.1);
-    font-size: 11px;
-    font-weight: 600;
-  }
-
-  .state.on {
-    background: oklch(from var(--np-accent) 0.7 max(c, 0.14) h / 0.5);
-    color: #fff;
-  }
-
-  .hint {
-    margin: 0;
-    font-size: 12px;
-    line-height: 1.5;
-    color: rgba(255, 255, 255, 0.62);
-  }
-
-  .qr {
-    width: 148px;
-    height: 148px;
-    padding: 8px;
-    border-radius: 14px;
+  img {
+    flex: none;
+    width: 152px;
+    height: 152px;
+    padding: 9px;
+    border-radius: 6px;
     background: #fff;
     image-rendering: pixelated;
   }
 
-  .url {
-    max-width: 100%;
+  p {
     margin: 0;
-    font-size: 12px;
-    color: rgba(255, 255, 255, 0.78);
-    word-break: break-all;
-    user-select: all;
   }
 
-  .warning {
-    margin: 0;
-    font-size: 11px;
-    line-height: 1.5;
-    color: rgba(255, 255, 255, 0.48);
+  .lead {
+    font-family: var(--serif);
+    font-size: 20px;
+    line-height: 1.25;
+  }
+
+  .url {
+    color: var(--moon-lit);
+    font-size: 13px;
+    word-break: break-all;
+    user-select: all;
   }
 </style>

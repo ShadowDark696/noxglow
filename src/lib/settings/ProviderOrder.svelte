@@ -30,8 +30,9 @@
   }
 </script>
 
-<div class="order">
-  <p>{t("lyricProvidersHint")}</p>
+<h3 class="set-head">{t("lyricProviders")}</h3>
+<div class="set-block">
+  <p class="set-note">{t("lyricProvidersHint")}</p>
   <ol>
     {#each rows as id (id)}
       {@const on = active.includes(id)}
@@ -63,18 +64,6 @@
 </div>
 
 <style>
-  .order {
-    display: grid;
-    gap: 8px;
-    margin: 4px 0 0;
-  }
-
-  p {
-    margin: 0;
-    font-size: 12px;
-    color: rgba(255, 255, 255, 0.7);
-  }
-
   ol {
     display: grid;
     gap: 4px;
@@ -87,10 +76,9 @@
     display: flex;
     gap: 8px;
     align-items: center;
-    padding: 6px 10px;
-    border-radius: 14px;
-    background: rgba(255, 255, 255, 0.06);
-    font-size: 13px;
+    padding: 4px 0;
+    font-size: 14px;
+    font-weight: 500;
     transition: opacity 160ms ease;
   }
 
@@ -99,10 +87,10 @@
   }
 
   .place {
-    width: 16px;
-    font-size: 11px;
-    opacity: 0.6;
-    text-align: center;
+    width: 20px;
+    color: var(--moon-lit);
+    font-family: var(--serif);
+    font-size: 16px;
   }
 
   .name {
@@ -116,14 +104,21 @@
     height: 26px;
     padding: 0;
     border: 0;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.1);
-    color: inherit;
+    background: none;
+    color: var(--ink-soft);
     cursor: pointer;
   }
 
+  button :global(svg) {
+    transform: rotate(90deg);
+  }
+
   .up :global(svg) {
-    transform: rotate(180deg);
+    transform: rotate(-90deg);
+  }
+
+  button:hover:not(:disabled) {
+    color: #fff;
   }
 
   button:disabled {

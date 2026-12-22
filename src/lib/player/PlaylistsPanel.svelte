@@ -28,6 +28,7 @@
   } from "@/lib/stores/playlists.svelte";
   import Cover from "@/lib/ui/Cover.svelte";
   import Icon from "@/lib/ui/Icon.svelte";
+  import Switch from "@/lib/ui/Switch.svelte";
   import { popOut } from "@/lib/ui/motion";
 
   interface Props {
@@ -256,7 +257,7 @@
     </button>
   </form>
   <div class="rules" style:--k={5}>
-    <label class="field"><input bind:value={smartGenre} placeholder={t("smartGenre")} /></label>
+    <label class="field wide"><input bind:value={smartGenre} placeholder={t("smartGenre")} /></label>
     <label class="field"><input bind:value={smartYearFrom} placeholder={t("smartYearMin")} /></label>
     <label class="field"><input bind:value={smartYearTo} placeholder={t("smartYearMax")} /></label>
     <label class="field">
@@ -268,10 +269,10 @@
     <label class="field"><input bind:value={smartPlays} placeholder={t("smartPlaysMin")} /></label>
     <label class="field"><input bind:value={smartPlaysMax} placeholder={t("smartPlaysMax")} /></label>
   </div>
-  <label class="toggle" style:--k={5}>
-    <input type="checkbox" bind:checked={smartNever} />
-    {t("smartNeverPlayed")}
-  </label>
+  <div class="toggle" style:--k={5}>
+    <span>{t("smartNeverPlayed")}</span>
+    <Switch checked={smartNever} label={t("smartNeverPlayed")} onchange={(value) => (smartNever = value)} />
+  </div>
   {#if smart.length === 0}
     <p style:--k={5}>{t("smartEmpty")}</p>
   {:else}
@@ -301,6 +302,7 @@
 
   .panel {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 10px;
     width: 360px;
     padding: 14px;
@@ -319,6 +321,58 @@
   .panel.embedded {
     width: 100%;
     padding: 0;
+  }
+
+  .panel.embedded .field {
+    padding: 0;
+    border-bottom: 1px solid rgba(232, 228, 242, 0.24);
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  .panel.embedded .field:focus-within {
+    border-color: var(--moon-lit);
+  }
+
+  .panel.embedded .rules {
+    gap: 6px 24px;
+  }
+
+  .panel.embedded h3 {
+    margin: 26px 0 0;
+    color: var(--ink);
+    font-family: var(--serif);
+    font-size: 20px;
+    font-weight: 400;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
+  .panel.embedded .pill,
+  .panel.embedded .round {
+    width: auto;
+    justify-self: start;
+    border-radius: 6px;
+    background: rgba(232, 228, 242, 0.1);
+    box-shadow: none;
+    color: var(--ink);
+    font-weight: 500;
+  }
+
+  .panel.embedded .round {
+    width: 34px;
+    background: none;
+  }
+
+  .panel.embedded .pill:hover:not(:disabled) {
+    background: rgba(232, 228, 242, 0.18);
+    transform: none;
+  }
+
+  .panel.embedded .song,
+  .panel.embedded .lists li {
+    border-radius: 5px;
   }
 
   .field,
@@ -396,7 +450,11 @@
   }
 
   .round {
+    display: grid;
+    place-items: center;
     width: 34px;
+    height: 34px;
+    background: transparent;
   }
 
   .pill {
@@ -530,7 +588,7 @@
 
   .rules {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 6px;
     animation: item-in 440ms var(--ease-out) both;
     animation-delay: calc(min(var(--k), 14) * 32ms);
@@ -540,19 +598,17 @@
     padding-left: 12px;
   }
 
+  .rules .wide {
+    grid-column: 1 / -1;
+  }
+
   .toggle {
     display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: 8px;
-    font-size: 12px;
+    font-size: 13px;
     color: rgba(255, 255, 255, 0.72);
-  }
-
-  .toggle input {
-    flex: 0 0 auto;
-    width: 16px;
-    height: 16px;
-    accent-color: var(--np-accent);
   }
 
   .list-name.smart {

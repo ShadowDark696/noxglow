@@ -1,7 +1,6 @@
 <script lang="ts">
   import { t } from "@/lib/i18n/index.svelte";
   import { say } from "./schemaEs";
-  import Icon from "@/lib/ui/Icon.svelte";
   import { designSketches } from "./designSketches";
 
   interface Props {
@@ -43,22 +42,19 @@
           ></i>
         {/each}
       </span>
-      <span class="name">{say(option.label)}</span>
-      {#if option.value === value}
-        <span class="badge"><Icon name="check" size={11} /></span>
-      {/if}
+      <span class="set-pick">{say(option.label)}</span>
     </button>
   {/each}
 </div>
 {#if chosen}
-  <p class="blurb">{say(chosen.blurb)}</p>
+  <p class="set-note">{say(chosen.blurb)}</p>
 {/if}
 
 <style>
   .grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
-    gap: 10px;
+    gap: 14px;
   }
 
   .card {
@@ -67,24 +63,22 @@
     gap: 7px;
     padding: 0 0 6px;
     border: 0;
-    border-radius: 12px;
+    border-radius: 5px;
     background: none;
     color: rgba(255, 255, 255, 0.72);
     font: inherit;
     cursor: pointer;
     animation: card-in 420ms var(--ease-out) both;
     animation-delay: calc(var(--k) * 20ms);
-    transition: transform 320ms cubic-bezier(0.34, 1.5, 0.5, 1);
   }
 
-  .card:hover {
-    transform: translateY(-3px);
-    color: #fff;
+  .card:not(.selected, :hover, :focus-visible) .screen {
+    opacity: 0.6;
   }
 
-  .card.selected .name {
-    background: oklch(from var(--np-accent) 0.82 max(c, 0.12) h);
-    color: #0b0b0f;
+  .card:focus-visible {
+    outline: 1.5px solid var(--moon-lit);
+    outline-offset: 3px;
   }
 
   @keyframes card-in {
@@ -99,7 +93,8 @@
     display: block;
     aspect-ratio: 16 / 10;
     overflow: hidden;
-    border-radius: 12px;
+    border-radius: 5px;
+    transition: opacity 240ms var(--ease-out);
     background:
       radial-gradient(90% 80% at 30% 20%, oklch(from var(--np-accent) 0.45 c h / 0.55), transparent 70%),
       linear-gradient(160deg, #2a2536, #0d0c12);
@@ -163,37 +158,5 @@
   .dot {
     border-radius: 50%;
     background: #fff;
-  }
-
-  .name {
-    font-size: 12px;
-    font-weight: 650;
-    text-align: center;
-    justify-self: center;
-    padding: 3px 10px;
-    border-radius: 999px;
-    transition:
-      background 220ms var(--ease-out),
-      color 220ms var(--ease-out);
-  }
-
-  .badge {
-    position: absolute;
-    top: 8px;
-    right: 8px;
-    display: grid;
-    place-items: center;
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
-    background: #fff;
-    color: #111116;
-  }
-
-  .blurb {
-    margin: 4px 2px 0;
-    font-size: 12px;
-    line-height: 1.5;
-    color: rgba(255, 255, 255, 0.62);
   }
 </style>
