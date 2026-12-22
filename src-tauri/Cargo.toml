@@ -31,7 +31,7 @@ rustls = { version = "=0.23.46", default-features = false, features = ["ring", "
 rusqlite = { version = "=0.43.0", features = ["bundled"] }
 image = { version = "=0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
 lofty = "=0.25.5"
-rodio = { version = "=0.23.0", default-features = false, features = ["playback", "mp3", "mp4", "flac", "vorbis", "wav", "symphonia-aiff"] }
+rodio = { version = "=0.23.0", default-features = false, features = ["playback", "mp3", "mp4", "flac", "vorbis", "wav", "symphonia-aiff", "symphonia-alac"] }
 tokio-tungstenite = "=0.30.0"
 futures-util = "=0.3.34"
 axum = "=0.8.9"
@@ -50,7 +50,7 @@ tauri-plugin-dialog = "=2.8.4"
 tauri-plugin-updater = "=2.14.1"
 tauri-plugin-log = "=2.8.0"
 log = "=0.4.35"
-symphonia = { version = "=0.5.5", default-features = false, features = ["mp3", "flac", "wav", "ogg", "vorbis", "aac", "isomp4", "pcm"] }
+symphonia = { version = "=0.5.5", default-features = false, features = ["mp3", "flac", "wav", "ogg", "vorbis", "aac", "isomp4", "pcm", "alac"] }
 notify = "=8.2.0"
 tauri-plugin-notification = "=2.8.1"
 

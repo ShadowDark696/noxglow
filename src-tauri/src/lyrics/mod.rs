@@ -1,8 +1,10 @@
 pub mod cache;
+mod limits;
 mod lrc;
 pub mod lrclib;
 pub mod providers;
 pub mod sync;
+mod text;
 pub mod translate;
 pub mod words;
 
@@ -43,9 +45,13 @@ fn sidecar(state: &AppState, track: &Track) -> Option<(String, i64)> {
     }
     let audio = local::path_for(state, &track.id)?;
     for candidate in sidecar_candidates(&audio) {
-        let Ok(text) = std::fs::read_to_string(&candidate) else {
+        if std::fs::metadata(&candidate).is_ok_and(|file| file.len() > limits::MAX_FILE_BYTES) {
+            continue;
+        }
+        let Ok(bytes) = std::fs::read(&candidate) else {
             continue;
         };
+        let text = text::decode(&bytes);
         if text.trim().is_empty() {
             continue;
         }
@@ -61,7 +67,8 @@ fn sidecar_lyrics(state: &AppState, track: &Track, key: &str) -> Option<Lyrics> 
             return Some(cached);
         }
     }
-    let parsed = lrc::parse_named(&text, "file");
+    let mut parsed = lrc::parse_named(&text, "file");
+    limits::keep_sane(&mut parsed);
     if let Err(error) = cache::put(state, key, &parsed) {
         tracing::warn!(%error, "lyrics cache write failed");
     }
@@ -101,6 +108,7 @@ pub async fn publish(app: &AppHandle, state: &AppState, track: &Track, generatio
         }
         return;
     };
+    limits::keep_sane(&mut value);
     if let Some(target) = settings.lyrics.translate.as_deref() {
         if translate::configured(&settings) && translate::valid_target(target) {
             value.lines =
@@ -114,6 +122,7 @@ pub async fn publish(app: &AppHandle, state: &AppState, track: &Track, generatio
 }
 
 pub fn prepared(state: &AppState, track: &Track, mut lyrics: Lyrics) -> Lyrics {
+    limits::keep_sane(&mut lyrics);
     let offset = cache::get_offset(
         state,
         &cache::key_for(&track.artist, &track.title, track.duration_ms),

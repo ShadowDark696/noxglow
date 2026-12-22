@@ -6,30 +6,18 @@ use std::path::Path;
 use std::sync::Arc;
 use tauri::{AppHandle, Manager};
 
-const AUDIO_EXTENSIONS: [&str; 9] = [
-    "mp3", "flac", "m4a", "aac", "ogg", "opus", "wav", "wma", "aiff",
-];
-
 pub fn audio_argument(args: &[String]) -> Option<&str> {
-    args.iter().skip(1).find_map(|argument| {
-        if argument.starts_with('-') {
-            return None;
-        }
-        let extension = Path::new(argument)
-            .extension()
-            .and_then(|value| value.to_str())?
-            .to_ascii_lowercase();
-        AUDIO_EXTENSIONS
-            .contains(&extension.as_str())
-            .then_some(argument.as_str())
-    })
+    args.iter()
+        .skip(1)
+        .find(|argument| !argument.starts_with('-') && local::is_audio(Path::new(argument)))
+        .map(String::as_str)
 }
 
-fn play_path(app: &AppHandle, path: &str) -> Result<()> {
+fn play_path(app: &AppHandle, folder: &Path, path: &str) -> Result<()> {
     let state = app
         .try_state::<Arc<AppState>>()
         .ok_or_else(|| AppError::Message("state missing".into()))?;
-    let file = Path::new(path);
+    let file = &folder.join(path);
     if !file.is_file() {
         return Err(AppError::InvalidInput(format!(
             "audio file not found: {path}"
@@ -37,15 +25,16 @@ fn play_path(app: &AppHandle, path: &str) -> Result<()> {
     }
     let track: Track = local::read_track(&state, file)
         .ok_or_else(|| AppError::InvalidInput(format!("unreadable audio file: {path}")))?;
+    local::remember_opened(&track.id, file);
     play::play(app, &state, &track)
 }
 
-pub fn handle(app: &AppHandle, args: &[String]) {
+pub fn handle(app: &AppHandle, args: &[String], folder: &Path) {
     crate::windows::show_desktop(app);
     let Some(path) = audio_argument(args) else {
         return;
     };
-    if let Err(error) = play_path(app, path) {
+    if let Err(error) = play_path(app, folder, path) {
         tracing::warn!(%error, path, "could not play file from argument");
     }
 }
@@ -55,7 +44,8 @@ pub fn handle_startup(app: &AppHandle) {
     let Some(path) = audio_argument(&args) else {
         return;
     };
-    if let Err(error) = play_path(app, path) {
+    let folder = std::env::current_dir().unwrap_or_default();
+    if let Err(error) = play_path(app, &folder, path) {
         tracing::warn!(%error, path, "could not play file from startup argument");
     }
 }

@@ -13,6 +13,8 @@ import type {
   SourceId,
   Sticker,
   Track,
+  LocalFolderAdded,
+  LocalFolders,
 } from "@shared/contract";
 import {
   initialNowPlaying,
@@ -160,6 +162,25 @@ export function mockListen<K extends keyof EventMap>(event: K, handler: (payload
   return () => {
     set.delete(handler as Handler);
   };
+}
+
+let mockFolders: LocalFolders = {
+  folders: [
+    { path: "C:\\Users\\you\\Music", tracks: 412, available: true },
+    { path: "E:\\Backup\\Discografias", tracks: 1, available: false },
+  ],
+  loose: 38,
+};
+
+function addMockFolder(path: string): LocalFolderAdded {
+  const known = mockFolders.folders.some((entry) => entry.path === path);
+  if (!known) {
+    mockFolders = {
+      ...mockFolders,
+      folders: [...mockFolders.folders, { path, tracks: 24, available: true }],
+    };
+  }
+  return { path, tracks: 24, added: known ? 0 : 24, known };
 }
 
 function shiftTrack(step: number): void {
@@ -345,8 +366,16 @@ export async function mockInvoke<K extends keyof CommandMap>(
       clips: 183_500_000,
     }),
     bridge_setup: () => ({ path: "C:/Users/you/AppData/Local/app.noxglow.desktop/bridge", opened: true }),
-    local_add_folder: () => mockTracks.slice(0, 3),
-    local_pick_folder: () => mockTracks.slice(0, 3),
+    local_folders: () => mockFolders,
+    local_add_folder: () => addMockFolder(String(input.path)),
+    local_pick_folder: () => addMockFolder("D:\\Discos\\Vinilos"),
+    local_remove_folder: () => {
+      mockFolders =
+        input.path === null
+          ? { ...mockFolders, loose: 0 }
+          : { ...mockFolders, folders: mockFolders.folders.filter((entry) => entry.path !== input.path) };
+      return mockFolders;
+    },
     stickers_list: () => mockStickers,
     sticker_add: () => null,
     sticker_update: () => {

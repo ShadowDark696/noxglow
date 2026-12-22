@@ -1,5 +1,8 @@
 use crate::audio::effects::{self, EffectsShared};
 use rodio::{MixerDeviceSink, Player};
+use std::fs::File;
+use std::io::BufReader;
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -98,19 +101,30 @@ impl Current {
     }
 }
 
+fn decode(file: File) -> Option<rodio::Decoder<BufReader<File>>> {
+    match catch_unwind(AssertUnwindSafe(|| rodio::Decoder::try_from(file))) {
+        Ok(Ok(source)) => Some(source),
+        Ok(Err(error)) => {
+            tracing::warn!(%error, "cannot decode local track");
+            None
+        }
+        Err(_) => {
+            tracing::warn!("the decoder crashed on a damaged track");
+            None
+        }
+    }
+}
+
 pub(super) fn load(deck: &Player, path: &Path, effects: &Arc<EffectsShared>, level: f32) -> bool {
     match std::fs::File::open(path) {
-        Ok(file) => match rodio::Decoder::try_from(file) {
-            Ok(source) => {
+        Ok(file) => match decode(file) {
+            Some(source) => {
                 deck.set_volume(level);
                 deck.append(effects::apply(source, effects.clone()));
                 tracing::info!(path = %path.display(), "local playback started");
                 true
             }
-            Err(error) => {
-                tracing::warn!(%error, "cannot decode local track");
-                false
-            }
+            None => false,
         },
         Err(error) => {
             tracing::warn!(%error, "cannot open local track");
@@ -216,6 +230,7 @@ mod tests {
             "tone-vbr.mp3",
             "tone-aac.m4a",
             "tone-aac.aac",
+            "tone-alac.m4a",
             "tone.wav",
             "tone.flac",
             "tone.ogg",
@@ -226,6 +241,30 @@ mod tests {
                 "{name} does not decode"
             );
         }
+    }
+
+    #[test]
+    fn a_wav_without_a_sample_rate_is_refused_instead_of_crashing() {
+        let path = std::env::temp_dir().join(format!("noxglow-rate-{}.wav", std::process::id()));
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(b"RIFF");
+        bytes.extend_from_slice(&100u32.to_le_bytes());
+        bytes.extend_from_slice(b"WAVEfmt ");
+        bytes.extend_from_slice(&16u32.to_le_bytes());
+        for half in [1u16, 2] {
+            bytes.extend_from_slice(&half.to_le_bytes());
+        }
+        bytes.extend_from_slice(&0u32.to_le_bytes());
+        bytes.extend_from_slice(&0u32.to_le_bytes());
+        for half in [4u16, 16] {
+            bytes.extend_from_slice(&half.to_le_bytes());
+        }
+        bytes.extend_from_slice(b"data");
+        bytes.extend_from_slice(&64u32.to_le_bytes());
+        bytes.extend_from_slice(&[0; 64]);
+        std::fs::write(&path, bytes).expect("wav");
+        assert!(decode(File::open(&path).expect("open")).is_none());
+        std::fs::remove_file(&path).ok();
     }
 
     #[test]

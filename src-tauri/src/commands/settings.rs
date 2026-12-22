@@ -10,6 +10,34 @@ pub fn get_settings(state: State<'_, Arc<AppState>>) -> Settings {
     state.settings()
 }
 
+fn refresh_windows(app: &AppHandle, has_moved: bool) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        events::on_main(&app, move |main| apply_to_windows(main, has_moved));
+    });
+}
+
+fn apply_to_windows(app: &AppHandle, has_moved: bool) {
+    if let Err(error) = crate::windows::edge::sync(app) {
+        tracing::warn!(%error, "edge windows could not be synced");
+    }
+    if has_moved {
+        crate::windows::monitors::apply_main(app);
+    }
+    let Some(window) = app.get_webview_window(crate::windows::wallpaper::LABEL) else {
+        if let Err(error) = crate::windows::wallpaper::create(app) {
+            tracing::warn!(%error, "wallpaper window could not be created");
+        }
+        return;
+    };
+    let is_enabled = app.state::<Arc<AppState>>().settings().wallpaper.enabled;
+    let _ = if is_enabled {
+        window.show()
+    } else {
+        window.hide()
+    };
+}
+
 #[tauri::command]
 pub fn set_settings(
     app: AppHandle,
@@ -46,12 +74,7 @@ pub fn set_settings(
         "effects",
         serde_json::json!({ "effects": current.effects }),
     );
-    if let Err(error) = crate::windows::edge::sync(&app) {
-        tracing::warn!(%error, "edge windows could not be synced");
-    }
-    if current.display.main != previous_display {
-        crate::windows::monitors::apply_main(&app);
-    }
+    refresh_windows(&app, current.display.main != previous_display);
     if current.wallpaper.custom_video.is_some() {
         crate::wallpaper::refresh_custom(&app, &state);
     } else if previous_custom.is_some() {
@@ -63,15 +86,6 @@ pub fn set_settings(
                 crate::wallpaper::publish(&app, &state, &track, generation).await;
             });
         }
-    }
-    if let Some(window) = app.get_webview_window(crate::windows::wallpaper::LABEL) {
-        if current.wallpaper.enabled {
-            let _ = window.show();
-        } else {
-            let _ = window.hide();
-        }
-    } else if let Err(error) = crate::windows::wallpaper::create(&app) {
-        tracing::warn!(%error, "wallpaper window could not be created");
     }
     Ok(current)
 }

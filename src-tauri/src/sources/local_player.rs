@@ -5,6 +5,7 @@ use crate::contract::EffectsSettings;
 use crate::error::{AppError, Result};
 use crate::sources::local_output::{load, output_step, Current, Output, OutputStep, Progress};
 use rodio::Player;
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
@@ -219,7 +220,7 @@ impl Runtime {
                 continue;
             }
             match self.wait() {
-                Wait::Command(command) => self.handle(command),
+                Wait::Command(command) => self.handle_safely(command),
                 Wait::Tick => self.tick(),
                 Wait::Idle => {}
                 Wait::Exit => break,
@@ -347,6 +348,16 @@ impl Runtime {
         if self.watch.tick(output.decks[self.active].empty()) {
             self.ended.notify_one();
         }
+    }
+
+    fn handle_safely(&mut self, command: Command) {
+        if catch_unwind(AssertUnwindSafe(|| self.handle(command))).is_ok() {
+            return;
+        }
+        tracing::error!("local player recovered from a crash");
+        self.current = None;
+        self.fade = None;
+        self.watch.halt();
     }
 
     fn handle(&mut self, command: Command) {

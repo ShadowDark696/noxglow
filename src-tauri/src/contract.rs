@@ -513,6 +513,30 @@ pub struct LibraryChange {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct LocalFolder {
+    pub path: String,
+    pub tracks: usize,
+    pub available: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LocalFolders {
+    pub folders: Vec<LocalFolder>,
+    pub loose: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LocalFolderAdded {
+    pub path: String,
+    pub tracks: usize,
+    pub added: usize,
+    pub known: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PlayFailure {
     pub title: String,
     pub message: String,

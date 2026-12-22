@@ -10,9 +10,11 @@ fn state_of(app: &AppHandle) -> Arc<AppState> {
     app.state::<Arc<AppState>>().inner().clone()
 }
 
-fn is_local(state: &AppState, current: &NowPlaying) -> bool {
-    state.local_active.load(std::sync::atomic::Ordering::SeqCst)
-        && current.track.as_ref().map(|track| track.source) == Some(SourceId::Local)
+fn own_track(current: &NowPlaying) -> Option<Track> {
+    current
+        .track
+        .clone()
+        .filter(|track| track.source == SourceId::Local && track.id.starts_with("local:"))
 }
 
 fn write(app: &AppHandle, state: &AppState, current: NowPlaying) {
@@ -25,7 +27,10 @@ fn write(app: &AppHandle, state: &AppState, current: NowPlaying) {
 pub fn toggle_from(app: &AppHandle) -> Result<()> {
     let state = state_of(app);
     let current = state.now_playing();
-    if is_local(&state, &current) {
+    if let Some(track) = own_track(&current) {
+        if state.local_player.status().finished {
+            return crate::sources::play::play(app, &state, &track);
+        }
         if current.is_playing {
             state.local_player.pause()?;
         } else {
@@ -46,7 +51,7 @@ pub fn toggle_from(app: &AppHandle) -> Result<()> {
 pub fn pause_from(app: &AppHandle) -> Result<()> {
     let state = state_of(app);
     let current = state.now_playing();
-    if is_local(&state, &current) {
+    if own_track(&current).is_some() {
         state.local_player.pause()?;
         let mut updated = current;
         updated.is_playing = false;
@@ -83,11 +88,25 @@ fn play_from_queue(app: &AppHandle, state: &AppState, track: Track) -> Result<()
 pub fn next_from(app: &AppHandle) -> Result<()> {
     let state = state_of(app);
     let current = state.now_playing();
-    let pending = crate::commands::queue::lock(&state)
+    let mut failure = None;
+    while let Some(track) = crate::commands::queue::lock(&state)
         .map(|mut slot| slot.take_next())
-        .unwrap_or_default();
-    if let Some(track) = pending {
-        return play_from_queue(app, &state, track);
+        .unwrap_or_default()
+    {
+        let is_own = track.source == SourceId::Local;
+        let id = track.id.clone();
+        match play_from_queue(app, &state, track) {
+            Err(error) if is_own => {
+                if let Ok(mut slot) = crate::commands::queue::lock(&state) {
+                    slot.discard(&id);
+                }
+                failure = Some(error);
+            }
+            outcome => return outcome,
+        }
+    }
+    if let Some(error) = failure {
+        return Err(error);
     }
     match current.repeat {
         RepeatMode::One => {
@@ -186,7 +205,11 @@ pub async fn previous(app: AppHandle) -> Result<()> {
 pub async fn seek(app: AppHandle, position_ms: u64) -> Result<()> {
     let state = state_of(&app);
     let current = state.now_playing();
-    if is_local(&state, &current) {
+    if let Some(track) = own_track(&current) {
+        if state.local_player.status().finished {
+            crate::sources::play::play(&app, &state, &track)?;
+            return state.local_player.seek(position_ms);
+        }
         state.local_player.seek(position_ms)?;
         let mut updated = current;
         updated.position_ms = position_ms;

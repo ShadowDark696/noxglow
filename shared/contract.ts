@@ -535,6 +535,24 @@ export interface LibraryChange {
   removed?: string[];
 }
 
+export interface LocalFolder {
+  path: string;
+  tracks: number;
+  available: boolean;
+}
+
+export interface LocalFolders {
+  folders: LocalFolder[];
+  loose: number;
+}
+
+export interface LocalFolderAdded {
+  path: string;
+  tracks: number;
+  added: number;
+  known: boolean;
+}
+
 export interface PlayFailure {
   title: string;
   message: string;
@@ -630,8 +648,10 @@ export interface CommandMap {
   smart_list_save: { args: { list: SmartList }; result: SmartList[] };
   smart_list_delete: { args: { id: string }; result: SmartList[] };
   smart_list_tracks: { args: { id: string }; result: Track[] };
-  local_add_folder: { args: { path: string }; result: Track[] };
-  local_pick_folder: { args: void; result: Track[] };
+  local_folders: { args: void; result: LocalFolders };
+  local_add_folder: { args: { path: string }; result: LocalFolderAdded };
+  local_remove_folder: { args: { path: string | null }; result: LocalFolders };
+  local_pick_folder: { args: void; result: LocalFolderAdded | null };
   reveal_in_folder: { args: { path: string }; result: void };
   sleep_timer: { args: { minutes: number | null }; result: void };
   monitors: { args: void; result: MonitorInfo[] };

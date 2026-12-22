@@ -189,6 +189,11 @@ impl Queue {
         self.items.len() != items || self.pinned.len() != pinned
     }
 
+    pub fn discard(&mut self, id: &str) {
+        self.remove_id(id);
+        self.base.retain(|track| track.id != id);
+    }
+
     pub fn snapshot(&self) -> Vec<Track> {
         self.items.clone()
     }
@@ -252,6 +257,16 @@ mod tests {
 
     fn ids(items: &[Track]) -> Vec<&str> {
         items.iter().map(|track| track.id.as_str()).collect()
+    }
+
+    #[test]
+    fn a_discarded_track_does_not_come_back_with_repeat_all() {
+        let mut queue = queue(&["broken", "good"]);
+        queue.discard("broken");
+        assert_eq!(ids(&queue.snapshot()), vec!["good"]);
+        queue.cycle();
+        assert_eq!(ids(&queue.snapshot()), vec!["good"]);
+        assert!(queue.take_previous().is_none());
     }
 
     #[test]

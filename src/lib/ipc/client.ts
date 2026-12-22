@@ -122,6 +122,8 @@ export const checkUpdates = () => invoke("update_check");
 export const installUpdate = () => invoke("update_install");
 export const toggleCurtain = () => invoke("curtain_toggle");
 export const localPickFolder = () => invoke("local_pick_folder");
+export const localFolders = () => invoke("local_folders");
+export const localRemoveFolder = (path: string | null) => invoke("local_remove_folder", { path });
 export const remoteInfo = () => invoke("remote_info");
 export const tvScan = () => invoke("tv_scan");
 export const tvCast = (host: string) => invoke("tv_cast", { host });

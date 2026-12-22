@@ -5,10 +5,12 @@ use crate::state::AppState;
 use lofty::prelude::*;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
-const AUDIO_EXTENSIONS: [&str; 9] = [
-    "mp3", "flac", "m4a", "aac", "ogg", "opus", "wav", "wma", "aiff",
-];
+const AUDIO_EXTENSIONS: [&str; 8] = ["mp3", "flac", "m4a", "aac", "ogg", "wav", "aiff", "aif"];
+const OPENED_LIMIT: usize = 64;
+
+static OPENED: Mutex<Vec<(String, PathBuf)>> = Mutex::new(Vec::new());
 const MAX_FILES: usize = 200_000;
 const MAX_DEPTH: usize = 16;
 
@@ -20,11 +22,29 @@ pub fn folder(root: &str) -> Result<PathBuf> {
     Ok(path)
 }
 
-pub fn add_folder(state: &AppState, root: &str) -> Result<Vec<Track>> {
-    let path = folder(root)?;
-    let added = crate::sources::library::scan_root(state, &path)?.added;
-    tracing::info!(count = added.len(), "local folder indexed");
-    Ok(added)
+pub fn is_audio(path: &Path) -> bool {
+    path.extension()
+        .and_then(|value| value.to_str())
+        .is_some_and(|value| AUDIO_EXTENSIONS.contains(&value.to_ascii_lowercase().as_str()))
+}
+
+pub fn remember_opened(track_id: &str, path: &Path) {
+    let Ok(mut opened) = OPENED.lock() else {
+        return;
+    };
+    opened.retain(|(id, _)| id != track_id);
+    opened.push((track_id.to_string(), path.to_path_buf()));
+    if opened.len() > OPENED_LIMIT {
+        opened.remove(0);
+    }
+}
+
+fn opened_path(track_id: &str) -> Option<PathBuf> {
+    let opened = OPENED.lock().ok()?;
+    opened
+        .iter()
+        .find(|(id, _)| id == track_id)
+        .map(|(_, path)| path.clone())
 }
 
 pub fn collect(directory: &Path, depth: usize, out: &mut Vec<PathBuf>) {
@@ -40,12 +60,7 @@ pub fn collect(directory: &Path, depth: usize, out: &mut Vec<PathBuf>) {
             collect(&path, depth + 1, out);
             continue;
         }
-        let extension = path
-            .extension()
-            .and_then(|value| value.to_str())
-            .map(|value| value.to_ascii_lowercase())
-            .unwrap_or_default();
-        if AUDIO_EXTENSIONS.contains(&extension.as_str()) {
+        if is_audio(&path) {
             out.push(path);
         }
     }
@@ -193,6 +208,10 @@ pub fn is_indexed(state: &AppState, path: &Path) -> bool {
 }
 
 pub fn path_for(state: &AppState, track_id: &str) -> Option<PathBuf> {
+    indexed_path(state, track_id).or_else(|| opened_path(track_id))
+}
+
+fn indexed_path(state: &AppState, track_id: &str) -> Option<PathBuf> {
     let connection = state.db().ok()?;
     let mut statement = connection
         .prepare("SELECT path FROM local_tracks WHERE id = ?1")
@@ -254,7 +273,7 @@ mod tests {
     #[test]
     fn collect_accepts_extensions_in_any_case() {
         let root = temp_root("upper");
-        for name in ["A.MP3", "B.Flac", "C.M4A", "D.Opus", "E.WAV"] {
+        for name in ["A.MP3", "B.Flac", "C.M4A", "D.Ogg", "E.WAV"] {
             std::fs::write(root.join(name), b"x").expect("file");
         }
         let mut files = Vec::new();
@@ -279,6 +298,24 @@ mod tests {
             .iter()
             .any(|file| file.ends_with(format!("song-{MAX_DEPTH}.mp3"))));
         std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn formats_that_cannot_play_are_left_out() {
+        for name in ["a.opus", "b.wma", "c.txt", "mp3"] {
+            assert!(!is_audio(Path::new(name)), "{name}");
+        }
+        assert!(is_audio(Path::new("d.AIF")));
+    }
+
+    #[test]
+    fn an_opened_file_is_found_without_being_in_the_library() {
+        remember_opened("local:opened-test", Path::new("C:/loose/song.mp3"));
+        assert_eq!(
+            opened_path("local:opened-test"),
+            Some(PathBuf::from("C:/loose/song.mp3"))
+        );
+        assert_eq!(opened_path("local:never-opened"), None);
     }
 
     #[test]

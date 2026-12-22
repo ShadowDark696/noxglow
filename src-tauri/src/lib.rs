@@ -55,8 +55,8 @@ pub fn run() {
     report::install();
 
     let started = tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
-            crate::single::handle(app, &args);
+        .plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
+            crate::single::handle(app, &args, std::path::Path::new(&cwd));
         }))
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
@@ -78,6 +78,7 @@ pub fn run() {
             crate::audio::spawn(app.handle().clone());
             crate::power::spawn(app.handle().clone());
             crate::storage::spawn(app.handle().clone());
+            crate::sources::folders::spawn(app.handle().clone());
             crate::sources::play::spawn_monitor(app.handle().clone());
             crate::integrations::spawn(app.handle().clone());
             crate::remote::spawn(app.handle().clone());
@@ -145,7 +146,9 @@ pub fn run() {
             commands::queue::queue_reorder,
             commands::queue::queue_remove,
             commands::queue::queue_add,
+            commands::local::local_folders,
             commands::local::local_add_folder,
+            commands::local::local_remove_folder,
             commands::local::local_pick_folder,
             commands::reveal::reveal_in_folder,
             commands::system::sleep_timer,

@@ -1,10 +1,10 @@
 use crate::contract::{LibraryChange, Track};
 use crate::error::{AppError, Result};
-use crate::sources::local;
+use crate::sources::{folders, local};
 use crate::state::AppState;
 use notify::event::{EventKind, ModifyKind, RenameMode};
 use notify::{RecursiveMode, Watcher};
-use rusqlite::Connection;
+use rusqlite::{Connection, TransactionBehavior};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, RecvTimeoutError};
@@ -12,12 +12,52 @@ use std::sync::Arc;
 use std::time::{Duration, UNIX_EPOCH};
 use tauri::{AppHandle, Manager, State};
 
+type FileEvent = (EventKind, Vec<PathBuf>);
+
 const DEBOUNCE: Duration = Duration::from_millis(1_500);
 const SEARCH_LIMIT: usize = 60;
 const SCHEMA_VERSION: i64 = 2;
+const SCAN_CHUNK: usize = 64;
+const UNDER_FOLDER: &str = "((path >= ?1 COLLATE NOCASE AND path < ?2 COLLATE NOCASE)
+     OR (path >= ?3 COLLATE NOCASE AND path < ?4 COLLATE NOCASE))";
 
-fn under_root(path: &str, root: &Path) -> bool {
-    Path::new(path).starts_with(root)
+pub(crate) fn under_root(path: &str, root: &Path) -> bool {
+    if Path::new(path).starts_with(root) {
+        return true;
+    }
+    cfg!(windows)
+        && Path::new(&path.to_lowercase()).starts_with(root.to_string_lossy().to_lowercase())
+}
+
+fn folder_bounds(root: &Path) -> [String; 4] {
+    let text = root.to_string_lossy();
+    let base = text.trim_end_matches(['/', '\\']);
+    [
+        format!("{base}/"),
+        format!("{base}0"),
+        format!("{base}\\"),
+        format!("{base}]"),
+    ]
+}
+
+fn rows_under(connection: &Connection, root: &Path) -> Result<Vec<(String, String)>> {
+    let mut statement = connection.prepare(&format!(
+        "SELECT id, path FROM local_tracks WHERE {UNDER_FOLDER}"
+    ))?;
+    let rows = statement.query_map(folder_bounds(root), |row| Ok((row.get(0)?, row.get(1)?)))?;
+    Ok(rows
+        .flatten()
+        .filter(|(_, path): &(String, String)| under_root(path, root))
+        .collect())
+}
+
+pub(crate) fn count_under(connection: &Connection, root: &Path) -> Result<usize> {
+    let count: i64 = connection.query_row(
+        &format!("SELECT COUNT(*) FROM local_tracks WHERE {UNDER_FOLDER}"),
+        folder_bounds(root),
+        |row| row.get(0),
+    )?;
+    Ok(count.max(0) as usize)
 }
 
 #[derive(Debug, Default)]
@@ -28,7 +68,11 @@ pub struct ScanSummary {
 }
 
 impl ScanSummary {
-    fn change(&self) -> LibraryChange {
+    pub fn is_changed(&self) -> bool {
+        !self.added.is_empty() || !self.removed.is_empty()
+    }
+
+    pub fn change(&self) -> LibraryChange {
         LibraryChange {
             tracks: self.indexed,
             added: self.added.clone(),
@@ -50,6 +94,15 @@ struct IndexCounts {
 impl IndexCounts {
     fn changed(&self) -> bool {
         self.indexed > 0 || !self.removed.is_empty() || self.moved > 0
+    }
+
+    fn absorb(&mut self, other: Self) {
+        self.indexed += other.indexed;
+        self.unchanged += other.unchanged;
+        self.added.extend(other.added);
+        self.touched.extend(other.touched);
+        self.removed.extend(other.removed);
+        self.moved += other.moved;
     }
 }
 
@@ -144,6 +197,10 @@ pub(crate) fn migrate(connection: &Connection) -> Result<()> {
          CREATE TABLE IF NOT EXISTS library_meta (
              key TEXT PRIMARY KEY,
              value INTEGER NOT NULL
+         );
+         CREATE TABLE IF NOT EXISTS library_folders (
+             path TEXT PRIMARY KEY COLLATE NOCASE,
+             added_at INTEGER NOT NULL
          );",
     )?;
     for (column, kind) in [
@@ -270,6 +327,53 @@ fn upsert(
 
 type Probed = (Track, String, Option<i64>);
 
+struct Fresh<'a> {
+    path: &'a Path,
+    size: i64,
+    modified_ms: i64,
+    probed: Probed,
+}
+
+fn probe<'a>(
+    connection: &Connection,
+    path: &'a Path,
+    counts: &mut IndexCounts,
+    stat: &mut dyn FnMut(&Path) -> Option<(i64, i64)>,
+    read: &mut dyn FnMut(&Path) -> Option<Probed>,
+) -> Option<Fresh<'a>> {
+    let (size, modified_ms) = stat(path)?;
+    if stored_stamp(connection, path) == Some((size, modified_ms)) {
+        counts.unchanged += 1;
+        return None;
+    }
+    Some(Fresh {
+        path,
+        size,
+        modified_ms,
+        probed: read(path)?,
+    })
+}
+
+fn store(connection: &Connection, fresh: Fresh, counts: &mut IndexCounts) -> Result<()> {
+    let (track, genre, year) = fresh.probed;
+    let is_new = !is_known(connection, &track.id);
+    upsert(
+        connection,
+        fresh.path,
+        fresh.size,
+        fresh.modified_ms,
+        &track,
+        &genre,
+        year,
+    )?;
+    counts.indexed += 1;
+    counts.touched.push(track.id.clone());
+    if is_new {
+        counts.added.push(track);
+    }
+    Ok(())
+}
+
 fn index_paths(
     connection: &Connection,
     paths: &[PathBuf],
@@ -278,22 +382,8 @@ fn index_paths(
 ) -> Result<IndexCounts> {
     let mut counts = IndexCounts::default();
     for path in paths {
-        let Some((size, modified_ms)) = stat(path) else {
-            continue;
-        };
-        if stored_stamp(connection, path) == Some((size, modified_ms)) {
-            counts.unchanged += 1;
-            continue;
-        }
-        let Some((track, genre, year)) = read(path) else {
-            continue;
-        };
-        let is_new = !is_known(connection, &track.id);
-        upsert(connection, path, size, modified_ms, &track, &genre, year)?;
-        counts.indexed += 1;
-        counts.touched.push(track.id.clone());
-        if is_new {
-            counts.added.push(track);
+        if let Some(fresh) = probe(connection, path, &mut counts, stat, read) {
+            store(connection, fresh, &mut counts)?;
         }
     }
     Ok(counts)
@@ -304,14 +394,9 @@ fn prune_under(
     root: &Path,
     seen: &HashSet<String>,
 ) -> Result<Vec<String>> {
-    let rows: Vec<(String, String)> = {
-        let mut statement = connection.prepare("SELECT id, path FROM local_tracks")?;
-        let rows = statement.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
-        rows.flatten().collect()
-    };
     let mut removed = Vec::new();
-    for (id, path) in rows {
-        if !under_root(&path, root) || seen.contains(&path.to_lowercase()) {
+    for (id, path) in rows_under(connection, root)? {
+        if seen.contains(&path.to_lowercase()) {
             continue;
         }
         connection.execute("DELETE FROM local_tracks WHERE id = ?1", [&id])?;
@@ -327,33 +412,58 @@ pub fn scan_root(state: &AppState, root: &Path) -> Result<ScanSummary> {
         ));
     }
     let mut connection = state.db()?;
-    let transaction = connection.transaction()?;
-    migrate(&transaction)?;
+    migrate(&connection)?;
     let mut files = Vec::new();
     local::collect(root, 0, &mut files);
-    let seen: HashSet<String> = files
-        .iter()
-        .map(|path| path.to_string_lossy().to_lowercase())
-        .collect();
     let mut stat = stamp;
     let mut read = |path: &Path| local::read_probed(state, path);
-    let counts = index_paths(&transaction, &files, &mut stat, &mut read)?;
-    let removed = prune_under(&transaction, root, &seen)?;
-    crate::playlists::smart::apply_changes(&transaction, &counts.touched, &removed)?;
-    transaction.commit()?;
+    let counts = sync_files(&mut connection, root, &files, &mut stat, &mut read)?;
     tracing::info!(
         indexed = counts.indexed,
         unchanged = counts.unchanged,
         added = counts.added.len(),
-        removed = removed.len(),
+        removed = counts.removed.len(),
         root = %root.display(),
         "library scanned"
     );
     Ok(ScanSummary {
         indexed: files.len(),
         added: counts.added,
-        removed,
+        removed: counts.removed,
     })
+}
+
+fn sync_files(
+    connection: &mut Connection,
+    root: &Path,
+    files: &[PathBuf],
+    stat: &mut dyn FnMut(&Path) -> Option<(i64, i64)>,
+    read: &mut dyn FnMut(&Path) -> Option<Probed>,
+) -> Result<IndexCounts> {
+    let mut counts = IndexCounts::default();
+    for chunk in files.chunks(SCAN_CHUNK) {
+        let fresh: Vec<Fresh> = chunk
+            .iter()
+            .filter_map(|path| probe(connection, path, &mut counts, stat, read))
+            .collect();
+        if fresh.is_empty() {
+            continue;
+        }
+        let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        for song in fresh {
+            store(&transaction, song, &mut counts)?;
+        }
+        transaction.commit()?;
+    }
+    let seen: HashSet<String> = files
+        .iter()
+        .map(|path| path.to_string_lossy().to_lowercase())
+        .collect();
+    let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    counts.removed = prune_under(&transaction, root, &seen)?;
+    crate::playlists::smart::apply_changes(&transaction, &counts.touched, &counts.removed)?;
+    transaction.commit()?;
+    Ok(counts)
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -364,7 +474,7 @@ enum Job {
     DropTree(PathBuf),
 }
 
-fn plan(events: &[(EventKind, Vec<PathBuf>)]) -> Vec<Job> {
+fn plan(events: &[FileEvent]) -> Vec<Job> {
     let mut jobs = Vec::new();
     for (kind, paths) in events {
         match kind {
@@ -421,17 +531,9 @@ fn drop_path(connection: &Connection, path: &Path) -> Result<Vec<String>> {
     Ok(ids)
 }
 
-fn drop_tree(connection: &Connection, root: &Path) -> Result<Vec<String>> {
-    let rows: Vec<(String, String)> = {
-        let mut statement = connection.prepare("SELECT id, path FROM local_tracks")?;
-        let rows = statement.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
-        rows.flatten().collect()
-    };
+pub(crate) fn drop_tree(connection: &Connection, root: &Path) -> Result<Vec<String>> {
     let mut removed = Vec::new();
-    for (id, path) in rows {
-        if !under_root(&path, root) {
-            continue;
-        }
+    for (id, _) in rows_under(connection, root)? {
         connection.execute("DELETE FROM local_tracks WHERE id = ?1", [&id])?;
         removed.push(id);
     }
@@ -449,27 +551,29 @@ fn apply_plan(
     for job in jobs {
         match job {
             Job::Move(from, to) => counts.moved += move_row(connection, from, to)?,
-            Job::Drop(path) => counts.removed.extend(drop_path(connection, path)?),
+            Job::Drop(path) => {
+                let mut gone = drop_path(connection, path)?;
+                if gone.is_empty() {
+                    gone = drop_tree(connection, path)?;
+                }
+                counts.removed.extend(gone);
+            }
             Job::DropTree(path) => counts.removed.extend(drop_tree(connection, path)?),
             Job::Index(path) => {
                 let mut files = Vec::new();
                 if path.is_dir() {
                     walk(path, &mut files);
-                } else {
+                } else if local::is_audio(path) {
                     files.push(path.clone());
                 }
-                let here = index_paths(connection, &files, stat, read)?;
-                counts.indexed += here.indexed;
-                counts.unchanged += here.unchanged;
-                counts.added.extend(here.added);
-                counts.touched.extend(here.touched);
+                counts.absorb(index_paths(connection, &files, stat, read)?);
             }
         }
     }
     Ok(counts)
 }
 
-fn total(connection: &Connection) -> usize {
+pub(crate) fn total(connection: &Connection) -> usize {
     connection
         .query_row("SELECT COUNT(*) FROM local_tracks", [], |row| {
             row.get::<_, i64>(0)
@@ -478,13 +582,27 @@ fn total(connection: &Connection) -> usize {
         .max(0) as usize
 }
 
-fn apply_events(state: &AppState, events: &[(EventKind, Vec<PathBuf>)]) -> Result<IndexCounts> {
-    let jobs = plan(events);
+fn events_inside(events: &[FileEvent], roots: &[PathBuf]) -> Vec<FileEvent> {
+    let belongs = |path: &PathBuf| {
+        roots
+            .iter()
+            .any(|root| path != root && under_root(&path.to_string_lossy(), root))
+    };
+    events
+        .iter()
+        .filter(|(_, paths)| paths.iter().any(belongs))
+        .cloned()
+        .collect()
+}
+
+fn apply_events(state: &AppState, events: &[FileEvent]) -> Result<IndexCounts> {
+    let _turn = folders::take_turn();
+    let mut connection = state.db()?;
+    let jobs = plan(&events_inside(events, &folders::roots(&connection)?));
     if jobs.is_empty() {
         return Ok(IndexCounts::default());
     }
-    let mut connection = state.db()?;
-    let transaction = connection.transaction()?;
+    let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
     migrate(&transaction)?;
     let mut stat = stamp;
     let mut read = |path: &Path| local::read_probed(state, path);
@@ -503,8 +621,10 @@ fn apply_events(state: &AppState, events: &[(EventKind, Vec<PathBuf>)]) -> Resul
     Ok(counts)
 }
 
-pub fn watch(app: &AppHandle, state: Arc<AppState>, root: PathBuf) -> Result<()> {
-    let (sender, receiver) = mpsc::channel::<notify::Event>();
+fn listen_to(
+    roots: &[PathBuf],
+    sender: mpsc::Sender<notify::Event>,
+) -> Result<notify::RecommendedWatcher> {
     let mut watcher = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
         if let Ok(event) = event {
             if event.kind.is_access() {
@@ -514,9 +634,17 @@ pub fn watch(app: &AppHandle, state: Arc<AppState>, root: PathBuf) -> Result<()>
         }
     })
     .map_err(|error| AppError::Message(format!("watcher failed: {error}")))?;
-    watcher
-        .watch(&root, RecursiveMode::Recursive)
-        .map_err(|error| AppError::Message(format!("watch failed: {error}")))?;
+    for root in roots {
+        if let Err(error) = watcher.watch(root, RecursiveMode::Recursive) {
+            tracing::warn!(%error, root = %root.display(), "library folder cannot be watched");
+        }
+    }
+    Ok(watcher)
+}
+
+pub fn watch(app: &AppHandle, state: &AppState, roots: &[PathBuf]) -> Result<()> {
+    let (sender, receiver) = mpsc::channel::<notify::Event>();
+    let watcher = listen_to(roots, sender)?;
     let mut slot = state
         .library_watcher
         .lock()
@@ -547,7 +675,7 @@ pub fn watch(app: &AppHandle, state: Arc<AppState>, root: PathBuf) -> Result<()>
                         }
                     }
                     Err(error) => {
-                        tracing::warn!(%error, root = %root.display(), "library folder unreachable");
+                        tracing::warn!(%error, "library changes could not be applied");
                     }
                 }
             }
@@ -606,20 +734,10 @@ pub async fn scan_library(
     path: String,
 ) -> Result<usize> {
     let state = state.inner().clone();
-    let root = local::folder(&path)?;
-    let folder = root.clone();
-    let summary = tokio::task::spawn_blocking(move || scan_root(&state, &folder))
+    tokio::task::spawn_blocking(move || folders::add(&app, &state, &path))
         .await
-        .map_err(|error| AppError::Message(error.to_string()))??;
-    watch(&app, state_from_app(&app)?, root.clone())?;
-    crate::events::emit(&app, crate::events::Event::LibraryChanged(summary.change()));
-    Ok(summary.indexed)
-}
-
-fn state_from_app(app: &AppHandle) -> Result<Arc<AppState>> {
-    app.try_state::<Arc<AppState>>()
-        .map(|state| state.inner().clone())
-        .ok_or_else(|| AppError::Message("state missing".into()))
+        .map_err(|error| AppError::Message(error.to_string()))?
+        .map(|added| added.tracks)
 }
 
 #[tauri::command]
@@ -683,6 +801,176 @@ mod tests {
         let root = Path::new("C:/music");
         assert!(under_root("C:/music/album/song.mp3", root));
         assert!(!under_root("C:/other/song.mp3", root));
+    }
+
+    #[test]
+    fn a_sibling_with_the_same_prefix_is_not_inside() {
+        let connection = memory();
+        insert(&connection, "a", "One", "X", "Y");
+        assert_eq!(
+            count_under(&connection, Path::new("C:/music")).expect("count"),
+            1
+        );
+        assert_eq!(
+            count_under(&connection, Path::new("C:/mus")).expect("count"),
+            0
+        );
+        assert_eq!(
+            count_under(&connection, Path::new("C:/")).expect("count"),
+            1
+        );
+    }
+
+    #[test]
+    fn a_renamed_folder_with_a_dot_drops_its_old_rows() {
+        let connection = memory();
+        let old = track("local:old", "Old", "X", "Y");
+        upsert(
+            &connection,
+            Path::new("C:/music/Vol. 1/song.flac"),
+            1,
+            1,
+            &old,
+            "",
+            None,
+        )
+        .expect("upsert");
+        let jobs = plan(&[(
+            EventKind::Modify(ModifyKind::Name(RenameMode::From)),
+            vec![PathBuf::from("C:/music/Vol. 1")],
+        )]);
+        let counts = apply_plan(
+            &connection,
+            &jobs,
+            &mut |_| None,
+            &mut |_| None,
+            &mut |_, _| {},
+        )
+        .expect("plan");
+        assert_eq!(counts.removed, vec!["local:old".to_string()]);
+    }
+
+    #[test]
+    fn events_outside_the_chosen_folders_are_ignored() {
+        let roots = [PathBuf::from("C:/music")];
+        let event = |path: &str| {
+            (
+                EventKind::Remove(notify::event::RemoveKind::Any),
+                vec![PathBuf::from(path)],
+            )
+        };
+        let events = [
+            event("C:/music"),
+            event("C:/music/song.mp3"),
+            event("C:/other/song.mp3"),
+        ];
+        let kept = events_inside(&events, &roots);
+        assert_eq!(kept.len(), 1);
+        assert_eq!(kept[0].1[0], PathBuf::from("C:/music/song.mp3"));
+    }
+
+    #[test]
+    fn real_file_changes_reach_the_library() {
+        let first = temp_root("watch-a");
+        let second = temp_root("watch-b");
+        let roots = [first.clone(), second.clone()];
+        let connection = memory();
+        let (sender, receiver) = mpsc::channel();
+        let watcher = listen_to(&roots, sender).expect("watcher");
+        let sync = || {
+            std::thread::sleep(Duration::from_millis(700));
+            let batch: Vec<FileEvent> = receiver
+                .try_iter()
+                .map(|event| (event.kind, event.paths))
+                .collect();
+            let jobs = plan(&events_inside(&batch, &roots));
+            apply_plan(
+                &connection,
+                &jobs,
+                &mut stamp,
+                &mut |path| {
+                    let name = path.to_string_lossy().to_string();
+                    let is_song = path.extension().is_some_and(|kind| kind == "mp3");
+                    is_song.then(|| (track(&name, &name, "X", "Y"), String::new(), None))
+                },
+                &mut |path, out| local::collect(path, 0, out),
+            )
+            .expect("batch");
+            (
+                count_under(&connection, &first).expect("first"),
+                count_under(&connection, &second).expect("second"),
+            )
+        };
+
+        let album = first.join("Vol. 1");
+        fs::create_dir(&album).expect("album");
+        fs::write(album.join("one.mp3"), b"one").expect("one");
+        fs::write(album.join("two.mp3"), b"two").expect("two");
+        fs::write(album.join("cover.jpg"), b"cover").expect("cover");
+        fs::write(second.join("three.mp3"), b"three").expect("three");
+        assert_eq!(sync(), (2, 1));
+
+        let renamed = first.join("Vol. 2");
+        fs::rename(&album, &renamed).expect("rename");
+        assert_eq!(sync(), (2, 1));
+        assert_eq!(count_under(&connection, &renamed).expect("renamed"), 2);
+
+        fs::remove_file(second.join("three.mp3")).expect("delete");
+        assert_eq!(sync(), (2, 0));
+
+        fs::remove_dir_all(&renamed).expect("delete album");
+        assert_eq!(sync(), (0, 0));
+
+        drop(watcher);
+        fs::remove_dir_all(&first).ok();
+        fs::remove_dir_all(&second).ok();
+    }
+
+    #[test]
+    fn a_long_scan_lets_others_write_between_chunks() {
+        let root = temp_root("chunks");
+        let database = root.join("library.db");
+        let mut connection = Connection::open(&database).expect("db");
+        migrate(&connection).expect("migrate");
+        let files: Vec<PathBuf> = (0..SCAN_CHUNK * 2 + 1)
+            .map(|index| root.join(format!("{index}.mp3")))
+            .collect();
+        let mut writes = 0usize;
+        let mut asked = 0usize;
+        let mut read = |path: &Path| {
+            asked += 1;
+            if asked % SCAN_CHUNK == SCAN_CHUNK / 2 {
+                let other = Connection::open(&database).expect("other");
+                other
+                    .execute("INSERT INTO library_folders VALUES (?1, 1)", [asked as i64])
+                    .expect("free to write");
+                writes += 1;
+            }
+            let name = path.to_string_lossy().to_string();
+            Some((track(&name, &name, "X", "Y"), String::new(), None))
+        };
+        let counts = sync_files(
+            &mut connection,
+            &root,
+            &files,
+            &mut |_| Some((1, 1)),
+            &mut read,
+        )
+        .expect("sync");
+        assert_eq!(counts.added.len(), files.len());
+        assert_eq!(writes, 2);
+        let again = sync_files(
+            &mut connection,
+            &root,
+            &files[1..],
+            &mut |_| Some((1, 1)),
+            &mut |_| None,
+        )
+        .expect("again");
+        assert_eq!(again.unchanged, files.len() - 1);
+        assert_eq!(again.removed.len(), 1);
+        drop(connection);
+        fs::remove_dir_all(&root).ok();
     }
 
     #[test]

@@ -8,13 +8,18 @@ use std::sync::Arc;
 use std::time::Duration;
 use tauri::{AppHandle, Manager};
 
+const MAX_SKIPS: usize = 50;
+
 pub fn play(app: &AppHandle, state: &AppState, track: &Track) -> Result<()> {
     if track.source == SourceId::Ytmusic && spotify_is_playing_here(state) {
         let url = spotify_search_url(track)?;
         return open_in_browser(app, state, &url, track);
     }
     match track.source {
-        SourceId::Local => play_local(app, state, track, None),
+        SourceId::Local => begin_local(app, state, track, None).inspect_err(|error| {
+            clear_local(app, state);
+            report_unplayable(app, track, error);
+        }),
         SourceId::Spotify => {
             let id = track.id.trim_start_matches("spotify:");
             open_source(&format!("spotify:track:{id}"), track)
@@ -59,19 +64,13 @@ pub fn play(app: &AppHandle, state: &AppState, track: &Track) -> Result<()> {
     }
 }
 
-fn play_local(
+fn begin_local(
     app: &AppHandle,
     state: &AppState,
     track: &Track,
     fade_ms: Option<u32>,
 ) -> Result<()> {
-    let (cached_gain, path) = match start_local(state, track, fade_ms) {
-        Ok(started) => started,
-        Err(error) => {
-            report_local_failure(app, state, track, &error);
-            return Err(error);
-        }
-    };
+    let (cached_gain, path) = start_local(state, track, fade_ms)?;
     let next_items = if let Ok(mut queue) = state.queue.lock() {
         queue.mark_playing(track);
         queue.remove_id(&track.id).then(|| queue.snapshot())
@@ -140,8 +139,18 @@ fn start_local(
     Ok((cached_gain, path))
 }
 
-fn report_local_failure(app: &AppHandle, state: &AppState, track: &Track, error: &AppError) {
+fn report_unplayable(app: &AppHandle, track: &Track, error: &AppError) {
     tracing::warn!(%error, title = %track.title, "local playback failed");
+    events::emit(
+        app,
+        Event::PlayFailed(PlayFailure {
+            title: track.title.clone(),
+            message: error.to_string(),
+        }),
+    );
+}
+
+fn clear_local(app: &AppHandle, state: &AppState) {
     let _ = state.local_player.stop();
     state
         .local_active
@@ -160,13 +169,6 @@ fn report_local_failure(app: &AppHandle, state: &AppState, track: &Track, error:
         *slot = current.clone();
     }
     events::emit(app, Event::NowPlaying(current));
-    events::emit(
-        app,
-        Event::PlayFailed(PlayFailure {
-            title: track.title.clone(),
-            message: error.to_string(),
-        }),
-    );
 }
 
 pub fn play_album(
@@ -323,15 +325,7 @@ fn local_peek(state: &AppState) -> Option<Track> {
         .filter(|track| track.source == SourceId::Local)
 }
 
-fn advance_local(
-    app: &AppHandle,
-    state: &AppState,
-    current: &NowPlaying,
-    fade_ms: Option<u32>,
-) -> bool {
-    let Some(track) = current.track.as_ref() else {
-        return false;
-    };
+fn upcoming_local(state: &AppState, current: &NowPlaying, track: &Track) -> Option<(Track, bool)> {
     let peeked = local_peek(state);
     let decision = crossfade::follow(current.repeat, peeked.is_some());
     let peeked = match decision {
@@ -346,48 +340,64 @@ fn advance_local(
             .filter(|queued| queued.source == SourceId::Local),
         _ => peeked,
     };
-    let Some((next, consume)) = crossfade::target(decision, Some(track), peeked) else {
+    crossfade::target(decision, Some(track), peeked)
+}
+
+fn advance_local(
+    app: &AppHandle,
+    state: &AppState,
+    current: &NowPlaying,
+    fade_ms: Option<u32>,
+) -> bool {
+    let Some(track) = current.track.as_ref() else {
         return false;
     };
-    if consume {
-        state
-            .queue_hold_until
-            .store(now_ms() + 10_000, std::sync::atomic::Ordering::SeqCst);
-    }
-    if play_local(app, state, &next, fade_ms).is_ok() {
+    for _ in 0..MAX_SKIPS {
+        let Some((next, consume)) = upcoming_local(state, current, track) else {
+            return false;
+        };
+        if consume {
+            state
+                .queue_hold_until
+                .store(now_ms() + 10_000, std::sync::atomic::Ordering::SeqCst);
+        }
+        let started = begin_local(app, state, &next, fade_ms);
         if consume {
             let items = state
                 .queue
                 .lock()
                 .map(|mut queue| {
-                    queue.take_if_next(&next.id);
+                    if started.is_ok() {
+                        queue.take_if_next(&next.id);
+                    } else {
+                        queue.discard(&next.id);
+                    }
                     queue.snapshot()
                 })
                 .unwrap_or_default();
             events::emit(app, Event::UpNext(items));
         }
-        return true;
+        let Err(error) = started else {
+            return true;
+        };
+        state
+            .queue_hold_until
+            .store(0, std::sync::atomic::Ordering::SeqCst);
+        report_unplayable(app, &next, &error);
+        if !consume {
+            return false;
+        }
     }
-    state
-        .queue_hold_until
-        .store(0, std::sync::atomic::Ordering::SeqCst);
-    tracing::warn!(title = %next.title, "the next local track could not start");
     false
 }
 
-struct SongProgress {
-    remaining_ms: u64,
-    ended: bool,
-    finished: bool,
-}
-
-fn song_progress(duration_ms: u64, position_ms: u64, deck_empty: bool) -> SongProgress {
-    let ended = deck_empty || position_ms >= duration_ms.max(1);
-    let finished = ended || position_ms + 1500 >= duration_ms.max(1);
-    SongProgress {
-        remaining_ms: duration_ms.saturating_sub(position_ms),
-        ended,
-        finished,
+fn shown_position(position_ms: u64, duration_ms: u64, ended: bool) -> u64 {
+    if duration_ms == 0 {
+        position_ms
+    } else if ended {
+        duration_ms
+    } else {
+        position_ms.min(duration_ms)
     }
 }
 
@@ -413,11 +423,10 @@ pub fn spawn_monitor(app: AppHandle) {
             }
             let status = state.local_player.status();
             let duration_ms = state.local_player.duration_ms();
-            let progress = song_progress(duration_ms, status.position_ms, status.finished);
-            let finished = progress.finished;
-            if status.is_playing && !finished {
+            let ended = status.finished;
+            if status.is_playing && !ended {
                 if let Some(fade_ms) = crossfade::fade_for(
-                    progress.remaining_ms,
+                    duration_ms.saturating_sub(status.position_ms),
                     state.settings().playback.crossfade_ms,
                 ) {
                     if advance_local(&app, &state, &current, Some(fade_ms)) {
@@ -425,15 +434,15 @@ pub fn spawn_monitor(app: AppHandle) {
                     }
                 }
             }
-            if progress.ended && advance_local(&app, &state, &current, None) {
+            if ended && advance_local(&app, &state, &current, None) {
                 continue;
             }
             if state.now_playing().track.is_none() {
                 continue;
             }
             let mut updated = current.clone();
-            updated.position_ms = status.position_ms;
-            updated.is_playing = status.is_playing;
+            updated.position_ms = shown_position(status.position_ms, duration_ms, ended);
+            updated.is_playing = status.is_playing && !ended;
             updated.updated_at = now_ms();
             if let Ok(mut slot) = state.now_playing.write() {
                 *slot = updated.clone();
@@ -442,7 +451,7 @@ pub fn spawn_monitor(app: AppHandle) {
                 entry.duration_ms = duration_ms;
             }
             events::emit(&app, Event::NowPlaying(updated));
-            if finished {
+            if ended {
                 state
                     .local_active
                     .store(false, std::sync::atomic::Ordering::SeqCst);
@@ -517,23 +526,22 @@ mod tests {
             crate::audio::effects::scaled_duration_ms(duration_ms, 1.25),
             duration_ms
         );
-        let near = song_progress(duration_ms, 143_000, false);
-        assert!(near.finished);
-        assert!(!near.ended);
-        assert_eq!(near.remaining_ms, 1_000);
-        let at_end = song_progress(duration_ms, 144_000, false);
-        assert!(at_end.finished);
-        assert!(at_end.ended);
-        assert_eq!(at_end.remaining_ms, 0);
     }
 
     #[test]
     fn a_slow_rate_stretches_the_duration_once() {
-        let duration_ms = crate::audio::effects::scaled_duration_ms(180_000, 0.85);
-        assert_eq!(duration_ms, 211_765);
-        let at_end = song_progress(duration_ms, 211_765, false);
-        assert!(at_end.ended);
-        assert!(!song_progress(duration_ms, 210_000, false).ended);
+        assert_eq!(
+            crate::audio::effects::scaled_duration_ms(180_000, 0.85),
+            211_765
+        );
+    }
+
+    #[test]
+    fn the_shown_position_never_passes_the_end() {
+        assert_eq!(shown_position(143_000, 144_000, false), 143_000);
+        assert_eq!(shown_position(150_000, 144_000, false), 144_000);
+        assert_eq!(shown_position(143_200, 144_000, true), 144_000);
+        assert_eq!(shown_position(5_000, 0, false), 5_000);
     }
 
     #[test]
