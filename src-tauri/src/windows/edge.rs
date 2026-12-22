@@ -107,6 +107,7 @@ pub fn show_on_every_desktop(window: &WebviewWindow) {
         let wanted = (style | WS_EX_TOOLWINDOW.0 as isize) & !(WS_EX_APPWINDOW.0 as isize);
         SetWindowLongPtrW(hwnd, GWL_EXSTYLE, wanted);
     }
+    crate::windows::pin::never_a_game(window);
 }
 
 #[cfg(not(windows))]
