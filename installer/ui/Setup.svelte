@@ -1,7 +1,18 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { info, listen, send, type Stage } from "./bridge";
-  import { between, FACE, follow, lineAt, lockup, NAME, stagePlace, swing, type Lockup } from "./layout";
+  import {
+    between,
+    FACE,
+    follow,
+    lineAt,
+    linePlace,
+    lockup,
+    NAME,
+    stagePlace,
+    swing,
+    type Lockup,
+  } from "./layout";
   import { createRenderer, type Renderer } from "./sky";
   import { en, es } from "./text";
   import Toggle from "./Toggle.svelte";
@@ -12,7 +23,7 @@
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const compact = info.auto;
   const megabytes = Math.max(1, Math.round(info.bytes / 1_000_000));
-  const weight = 700;
+  const weight = 400;
 
   let lang = $state<"es" | "en">(navigator.language.startsWith("es") ? "es" : "en");
   let text = $derived(lang === "es" ? es : en);
@@ -118,7 +129,7 @@
     const ink = pen();
     if (!ink) return;
     ink.font = `${weight} 200px "${FACE}"`;
-    ink.letterSpacing = "-8px";
+    ink.letterSpacing = "-3px";
     place = lockup(width, height, ink.measureText("N").width / 200, ink.measureText("xglow").width / 200);
     if (!compact) renderer?.type(previous, words, paint);
   }
@@ -127,21 +138,22 @@
     ink.textBaseline = "alphabetic";
     if (value === NAME) {
       ink.font = `${weight} ${place.size}px "${FACE}"`;
-      ink.letterSpacing = `${place.size * -0.04}px`;
+      ink.letterSpacing = `${place.size * -0.015}px`;
       ink.fillText("N", place.start, place.baseline);
       ink.fillText("xglow", place.rest, place.baseline);
       return;
     }
-    let size = Math.min(width * 0.12, height * 0.17);
+    const spot = linePlace(width, height);
+    let size = spot.size;
     ink.font = `${weight} ${size}px "${FACE}"`;
-    ink.letterSpacing = `${size * -0.04}px`;
+    ink.letterSpacing = `${size * -0.01}px`;
     const wide = ink.measureText(value).width;
     size *= Math.min(1, (width * 0.86) / wide);
     ink.font = `${weight} ${size}px "${FACE}"`;
-    ink.letterSpacing = `${size * -0.04}px`;
+    ink.letterSpacing = `${size * -0.01}px`;
     const span = ink.measureText(value).width;
     lineBox = { start: (width - span) / 2, end: (width + span) / 2 };
-    ink.fillText(value, lineBox.start, height * 0.735);
+    ink.fillText(value, lineBox.start, spot.baseline);
   }
 
   function say(value: string): void {
@@ -155,7 +167,10 @@
   function step(delta: number, time: number): void {
     const busy = phase === "installing" || phase === "done" || phase === "failed";
     night = follow(night, compact ? 0 : 1, delta, 2.6);
-    travel = Math.min(1, travel + (busy ? delta / (calm ? 300 : 1500) : 0));
+    travel = Math.min(
+      1,
+      travel + (busy && (compact || swap > 0.55 || travel > 0) ? delta / (calm ? 300 : 1500) : 0),
+    );
     swap = Math.min(1, swap + delta / 620);
     flash = follow(flash, 0, delta, 1.1);
     crack = follow(crack, phase === "failed" ? 1 : 0, delta, 5);
@@ -200,11 +215,6 @@
 
   function sing(delta: number, time: number): void {
     const wanted = lineAt(shown);
-    if (words === NAME) {
-      lineSince = time;
-      say(text.prepare);
-      return;
-    }
     if (wanted.index === line) {
       fill = Math.max(fill, wanted.fill);
       if (line === stages.length - 1 && shown >= 1 && time - lineSince > 850) complete();
@@ -269,10 +279,8 @@
     fill = 0;
     finished = false;
     warm = false;
-    if (phase === "failed") {
-      lineSince = performance.now();
-      say(text.prepare);
-    }
+    lineSince = performance.now();
+    say(text.prepare);
     phase = "installing";
     send(shortcut ? "install" : "install-no-shortcut");
   }
@@ -401,7 +409,7 @@
     position: fixed;
     inset: 0;
     color: #ece8e6;
-    font-family: Lexend, sans-serif;
+    font-family: "Libre Franklin", sans-serif;
     font-weight: 400;
     font-size: 15px;
     line-height: 1.4;
@@ -433,8 +441,9 @@
     inset: 34% 0 auto;
     margin: 0;
     text-align: center;
+    font-family: Gloock, serif;
     font-size: 11vw;
-    font-weight: 700;
+    font-weight: 400;
     line-height: 1;
     letter-spacing: -0.04em;
   }
@@ -515,10 +524,10 @@
   .main {
     position: relative;
     padding: 6px 4px 12px;
-    font-size: clamp(27px, 2.5vw, 42px);
-    font-weight: 600;
+    font-family: Gloock, serif;
+    font-size: clamp(30px, 2.8vw, 48px);
+    font-weight: 400;
     line-height: 1.1;
-    letter-spacing: -0.03em;
   }
 
   .main::before,

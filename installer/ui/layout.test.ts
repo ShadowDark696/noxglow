@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { between, follow, lineAt, lockup, stagePlace, swing } from "./layout";
+import { between, follow, lineAt, linePlace, lockup, stagePlace, swing } from "./layout";
 
 describe("lockup", () => {
   it("keeps the wordmark centered with the moon between its letters", () => {
@@ -28,6 +28,21 @@ describe("lineAt", () => {
     expect([0, 0.08, 0.5, 0.8, 0.96, 1].map((value) => lineAt(value).index)).toEqual([0, 1, 1, 2, 3, 3]);
     expect(lineAt(0.44).fill).toBeCloseTo(0.5);
     expect(lineAt(1).fill).toBe(1);
+  });
+});
+
+describe("linePlace", () => {
+  it("leaves clear space between the moon and the letters", () => {
+    for (const [width, height] of [
+      [1366, 768],
+      [1920, 1080],
+      [3440, 1440],
+      [1080, 1920],
+    ] as const) {
+      const moon = stagePlace(width, height);
+      const line = linePlace(width, height);
+      expect(line.baseline - line.size - (moon.y + moon.radius)).toBeGreaterThan(0);
+    }
   });
 });
 

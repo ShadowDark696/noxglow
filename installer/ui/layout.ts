@@ -1,4 +1,4 @@
-export const FACE = "Lexend";
+export const FACE = "Gloock";
 export const NAME = "Noxglow";
 
 const STOPS = [0, 0.08, 0.8, 0.95, 1];
@@ -31,14 +31,18 @@ export function lockup(width: number, height: number, first: number, rest: numbe
     baseline,
     moon: {
       x: start + (first + gap + ball / 2) * size,
-      y: baseline - 0.33 * size,
+      y: baseline - 0.35 * size,
       radius: (ball / 2) * size,
     },
   };
 }
 
 export function stagePlace(width: number, height: number): Spot {
-  return { x: width / 2, y: height * 0.4, radius: Math.min(height * 0.25, width * 0.2) };
+  return { x: width / 2, y: height * 0.335, radius: Math.min(height * 0.215, width * 0.2) };
+}
+
+export function linePlace(width: number, height: number): { baseline: number; size: number } {
+  return { baseline: height * 0.735, size: Math.min(width * 0.11, height * 0.165) };
 }
 
 export function lineAt(progress: number): { index: number; fill: number } {
