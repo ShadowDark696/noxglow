@@ -2,6 +2,8 @@ pub mod curtain;
 pub mod desktop;
 pub mod edge;
 pub mod monitors;
+#[cfg(windows)]
+pub mod pin;
 pub mod rest;
 pub mod tray;
 mod tray_icon;
