@@ -1,61 +1,237 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import Glass from "@/lib/glass/Glass.svelte";
   import { info, listen, send, type Stage } from "./bridge";
-  import Crescent from "./Crescent.svelte";
-  import EdgeLight from "./EdgeLight.svelte";
-  import MoonToggle from "./MoonToggle.svelte";
-  import { slideIn, slideOut } from "./motion";
-  import Nebula from "./Nebula.svelte";
-  import Orb from "./Orb.svelte";
-  import { roman } from "./phase";
+  import { between, FACE, follow, lineAt, lockup, NAME, stagePlace, swing, type Lockup } from "./layout";
+  import { createRenderer, type Renderer } from "./sky";
   import { en, es } from "./text";
+  import Toggle from "./Toggle.svelte";
 
   type Phase = "welcome" | "installing" | "done" | "failed";
 
-  const WIDTH = 820;
-  const HEIGHT = 540;
   const stages: Stage[] = ["prepare", "copy", "shortcuts", "finish"];
+  const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const compact = info.auto;
   const megabytes = Math.max(1, Math.round(info.bytes / 1_000_000));
+  const weight = 700;
 
-  let lang = $state<"es" | "en">("es");
+  let lang = $state<"es" | "en">(navigator.language.startsWith("es") ? "es" : "en");
   let text = $derived(lang === "es" ? es : en);
   let phase = $state<Phase>("welcome");
-  let progress = $state(0);
-  let stage = $state<Stage>("prepare");
+  let shown = $state(0);
   let reason = $state("");
   let shortcut = $state(true);
   let openAfter = $state(true);
   let countdown = $state(0);
-  let pointerX = $state(0);
-  let pointerY = $state(0);
-  let fit = $state(1);
+  let warm = $state(false);
+  let leaving = $state(false);
+  let flat = $state(false);
+  let words = $state(NAME);
+  let width = $state(window.innerWidth);
+  let height = $state(window.innerHeight);
+  let place = $state<Lockup>(lockup(window.innerWidth, window.innerHeight, 0.76, 2.9));
+
+  let canvas: HTMLCanvasElement;
+  let action = $state<HTMLButtonElement>();
+  let renderer: Renderer | null = null;
+  let target = 0;
+  let finished = false;
+  let line = 0;
+  let lineSince = 0;
+  let fill = 0;
+  let swap = 1;
+  let previous = "";
+  let travel = 0;
+  let night = 0;
+  let heat = 0.6;
+  let moonPhase = 0;
+  let flash = 0;
+  let crack = 0;
+  let tiltX = 0;
+  let tiltY = 0;
+  let pointerX = 0;
+  let pointerY = 0;
+  let lineBox = { start: 0, end: 1 };
   let timer: ReturnType<typeof setInterval> | undefined;
   let closeTimer: ReturnType<typeof setTimeout> | undefined;
 
-  let lunation = $derived(phase === "installing" ? 1 + progress * 5 : phase === "done" ? 6 : 1);
-  let energy = $derived(phase === "installing" ? 0.5 + progress * 0.5 : phase === "done" ? 1 : 0);
-  let edge = $derived<"idle" | "working" | "done">(
-    phase === "installing" ? "working" : phase === "done" ? "done" : "idle",
-  );
-  let current = $derived(stages.indexOf(stage));
-  let orbMode = $derived<"idle" | "progress" | "count" | "done">(
-    phase === "installing" ? "progress" : countdown > 0 ? "count" : phase === "done" ? "done" : "idle",
-  );
+  let percent = $derived(Math.round(shown * 100));
 
   onMount(() => {
-    const root = document.documentElement;
-    const measure = () => (fit = Math.min(root.clientWidth / WIDTH, root.clientHeight / HEIGHT));
-    const observer = new ResizeObserver(measure);
-    observer.observe(root);
-    measure();
-    if (info.auto) install();
+    let frame = 0;
+    let last = performance.now();
+    let alive = true;
+
+    const start = () => {
+      if (!alive) return;
+      renderer = createRenderer(canvas, compact);
+      flat = !renderer;
+      measure();
+      loadWall();
+      if (compact) install();
+      else action?.focus({ preventScroll: true });
+      const tick = (time: number) => {
+        step(Math.min(60, time - last), time);
+        last = time;
+        frame = requestAnimationFrame(tick);
+      };
+      frame = requestAnimationFrame(tick);
+    };
+
+    Promise.all([document.fonts.load(`${weight} 80px "${FACE}"`, NAME), document.fonts.ready]).then(
+      start,
+      start,
+    );
+    window.addEventListener("resize", measure);
+
     return () => {
-      observer.disconnect();
+      alive = false;
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", measure);
       clearInterval(timer);
       clearTimeout(closeTimer);
+      renderer?.dispose();
     };
   });
+
+  async function loadWall(): Promise<void> {
+    try {
+      const response = await fetch("/wallpaper");
+      const image = await createImageBitmap(await response.blob(), {
+        resizeWidth: 256,
+        resizeHeight: 144,
+        resizeQuality: "high",
+        imageOrientation: "flipY",
+      });
+      renderer?.wall(image);
+    } catch {
+      return;
+    }
+  }
+
+  function pen(): CanvasRenderingContext2D | null {
+    return document.createElement("canvas").getContext("2d");
+  }
+
+  function measure(): void {
+    width = window.innerWidth;
+    height = window.innerHeight;
+    const ink = pen();
+    if (!ink) return;
+    ink.font = `${weight} 200px "${FACE}"`;
+    ink.letterSpacing = "-8px";
+    place = lockup(width, height, ink.measureText("N").width / 200, ink.measureText("xglow").width / 200);
+    if (!compact) renderer?.type(previous, words, paint);
+  }
+
+  function paint(ink: CanvasRenderingContext2D, value: string): void {
+    ink.textBaseline = "alphabetic";
+    if (value === NAME) {
+      ink.font = `${weight} ${place.size}px "${FACE}"`;
+      ink.letterSpacing = `${place.size * -0.04}px`;
+      ink.fillText("N", place.start, place.baseline);
+      ink.fillText("xglow", place.rest, place.baseline);
+      return;
+    }
+    let size = Math.min(width * 0.12, height * 0.17);
+    ink.font = `${weight} ${size}px "${FACE}"`;
+    ink.letterSpacing = `${size * -0.04}px`;
+    const wide = ink.measureText(value).width;
+    size *= Math.min(1, (width * 0.86) / wide);
+    ink.font = `${weight} ${size}px "${FACE}"`;
+    ink.letterSpacing = `${size * -0.04}px`;
+    const span = ink.measureText(value).width;
+    lineBox = { start: (width - span) / 2, end: (width + span) / 2 };
+    ink.fillText(value, lineBox.start, height * 0.735);
+  }
+
+  function say(value: string): void {
+    if (value === words) return;
+    previous = words;
+    words = value;
+    swap = 0;
+    if (!compact) renderer?.type(previous, words, paint);
+  }
+
+  function step(delta: number, time: number): void {
+    const busy = phase === "installing" || phase === "done" || phase === "failed";
+    night = follow(night, compact ? 0 : 1, delta, 2.6);
+    travel = Math.min(1, travel + (busy ? delta / (calm ? 300 : 1500) : 0));
+    swap = Math.min(1, swap + delta / 620);
+    flash = follow(flash, 0, delta, 1.1);
+    crack = follow(crack, phase === "failed" ? 1 : 0, delta, 5);
+
+    if (phase === "installing" && (compact || travel > 0.45)) {
+      const next = follow(shown, target, delta, finished ? 4 : 3);
+      shown = Math.min(next, shown + (delta / 1000) * 0.42);
+      if (finished && shown > 0.995) shown = 1;
+      sing(delta, time);
+    }
+
+    const restful = warm ? 0.05 : 0;
+    moonPhase = follow(moonPhase, busy ? shown : restful, delta, 3.2);
+    heat = follow(heat, phase === "failed" ? 0 : busy ? 0.4 + shown * 0.6 : warm ? 1 : 0.6, delta, 3.4);
+
+    const sway = calm ? 0 : 1;
+    tiltX = follow(tiltX, (pointerX * 0.34 + Math.sin(time / 2600) * 0.09) * sway, delta, 4);
+    tiltY = follow(tiltY, (pointerY * 0.26 + Math.cos(time / 3100) * 0.07) * sway, delta, 4);
+
+    const home = compact
+      ? { x: width / 2, y: height * 0.42, radius: width * 0.3 }
+      : between(place.moon, stagePlace(width, height), swing(travel));
+
+    renderer?.draw(time, {
+      moonX: home.x,
+      moonY: home.y,
+      radius: home.radius,
+      phase: moonPhase,
+      heat,
+      tiltX,
+      tiltY,
+      night,
+      edge: compact || !busy || phase === "failed" ? 0 : shown,
+      flash: compact ? 0 : flash,
+      swap,
+      fill: words === NAME || phase !== "installing" || swap < 0.45 ? 1 : fill,
+      fillStart: lineBox.start,
+      fillEnd: lineBox.end,
+      crack,
+    });
+  }
+
+  function sing(delta: number, time: number): void {
+    const wanted = lineAt(shown);
+    if (words === NAME) {
+      lineSince = time;
+      say(text.prepare);
+      return;
+    }
+    if (wanted.index === line) {
+      fill = Math.max(fill, wanted.fill);
+      if (line === stages.length - 1 && shown >= 1 && time - lineSince > 850) complete();
+      return;
+    }
+    fill = Math.min(1, fill + delta / 380);
+    if (fill < 1 || time - lineSince < 850) return;
+    line += 1;
+    fill = 0;
+    lineSince = time;
+    say(text[stages[line] ?? "finish"]);
+  }
+
+  function complete(): void {
+    phase = "done";
+    flash = 1.25;
+    say(text.doneTitle);
+    if (compact) closeTimer = setTimeout(() => leave("close"), 1500);
+    else if (openAfter) startCountdown();
+  }
+
+  function leave(command: "launch" | "close"): void {
+    if (leaving) return;
+    stopCountdown();
+    leaving = true;
+    closeTimer = setTimeout(() => send(command), calm ? 0 : 520);
+  }
 
   function stopCountdown(): void {
     clearInterval(timer);
@@ -63,182 +239,152 @@
   }
 
   function startCountdown(): void {
-    countdown = 3;
+    countdown = 5;
     timer = setInterval(() => {
       countdown -= 1;
-      if (countdown > 0) return;
-      stopCountdown();
-      send("launch");
+      if (countdown <= 0) leave("launch");
     }, 1000);
   }
 
   listen((message) => {
     if (message.kind === "progress") {
-      progress = message.value;
-      stage = message.stage;
+      target = message.value;
       return;
     }
     if (message.kind === "done") {
-      progress = 1;
-      phase = "done";
-      if (info.auto) {
-        closeTimer = setTimeout(() => send("close"), 1400);
-      } else if (openAfter) {
-        startCountdown();
-      }
+      target = 1;
+      finished = true;
       return;
     }
     reason = message.reason;
     phase = "failed";
+    say(text.failedTitle);
   });
 
   function install(): void {
-    progress = 0;
-    stage = "prepare";
+    if (phase === "installing") return;
+    target = 0;
+    shown = 0;
+    line = 0;
+    fill = 0;
+    finished = false;
+    warm = false;
+    if (phase === "failed") {
+      lineSince = performance.now();
+      say(text.prepare);
+    }
     phase = "installing";
     send(shortcut ? "install" : "install-no-shortcut");
   }
 
   function press(): void {
-    if (phase === "welcome" || phase === "failed") install();
-    else if (phase === "done") send("launch");
-  }
-
-  function drag(event: MouseEvent): void {
-    if (event.button !== 0) return;
-    if ((event.target as HTMLElement).closest("button, label")) return;
-    send("drag");
+    if (phase === "done") leave("launch");
+    else install();
   }
 
   function track(event: PointerEvent): void {
-    const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
-    pointerX = ((event.clientX - box.left) / box.width) * 2 - 1;
-    pointerY = ((event.clientY - box.top) / box.height) * 2 - 1;
+    pointerX = (event.clientX / width) * 2 - 1;
+    pointerY = (event.clientY / height) * 2 - 1;
   }
 
-  function rest(): void {
-    pointerX = 0;
-    pointerY = 0;
+  function keys(event: KeyboardEvent): void {
+    if (event.key === "Escape" && phase !== "installing") leave("close");
+  }
+
+  function drag(event: MouseEvent): void {
+    if (compact && event.button === 0) send("drag");
   }
 </script>
 
-<div class="stage" style="width:{WIDTH}px;height:{HEIGHT}px;--fit:{fit}">
-  <div class="card" onpointermove={track} onpointerleave={rest} onmousedown={drag} role="presentation">
-    <Nebula {pointerX} {pointerY} {energy} />
-    <Crescent {pointerX} {pointerY} {energy} {lunation} bloom={phase === "done"} />
-    <span class="grain" aria-hidden="true"></span>
+<svelte:window onpointermove={track} onkeydown={keys} />
 
-    <header>
-      <div class="top">
-        <span class="mark">N°&nbsp;{info.version}</span>
-        <div class="lang" role="group" aria-label={text.language}>
-          <button class:on={lang === "es"} aria-pressed={lang === "es"} onclick={() => (lang = "es")}>
-            ES
-          </button>
-          <button class:on={lang === "en"} aria-pressed={lang === "en"} onclick={() => (lang = "en")}>
-            EN
+<main class:leaving class:flat class:compact onmousedown={drag} role="presentation">
+  <canvas bind:this={canvas} aria-hidden="true"></canvas>
+  {#if flat && !compact}
+    <h1 class="plain">{words}</h1>
+  {/if}
+
+  {#if compact}
+    <p class="whisper" role="status">
+      {#if phase === "failed"}{reason}{:else if phase === "done"}{text.updated}{:else}{text.updating}
+        {percent}%{/if}
+    </p>
+    {#if phase === "failed"}
+      <button class="quiet" onclick={() => leave("close")}>{text.close}</button>
+    {/if}
+  {:else}
+    <nav>
+      <button aria-label={text.minimize} onclick={() => send("minimize")}>
+        <svg viewBox="0 0 16 16"><path d="M3 12h10" /></svg>
+      </button>
+      <button aria-label={text.close} disabled={phase === "installing"} onclick={() => leave("close")}>
+        <svg viewBox="0 0 16 16"><path d="M3 3l10 10M13 3L3 13" /></svg>
+      </button>
+    </nav>
+
+    {#if phase === "welcome"}
+      <button
+        class="orb"
+        tabindex="-1"
+        aria-hidden="true"
+        style="left:{place.moon.x}px;top:{place.moon.y}px;width:{place.moon.radius * 2}px;height:{place.moon
+          .radius * 2}px"
+        onclick={press}
+        onpointerenter={() => (warm = true)}
+        onpointerleave={() => (warm = false)}
+      ></button>
+      <section class="hello" style="top:{place.baseline + place.size * 0.36}px">
+        <p>{text.tagline}</p>
+        <button
+          class="main"
+          bind:this={action}
+          onclick={press}
+          onpointerenter={() => (warm = true)}
+          onpointerleave={() => (warm = false)}
+        >
+          {info.installed ? text.update : text.install}
+        </button>
+      </section>
+      <footer>
+        <div class="group">
+          <Toggle bind:checked={shortcut} label={text.shortcut} />
+          <Toggle bind:checked={openAfter} label={text.openAfter} />
+        </div>
+        <p class="facts">
+          <span>{info.version}</span>
+          <span>{megabytes} {text.size}</span>
+          <span class="path" title={info.path}>{info.path}</span>
+        </p>
+        <div class="group end">
+          <button class="quiet" onclick={() => send("classic")}>{text.classic}</button>
+          <button
+            class="quiet"
+            aria-label={text.language}
+            onclick={() => (lang = lang === "es" ? "en" : "es")}
+          >
+            {lang === "es" ? "English" : "Español"}
           </button>
         </div>
-      </div>
-      <div class="controls">
-        <Glass radius={13} variant="tiny">
-          <button class="control" aria-label={text.minimize} onclick={() => send("minimize")}>
-            <svg viewBox="0 0 12 12"><path d="M2.5 6h7" /></svg>
+      </footer>
+    {:else if phase === "installing"}
+      <p class="percent" role="progressbar" aria-valuenow={percent}>{percent}%</p>
+    {:else}
+      <section class="after">
+        <p>{phase === "done" ? text.doneBody : reason}</p>
+        <div>
+          <button class="main" onclick={press}>
+            {phase === "done" ? text.open : text.retry}{#if countdown > 0}<i>{countdown}</i>{/if}
           </button>
-        </Glass>
-        <Glass radius={13} variant="tiny">
-          <button
-            class="control"
-            aria-label={text.close}
-            disabled={phase === "installing"}
-            onclick={() => send("close")}
-          >
-            <svg viewBox="0 0 12 12"><path d="M3.5 3.5l5 5M8.5 3.5l-5 5" /></svg>
-          </button>
-        </Glass>
-      </div>
-    </header>
-
-    <section class="column">
-      <p class="eyebrow">
-        {#if phase === "failed"}
-          <span class="warn">{text.failedEyebrow}</span>
-        {:else if phase === "installing"}
-          {text.installing}
-        {:else}
-          {text.eyebrow} <i></i> {text.versionLabel} {info.version}
-        {/if}
-      </p>
-      <h1 class="wordmark">Noxglow</h1>
-
-      <div class="swap">
-        {#key phase}
-          <div class="phase" in:slideIn out:slideOut>
-            {#if phase === "welcome"}
-              <p class="lede">{text.tagline}</p>
-              <div class="options">
-                <MoonToggle bind:checked={shortcut} label={text.shortcut} />
-                <MoonToggle bind:checked={openAfter} label={text.openAfter} />
-              </div>
-            {:else if phase === "installing"}
-              <div class="meter">
-                <span class="percent">{Math.round(progress * 100)}</span><span class="unit">%</span>
-              </div>
-              <ol class="log">
-                {#each stages as item, index (item)}
-                  <li class:past={index < current} class:now={index === current}>
-                    <span class="numeral">{roman(index)}</span>
-                    <span>{text[item]}</span>
-                  </li>
-                {/each}
-              </ol>
-            {:else if phase === "done"}
-              <p class="headline">{text.doneTitle}</p>
-              <p class="lede small">{text.doneBody}</p>
-            {:else}
-              <p class="headline">{text.failedTitle}</p>
-              <p class="reason">{reason}</p>
-            {/if}
-          </div>
-        {/key}
-      </div>
-
-      <div class="action">
-        <Orb
-          mode={orbMode}
-          label={orbMode === "count"
-            ? String(countdown)
-            : phase === "done"
-              ? text.open
-              : phase === "failed"
-                ? text.retry
-                : info.installed
-                  ? text.update
-                  : text.install}
-          ring={orbMode === "count" ? text.ringOpening : text.ring}
-          lit={phase === "done" ? 1 : progress}
-          onpress={press}
-        />
-        <div class="aside">
-          {#if phase === "welcome" || phase === "failed"}
-            <span class="meta">{megabytes} {text.size}</span>
-            <span class="meta path" title={info.path}>{info.path}</span>
-            <button class="link" onclick={() => send("classic")}>{text.classic}</button>
-          {:else if phase === "done"}
-            {#if countdown > 0}
-              <button class="link" onclick={stopCountdown}>{text.cancel}</button>
-            {:else}
-              <button class="link" onclick={() => send("launch")}>{text.open} Noxglow</button>
-              <button class="link quiet" onclick={() => send("close")}>{text.close}</button>
-            {/if}
+          {#if countdown > 0}
+            <button class="quiet" onclick={stopCountdown}>{text.cancel}</button>
+          {:else}
+            <button class="quiet" onclick={() => leave("close")}>{text.close}</button>
           {/if}
         </div>
-      </div>
-    </section>
-
-    <EdgeLight mode={edge} />
-  </div>
-</div>
+      </section>
+    {/if}
+  {/if}
+</main>
 
 <style>
   :global(html),
@@ -247,396 +393,305 @@
     height: 100%;
     background: transparent;
     overflow: hidden;
-    color: #eef1ff;
-    -webkit-font-smoothing: antialiased;
     user-select: none;
-    --np-light: #fff;
+    -webkit-font-smoothing: antialiased;
   }
 
-  .stage {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    margin: -270px 0 0 -410px;
-    transform: scale(var(--fit));
+  main {
+    position: fixed;
+    inset: 0;
+    color: #ece8e6;
+    font-family: Lexend, sans-serif;
+    font-weight: 400;
+    font-size: 15px;
+    line-height: 1.4;
+    transition: opacity 0.5s ease;
   }
 
-  .card {
-    position: absolute;
-    inset: 14px;
-    border-radius: 30px;
-    overflow: hidden;
-    isolation: isolate;
-    background: #060a1e;
-    box-shadow:
-      0 22px 50px rgba(0, 0, 0, 0.6),
-      inset 0 0 0 1px rgba(170, 190, 255, 0.1);
-    animation: open 0.8s cubic-bezier(0.2, 0.9, 0.3, 1) backwards;
+  .leaving {
+    opacity: 0;
+    pointer-events: none;
   }
 
-  .grain {
+  .flat {
+    background: rgba(3, 4, 12, 0.96);
+  }
+
+  canvas {
     position: absolute;
     inset: 0;
-    z-index: 1;
-    pointer-events: none;
-    opacity: 0.09;
-    mix-blend-mode: overlay;
-    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23g)'/></svg>");
+    width: 100%;
+    height: 100%;
   }
 
-  header {
+  .flat canvas {
+    display: none;
+  }
+
+  .plain {
     position: absolute;
-    inset: 0 0 auto 0;
-    z-index: 3;
-    height: 58px;
-    padding: 0 18px 0 26px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    animation: fade 0.8s 1.1s ease-out backwards;
+    inset: 34% 0 auto;
+    margin: 0;
+    text-align: center;
+    font-size: 11vw;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.04em;
   }
 
-  .top {
-    display: flex;
-    align-items: center;
-    gap: 18px;
-  }
-
-  .mark {
-    font-family: "Sofia Sans Extra Condensed", sans-serif;
-    font-size: 13px;
-    font-weight: 600;
-    letter-spacing: 0.24em;
-    color: rgba(190, 204, 255, 0.45);
-  }
-
-  .lang {
-    display: flex;
-    gap: 2px;
-  }
-
-  .lang button {
+  button {
     border: 0;
-    border-radius: 8px;
-    padding: 3px 7px;
-    background: transparent;
-    font-family: "Sofia Sans Extra Condensed", sans-serif;
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 0.18em;
-    color: rgba(190, 204, 255, 0.4);
+    padding: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
     cursor: pointer;
-    transition:
-      color 0.2s ease,
-      background 0.2s ease;
   }
 
-  .lang button:hover {
-    color: rgba(236, 240, 255, 0.9);
+  button:focus-visible {
+    outline: 1.5px solid rgba(255, 122, 54, 0.9);
+    outline-offset: 8px;
+    border-radius: 4px;
   }
 
-  .lang button.on {
-    background: rgba(255, 255, 255, 0.1);
-    color: #fff;
-  }
-
-  .controls {
+  nav {
+    position: absolute;
+    right: 30px;
+    top: 26px;
     display: flex;
-    gap: 8px;
+    gap: 10px;
+    color: rgba(214, 219, 240, 0.62);
   }
 
-  .control {
-    width: 26px;
-    height: 26px;
+  nav button {
+    width: 36px;
+    height: 36px;
     display: grid;
     place-items: center;
-    border: 0;
-    border-radius: 13px;
-    background: transparent;
-    color: rgba(230, 236, 255, 0.85);
-    cursor: pointer;
-    transition: background 0.2s ease;
+    transition: color 0.2s ease;
   }
 
-  .control:hover:not(:disabled) {
-    background: rgba(255, 255, 255, 0.12);
+  nav button:hover:enabled {
+    color: #ff8a4c;
   }
 
-  .control:disabled {
-    opacity: 0.3;
+  nav button:disabled {
+    opacity: 0.25;
     cursor: default;
   }
 
-  .control svg {
-    width: 12px;
-    height: 12px;
+  nav svg {
+    width: 17px;
     fill: none;
     stroke: currentColor;
-    stroke-width: 1.3;
+    stroke-width: 1.7;
     stroke-linecap: round;
   }
 
-  .column {
+  .orb {
     position: absolute;
-    z-index: 2;
-    top: 60px;
-    right: 40px;
-    bottom: 22px;
-    width: 352px;
-    display: flex;
-    flex-direction: column;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
   }
 
-  .eyebrow {
-    margin: 0;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    font-family: "Sofia Sans Extra Condensed", sans-serif;
-    font-size: 14px;
+  .hello,
+  .after {
+    position: absolute;
+    left: 0;
+    right: 0;
+    display: grid;
+    justify-items: center;
+    text-align: center;
+    animation: rise 0.9s 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+
+  .hello p {
+    margin: 0 0 30px;
+    font-size: clamp(16px, 1.35vw, 22px);
+    font-weight: 300;
+    color: rgba(214, 219, 240, 0.78);
+  }
+
+  .main {
+    position: relative;
+    padding: 6px 4px 12px;
+    font-size: clamp(27px, 2.5vw, 42px);
     font-weight: 600;
-    letter-spacing: 0.34em;
-    text-transform: uppercase;
-    color: rgba(176, 192, 255, 0.7);
-    animation: fade 0.8s 0.9s ease-out backwards;
+    line-height: 1.1;
+    letter-spacing: -0.03em;
   }
 
-  .eyebrow i {
-    width: 26px;
-    height: 1px;
-    background: linear-gradient(90deg, rgba(255, 180, 130, 0.9), rgba(120, 140, 255, 0.6));
-  }
-
-  .warn {
-    color: #ff8f8f;
-  }
-
-  .wordmark {
-    margin: 2px 0 0 -4px;
-    font-family: "Fraunces", serif;
-    font-style: italic;
-    font-weight: 300;
-    font-size: 84px;
-    line-height: 1.08;
-    padding: 0 10px 8px 4px;
-    letter-spacing: -0.035em;
+  .main::before,
+  .main::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    width: 100%;
+    height: 2px;
+    border-radius: 2px;
     background: linear-gradient(
-      172deg,
-      #ffffff 8%,
-      #dde4ff 30%,
-      #ffc59a 48%,
-      #ff6a5c 62%,
-      #c04dff 78%,
-      #6f8cff 94%
+      90deg,
+      transparent,
+      #4a2bd6 14%,
+      #e5132c 34%,
+      #ff6a1c 56%,
+      #ffd9a8 72%,
+      #ff6a1c 86%,
+      transparent
     );
-    background-size: 100% 130%;
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    filter: drop-shadow(0 6px 26px rgba(255, 110, 80, 0.25));
-    animation: unveil 1.4s 0.5s cubic-bezier(0.2, 0.9, 0.2, 1) backwards;
+    transform: translateX(-50%) scaleX(0.42);
+    transition: transform 0.5s cubic-bezier(0.2, 1, 0.3, 1);
   }
 
-  .swap {
-    display: grid;
-    margin-top: 4px;
-    min-height: 150px;
+  .main::before {
+    height: 14px;
+    bottom: -6px;
+    filter: blur(10px);
+    opacity: 0.75;
   }
 
-  .phase {
-    grid-area: 1 / 1;
-    display: flex;
-    flex-direction: column;
-    gap: 18px;
+  .main:hover::before,
+  .main:hover::after,
+  .main:focus-visible::before,
+  .main:focus-visible::after {
+    transform: translateX(-50%) scaleX(1.12);
   }
 
-  .lede {
-    margin: 0;
-    max-width: 320px;
-    font-family: "Fraunces", serif;
-    font-style: italic;
+  .main:focus-visible {
+    outline: none;
+  }
+
+  .main:active {
+    translate: 0 1px;
+  }
+
+  .main i {
+    margin-left: 0.45em;
+    font-style: normal;
     font-weight: 300;
-    font-size: 19px;
-    line-height: 1.35;
-    color: rgba(222, 230, 255, 0.78);
-    animation: fade 0.9s 1.2s ease-out backwards;
-  }
-
-  .lede.small {
-    font-size: 17px;
-    animation: none;
-  }
-
-  .options {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    padding-top: 16px;
-    border-top: 1px solid rgba(170, 190, 255, 0.14);
-    animation: fade 0.9s 1.35s ease-out backwards;
-  }
-
-  .meter {
-    display: flex;
-    align-items: baseline;
-    gap: 4px;
-  }
-
-  .percent {
-    font-family: "Fraunces", serif;
-    font-weight: 300;
-    font-size: 54px;
-    line-height: 0.9;
-    letter-spacing: -0.04em;
     font-variant-numeric: tabular-nums;
+    color: #ff9a62;
   }
 
-  .unit {
-    font-family: "Fraunces", serif;
-    font-style: italic;
-    font-size: 26px;
-    color: rgba(255, 190, 150, 0.85);
+  .quiet {
+    color: rgba(214, 219, 240, 0.6);
+    transition: color 0.2s ease;
   }
 
-  .log {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    display: grid;
-    gap: 3px;
-    font-family: "Sofia Sans Extra Condensed", sans-serif;
-    font-size: 13px;
-    font-weight: 500;
-    letter-spacing: 0.18em;
-    text-transform: uppercase;
-    color: rgba(190, 204, 255, 0.3);
-  }
-
-  .log li {
-    display: flex;
-    gap: 14px;
-    transition: color 0.4s ease;
-  }
-
-  .log .numeral {
-    width: 22px;
-    font-family: "Fraunces", serif;
-    font-style: italic;
-    letter-spacing: 0;
-    text-transform: none;
-  }
-
-  .log li.past {
-    color: rgba(190, 204, 255, 0.6);
-  }
-
-  .log li.now {
+  .quiet:hover {
     color: #fff;
   }
 
-  .log li.now .numeral {
-    color: #ffb48a;
-  }
-
-  .headline {
-    margin: 0;
-    font-family: "Fraunces", serif;
-    font-style: italic;
-    font-weight: 300;
-    font-size: 40px;
-    line-height: 1.05;
-    letter-spacing: -0.02em;
-  }
-
-  .reason {
-    margin: 0;
-    font-family: "Cascadia Mono", Consolas, monospace;
-    font-size: 12px;
-    color: rgba(220, 228, 255, 0.55);
-  }
-
-  .action {
-    margin-top: auto;
-    margin-left: -30px;
-    margin-bottom: -10px;
-    display: flex;
+  footer {
+    position: absolute;
+    left: 44px;
+    right: 44px;
+    bottom: 34px;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
     align-items: center;
-    gap: 6px;
-    animation: fade 0.9s 1.5s ease-out backwards;
+    gap: 40px;
+    animation: rise 0.9s 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
   }
 
-  .aside {
+  .group {
     display: flex;
-    flex-direction: column;
-    gap: 5px;
-    min-width: 0;
+    gap: 30px;
   }
 
-  .meta {
-    font-family: "Sofia Sans Extra Condensed", sans-serif;
+  .end {
+    justify-content: flex-end;
+  }
+
+  .facts {
+    display: flex;
+    gap: 20px;
+    margin: 0;
     font-size: 13px;
-    font-weight: 500;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-    color: rgba(190, 204, 255, 0.5);
+    color: rgba(190, 197, 226, 0.46);
   }
 
   .path {
+    max-width: 24vw;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    letter-spacing: 0.06em;
-    text-transform: none;
-    color: rgba(190, 204, 255, 0.35);
   }
 
-  .link {
-    align-self: flex-start;
-    padding: 0;
-    border: 0;
-    background: none;
-    font-family: "Fraunces", serif;
-    font-style: italic;
-    font-size: 15px;
-    color: rgba(255, 196, 160, 0.8);
-    cursor: pointer;
-    background-image: linear-gradient(currentColor, currentColor);
-    background-size: 0% 1px;
-    background-position: 0 100%;
-    background-repeat: no-repeat;
-    transition:
-      background-size 0.35s ease,
-      color 0.2s ease;
+  .percent {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 80%;
+    margin: 0;
+    text-align: center;
+    font-size: clamp(20px, 1.9vw, 32px);
+    font-weight: 300;
+    font-variant-numeric: tabular-nums;
+    color: rgba(255, 176, 128, 0.9);
+    animation: rise 0.8s 1s backwards;
   }
 
-  .link.quiet {
-    color: rgba(190, 204, 255, 0.55);
+  .after {
+    top: 79.5%;
+    animation-delay: 0.35s;
   }
 
-  .link:hover {
-    color: #fff;
-    background-size: 100% 1px;
+  .after p {
+    max-width: 60ch;
+    text-wrap: balance;
+    margin: 0 0 22px;
+    font-weight: 300;
+    font-size: clamp(15px, 1.25vw, 20px);
+    color: rgba(214, 219, 240, 0.8);
   }
 
-  @keyframes open {
+  .after div {
+    display: flex;
+    align-items: baseline;
+    gap: 36px;
+  }
+
+  .after .main {
+    font-size: clamp(23px, 2vw, 34px);
+  }
+
+  .compact .whisper {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: 44px;
+    margin: 0;
+    text-align: center;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    text-shadow:
+      0 0 3px #000,
+      0 1px 8px #000,
+      0 0 18px #000;
+  }
+
+  .compact .quiet {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 14px;
+  }
+
+  @keyframes rise {
     from {
       opacity: 0;
-      transform: scale(0.97);
+      transform: translateY(18px);
     }
   }
 
-  @keyframes fade {
-    from {
-      opacity: 0;
-      transform: translateY(8px);
-    }
-  }
-
-  @keyframes unveil {
-    from {
-      opacity: 0;
-      letter-spacing: 0.08em;
-      filter: blur(12px) drop-shadow(0 6px 26px rgba(255, 110, 80, 0));
+  @media (prefers-reduced-motion: reduce) {
+    .hello,
+    .after,
+    .percent,
+    footer {
+      animation: none;
     }
   }
 </style>
