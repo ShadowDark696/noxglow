@@ -59,29 +59,7 @@ export function createCoverArt(index: number): string {
   return toDataUrl(svg);
 }
 
-export function createNightCityWallpaper(): string {
-  const random = seeded(7);
-  const towers: string[] = [];
-  let cursor = -40;
-  while (cursor < 1960) {
-    const width = 90 + random() * 150;
-    const height = 380 + random() * 620;
-    const shade = 12 + Math.floor(random() * 22);
-    towers.push(
-      `<rect x="${cursor}" y="${1080 - height}" width="${width}" height="${height}" fill="rgb(${shade},${shade + 6},${shade + 22})"/>`,
-    );
-    for (let y = 1080 - height + 20; y < 1060; y += 26) {
-      for (let x = cursor + 10; x < cursor + width - 14; x += 22) {
-        if (random() < 0.34) {
-          const warm = random() < 0.7;
-          towers.push(
-            `<rect x="${x}" y="${y}" width="9" height="13" fill="${warm ? "#ffb25a" : "#bfe0ff"}" opacity="${0.35 + random() * 0.65}"/>`,
-          );
-        }
-      }
-    }
-    cursor += width + 6;
-  }
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05070f"/><stop offset="1" stop-color="#16213a"/></linearGradient></defs><rect width="1920" height="1080" fill="url(#sky)"/>${towers.join("")}</svg>`;
+export function createDarkWallpaper(): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice"><defs><filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="120"/></filter></defs><rect width="1920" height="1080" fill="#060507"/><g filter="url(#soft)"><path d="M900 1200 1500 120 1980 40 1500 1200Z" fill="#8a2408"/><path d="M-80 160 620 300 520 620-80 520Z" fill="#141c78"/><path d="M1240 760 1700 420 1500 900Z" fill="#c2491a"/></g></svg>`;
   return toDataUrl(svg);
 }

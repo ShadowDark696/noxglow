@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Noxglow: your desktop, lit by your music</title>
+    <meta
+      name="description"
+      content="Edge light, word by word lyrics and twelve liquid glass players for your desktop. They follow whatever you are already playing. Free and open source for Windows, macOS and Linux."
+    />
+    <meta name="theme-color" content="#050407" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Noxglow" />
+    <meta property="og:description" content="Your desktop, lit by your music. Free and open source." />
+    <meta property="og:image" content="https://shadowdark696.github.io/noxglow/social.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="./icon.png" type="image/png" />
+    <script type="module" src="./main.ts"></script>
+  </head>
+  <body>
+    <canvas aria-hidden="true"></canvas>
+    <video
+      id="film"
+      src="./screen.mp4"
+      muted
+      loop
+      playsinline
+      preload="auto"
+      aria-hidden="true"
+      tabindex="-1"
+    ></video>
+
+    <header>
+      <button type="button" class="sound" data-sound aria-pressed="false">
+        <span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <b>Play something</b>
+      </button>
+      <nav aria-label="Main">
+        <a href="https://github.com/ShadowDark696/noxglow">GitHub</a>
+        <a href="#get">Download</a>
+      </nav>
+    </header>
+
+    <nav class="phases" aria-label="Chapters">
+      <a href="#top" aria-label="Start"></a>
+      <a href="#light" aria-label="Light"></a>
+      <a href="#lyrics" aria-label="Lyrics"></a>
+      <a href="#players" aria-label="Players"></a>
+      <a href="#sources" aria-label="Music apps"></a>
+      <a href="#free" aria-label="Price"></a>
+      <a href="#get" aria-label="Download"></a>
+    </nav>
+
+    <main>
+      <section id="top" style="--long: 230">
+        <div class="pin">
+          <h1 class="unseen">Noxglow</h1>
+          <div class="copy wide">
+            <p class="title" data-split>Your desktop, lit by your music.</p>
+            <div class="side">
+              <p>Light, lyrics and a player on your wallpaper. They follow whatever is already playing.</p>
+              <div class="actions">
+                <a
+                  class="button"
+                  data-file="x64-installer.exe"
+                  href="https://github.com/ShadowDark696/noxglow/releases/latest"
+                  >Download for Windows</a
+                >
+                <a class="quiet" href="#get">macOS and Linux</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="light" style="--long: 270">
+        <div class="pin">
+          <img class="flat-only" src="./screen.webp" alt="Noxglow running on a desktop" loading="lazy" />
+          <div class="copy wide">
+            <h2 data-split>The room changes with the song.</h2>
+            <div class="side">
+              <p>
+                A ring of light runs around your monitor in the colors of the cover, and it hits when the
+                music hits.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="lyrics" style="--long: 320">
+        <div class="pin">
+          <div class="copy">
+            <h2 data-split>Lyrics that arrive on time.</h2>
+            <p>
+              Word by word, with duets and choruses, in more than 40 looks. If a song isn't synced yet, sync
+              it and share it.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section id="players" style="--long: 520">
+        <div class="pin">
+          <div class="copy">
+            <p class="count"><span data-count>01</span> / 12</p>
+            <h2 data-design>Albums</h2>
+            <p>
+              Twelve players in real liquid glass. Drop one anywhere on the desktop and switch when you get
+              bored.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section id="sources" style="--long: 320">
+        <div class="pin">
+          <div class="sources">
+            <span>Spotify</span>
+            <span>Apple Music</span>
+            <span>YouTube Music</span>
+            <span>SoundCloud</span>
+            <span>Amazon Music</span>
+            <span>Your files</span>
+          </div>
+          <div class="copy">
+            <h2 data-split>Keep the app you already use.</h2>
+            <p>Noxglow listens for what's playing and builds the rest around it.</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="free" style="--long: 270">
+        <div class="pin">
+          <div class="copy wide">
+            <h2 data-split>Zero. That's the price.</h2>
+            <div class="side">
+              <p>
+                Open source under the MIT license. Read the code, change it, or
+                <a href="https://github.com/ShadowDark696/noxglow">leave a star</a>.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="get" style="--long: 190">
+        <div class="pin">
+          <div class="copy get">
+            <h2 data-split>Turn it on.</h2>
+            <ul>
+              <li>
+                <a
+                  data-file="x64-installer.exe"
+                  href="https://github.com/ShadowDark696/noxglow/releases/latest"
+                >
+                  <strong>Windows</strong><em>.exe, 22 MB</em>
+                </a>
+              </li>
+              <li>
+                <a data-file="aarch64.dmg" href="https://github.com/ShadowDark696/noxglow/releases/latest">
+                  <strong>macOS</strong><em>.dmg, Apple silicon</em>
+                </a>
+              </li>
+              <li>
+                <a data-file="amd64.AppImage" href="https://github.com/ShadowDark696/noxglow/releases/latest">
+                  <strong>Linux</strong><em>.AppImage</em>
+                </a>
+              </li>
+            </ul>
+            <p class="note">
+              Windows may say it protected your PC, because the installer isn't signed yet. Choose More info,
+              then Run anyway. The macOS and Linux builds are newer and less tested.
+            </p>
+            <p class="note">
+              <a href="https://github.com/ShadowDark696/noxglow/releases/latest"
+                >All files for <span data-version>the latest version</span></a
+              >
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

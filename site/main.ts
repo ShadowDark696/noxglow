@@ -1,0 +1,189 @@
+import "./style.css";
+import { Vector2 } from "three";
+import { createPlayer } from "./pulse";
+import { Stage } from "./stage";
+import { DESIGNS, span } from "./world";
+
+const PINNED = 0.65;
+const RELEASES = "https://api.github.com/repos/ShadowDark696/noxglow/releases/latest";
+
+const root = document.documentElement;
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const chapters = [...document.querySelectorAll<HTMLElement>("main > section")];
+const marks = [...document.querySelectorAll<HTMLAnchorElement>(".phases a")];
+const labels = [...document.querySelectorAll<HTMLElement>(".sources span")];
+const design = document.querySelector<HTMLElement>("[data-design]");
+const count = document.querySelector<HTMLElement>("[data-count]");
+const player = createPlayer();
+
+function progress(): number {
+  const y = scrollY;
+  const page = innerHeight;
+  for (const [index, chapter] of chapters.entries()) {
+    const top = chapter.offsetTop;
+    const height = chapter.offsetHeight;
+    if (y >= top + height && index < chapters.length - 1) continue;
+    const pinned = Math.max(height - page, 1);
+    const inside = Math.max(y - top, 0);
+    if (inside <= pinned) return index + (PINNED * inside) / pinned;
+    return index + PINNED + ((1 - PINNED) * (inside - pinned)) / page;
+  }
+  return 0;
+}
+
+function splitTitles(): void {
+  for (const title of document.querySelectorAll<HTMLElement>("[data-split]")) {
+    const words = (title.textContent ?? "").trim().split(/\s+/);
+    title.setAttribute("aria-label", words.join(" "));
+    title.replaceChildren(
+      ...words.flatMap((word, index) => {
+        const box = document.createElement("span");
+        const inner = document.createElement("i");
+        box.ariaHidden = "true";
+        inner.textContent = word;
+        inner.style.transitionDelay = `${index * 55}ms`;
+        box.append(inner);
+        return [box, " "];
+      }),
+    );
+  }
+}
+
+function markChapter(s: number): void {
+  const current = Math.min(Math.round(s - 0.32), chapters.length - 1);
+  for (const [index, chapter] of chapters.entries()) {
+    const local = s - index;
+    chapter.classList.toggle("on", local > -0.12 && local < 0.69);
+  }
+  for (const [index, mark] of marks.entries()) {
+    if (index === current) mark.setAttribute("aria-current", "true");
+    else mark.removeAttribute("aria-current");
+  }
+  root.classList.toggle("day", s > 4.84 && s < 5.75);
+}
+
+function wireSound(): void {
+  const buttons = [...document.querySelectorAll<HTMLButtonElement>("[data-sound]")];
+  for (const button of buttons) {
+    button.addEventListener("click", () => {
+      void player.toggle().then((playing) => {
+        root.classList.toggle("playing", playing);
+        for (const each of buttons) {
+          each.setAttribute("aria-pressed", String(playing));
+          const text = each.querySelector("b");
+          if (text) text.textContent = playing ? "Pause the music" : "Play something";
+        }
+      });
+    });
+  }
+}
+
+interface Release {
+  tag_name: string;
+  assets: { name: string; browser_download_url: string }[];
+}
+
+async function wireDownloads(): Promise<void> {
+  const response = await fetch(RELEASES);
+  if (!response.ok) return;
+  const release = (await response.json()) as Release;
+  for (const link of document.querySelectorAll<HTMLAnchorElement>("[data-file]")) {
+    const ending = link.dataset["file"] ?? "";
+    const asset = release.assets.find(({ name }) => name.endsWith(ending));
+    if (asset) link.href = asset.browser_download_url;
+  }
+  for (const tag of document.querySelectorAll("[data-version]")) tag.textContent = release.tag_name;
+}
+
+function start(stage: Stage, video: HTMLVideoElement): void {
+  const pointer = new Vector2();
+  const wanted = new Vector2();
+  let shown = progress();
+  let clock = 0;
+  let intro = still || shown > 0.3 ? 1 : 0;
+  let before = performance.now();
+  let request = 0;
+
+  const draw = (now: number): void => {
+    const step = Math.min((now - before) / 1000, 0.1);
+    before = now;
+    clock += step * (still ? 0.12 : 1);
+    intro = Math.min(1, intro + step / 2.6);
+    shown += (progress() - shown) * (still ? 1 : 1 - Math.exp(-step * 7));
+    pointer.lerp(wanted, 1 - Math.exp(-step * 4));
+    const { beat } = player.read(clock, still);
+    const watching = shown > 0.4 && shown < 2.05;
+    if (watching && video.paused) void video.play().catch(() => undefined);
+    if (!watching && !video.paused) video.pause();
+    stage.render({ s: shown, time: clock + 40, beat, intro, pointer, pixel: 1 });
+    markChapter(shown);
+    if (shown > 2.6 && shown < 4) {
+      const [, name] = DESIGNS[stage.world.front] ?? DESIGNS[0];
+      if (design && design.textContent !== name) {
+        design.textContent = name;
+        design.getAnimations().forEach((animation) => animation.cancel());
+        if (!still) {
+          design.animate(
+            [
+              { transform: "translateY(0.35em)", opacity: 0 },
+              { transform: "none", opacity: 1 },
+            ],
+            { duration: 320, easing: "cubic-bezier(.2,.8,.2,1)" },
+          );
+        }
+        if (count) count.textContent = String(stage.world.front + 1).padStart(2, "0");
+      }
+    }
+    if (shown > 3.8 && shown < 4.9) {
+      for (const [index, label] of labels.entries()) {
+        const { x, y } = stage.label(index);
+        label.style.left = `${x}%`;
+        label.style.top = `${y}%`;
+        label.style.opacity = String(span(4.0, 4.1, 4.62, 4.7, shown));
+      }
+    }
+    request = requestAnimationFrame(draw);
+  };
+
+  addEventListener(
+    "pointermove",
+    (event) => {
+      if (event.pointerType === "mouse")
+        wanted.set((event.clientX / innerWidth) * 2 - 1, 1 - (event.clientY / innerHeight) * 2);
+    },
+    { passive: true },
+  );
+  let width = 0;
+  let height = 0;
+  new ResizeObserver(([entry]) => {
+    if (!entry || (entry.contentRect.width === width && entry.contentRect.height === height)) return;
+    ({ width, height } = entry.contentRect);
+    stage.resize();
+  }).observe(document.querySelector("canvas") ?? document.body);
+  document.addEventListener("visibilitychange", () => {
+    cancelAnimationFrame(request);
+    before = performance.now();
+    if (!document.hidden) request = requestAnimationFrame(draw);
+  });
+  request = requestAnimationFrame(draw);
+}
+
+async function boot(): Promise<void> {
+  splitTitles();
+  wireSound();
+  void wireDownloads().catch(() => undefined);
+  const canvas = document.querySelector("canvas");
+  const video = document.querySelector<HTMLVideoElement>("#film");
+  if (!canvas || !video) return;
+  try {
+    await document.fonts.load("256px Gloock", "Noxglow$");
+    const light = innerWidth < 760 || matchMedia("(pointer: coarse)").matches;
+    start(new Stage(canvas, video, light), video);
+    root.classList.add("live");
+  } catch {
+    root.classList.add("flat");
+    for (const chapter of chapters) chapter.classList.add("on");
+  }
+}
+
+void boot();

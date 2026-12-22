@@ -19,6 +19,7 @@
     "shared/**/*.ts",
     "vite.config.ts",
     "installer/ui/**/*.ts",
-    "installer/ui/**/*.svelte"
+    "installer/ui/**/*.svelte",
+    "site/main.ts"
   ]
 }
