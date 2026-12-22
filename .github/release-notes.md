@@ -1,16 +1,16 @@
-Noxglow 0.1.4: arreglo de la cola restaurada y letras locales verificadas.
+Noxglow 0.1.5: arreglo del actualizador con el repositorio privado.
 
 ## Arreglos
 
-- Al reiniciar la app con una pista en la cola y reproducirla, la interfaz ya no queda en "Nothing playing": muestra la pista actual, avanza la posición y la cola no duplica la canción.
-- Las letras locales se cargan y avanzan: archivo `.lrc` junto al audio o en la subcarpeta `lyrics/`. Una pista sin letra sigue mostrando "No lyrics for this song".
+- El actualizador vuelve a funcionar con el repositorio privado: con un token de GitHub en `updater.json` (`%APPDATA%\app.noxglow.desktop\updater.json`) o en `NOXGLOW_UPDATE_TOKEN`, la app consulta la última release por la API de GitHub, descarga el instalador y su firma, y la verifica antes de instalar.
+- Sin token, el actualizador sigue usando el manifiesto público `latest.json` cuando el repositorio vuelva a ser público.
 - Se mantiene el instalador con la interfaz de luna y nebulosa de Noxglow, en español por defecto y con selector ES/EN.
 
 ## Instaladores
 
 - `Noxglow_x.y.z_x64-installer.exe` y `Noxglow_x.y.z_x64-setup.exe` son el mismo instalador con la interfaz de Noxglow. `-installer.exe` es la descarga recomendada; `-setup.exe` es el mismo archivo porque lo usa el actualizador, que necesita su firma propia (minisign).
 - Ningún instalador de Windows tiene firma de Authenticode: SmartScreen puede avisar "Windows protegió tu PC"; entrar en "Más información" y elegir "Ejecutar de todas formas". La firma minisign del actualizador no es firma de Authenticode.
-- Quien tenga 0.1.0, 0.1.1, 0.1.2 o 0.1.3 en Windows recibe la actualización por el actualizador desde Ajustes > Extras.
+- Quien tenga 0.1.0, 0.1.1, 0.1.2, 0.1.3 o 0.1.4 en Windows puede instalar esta versión a mano; desde 0.1.5 el actualizador de Ajustes > Extras funciona con el token configurado.
 
 ## macOS y Linux
 
