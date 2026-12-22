@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { FINAL_FRAGMENT, SCREEN_VERTEX } from "./shaders";
+import { sculptMarks } from "./marks";
 import { World, lerp, ramp, span } from "./world";
 import type { Moment, View } from "./world";
 
@@ -60,9 +61,6 @@ export class Stage {
       samples: light ? 2 : 4,
       depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType),
     });
-    const marks = new THREE.TextureLoader().load("./logos.webp");
-    marks.colorSpace = THREE.SRGBColorSpace;
-    marks.premultiplyAlpha = true;
     this.pass = new THREE.ShaderMaterial({
       vertexShader: SCREEN_VERTEX,
       fragmentShader: FINAL_FRAGMENT,
@@ -91,7 +89,7 @@ export class Stage {
         uDay: { value: 0 },
         uShade: { value: 0 },
         uTrail: { value: 0 },
-        uMarks: { value: marks },
+        uMarks: { value: sculptMarks() },
         uLogos: { value: 0 },
         uVisible: { value: 1 },
         uBox: { value: this.world.screenBox },
@@ -239,7 +237,9 @@ export class Stage {
     const drop = this.world.drops[slot];
     if (!drop) return { x: 0, y: 0 };
     const at = this.world.focus("galaxy");
-    at.add(new THREE.Vector3(drop.x, drop.y - drop.r - 0.1, drop.z)).project(this.camera);
+    at.add(new THREE.Vector3(drop.x, drop.y - drop.r * (slot === 3 ? 0.75 : 1.24) - 0.07, drop.z)).project(
+      this.camera,
+    );
     return { x: (at.x * 0.5 + 0.5) * 100, y: (0.5 - at.y * 0.5) * 100 };
   }
 
@@ -259,7 +259,7 @@ export class Stage {
     uniforms["uTime"]!.value = time;
     uniforms["uBeat"]!.value = beat;
     uniforms["uTrail"]!.value = span(2.7, 2.95, 3.7, 3.95, s);
-    uniforms["uLogos"]!.value = span(4.0, 4.2, 4.62, 4.76, s);
+    uniforms["uLogos"]!.value = span(4.02, 4.3, 4.6, 4.74, s);
     uniforms["uDay"]!.value = span(4.72, 4.98, 5.66, 5.92, s);
     uniforms["uShade"]!.value = 1 - span(4.55, 4.75, 5.8, 6.0, s);
     (uniforms["uPointer"]!.value as THREE.Vector2).copy(pointer);

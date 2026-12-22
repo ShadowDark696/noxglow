@@ -381,7 +381,7 @@ export class World {
       return new THREE.Vector3(0, height, 0);
     }
     const across = { tunnel: 0.14, helix: 0.17, galaxy: 0.12, price: 0.02, final: 0.2 }[chapter];
-    const height = { tunnel: 0.35, helix: 0.1, galaxy: 0.3, price: 0.45, final: 0.15 }[chapter];
+    const height = { tunnel: 0.35, helix: 0.1, galaxy: 0.1, price: 0.45, final: 0.15 }[chapter];
     return new THREE.Vector3(w * across, height, 0);
   }
 
@@ -547,12 +547,12 @@ export class World {
       if (view.narrow) {
         drop.x = (column ? 0.5 : -0.5) * view.w * 0.5;
         drop.y = 0.83 - row * 1.08;
-        drop.r = 0.25;
+        drop.r = 0.27;
       } else {
         const angle = (index / 6) * Math.PI * 2 + 0.35;
         drop.x = Math.cos(angle) * 2.2;
-        drop.y = Math.sin(angle) * 1.45 + 0.15;
-        drop.r = 0.43;
+        drop.y = Math.sin(angle) * 1.32 + 0.1;
+        drop.r = 0.48;
       }
       drop.x += Math.sin(time * 0.5 + index * 1.7) * 0.06;
       drop.y += Math.cos(time * 0.42 + index * 2.1) * 0.07;

@@ -359,10 +359,65 @@ float column(vec3 q) {
   return (length(q.xz) - r) * 0.78;
 }
 
+vec3 pose(vec3 q, int slot) {
+  vec3 p = (q - uDrops[slot].xyz) / (uDrops[slot].w * 1.5);
+  float a = sin(uTime * 0.6 + float(slot) * 1.9) * 0.55 + uPointer.x * 0.5;
+  float b = sin(uTime * 0.47 + float(slot) * 2.7) * 0.2 - uPointer.y * 0.35;
+  float ca = cos(a);
+  float sa = sin(a);
+  float cb = cos(b);
+  float sb = sin(b);
+  p = vec3(ca * p.x - sa * p.z, p.y, sa * p.x + ca * p.z);
+  return vec3(p.x, cb * p.y - sb * p.z, sb * p.y + cb * p.z);
+}
+
+vec2 sheet(int slot, vec2 p) {
+  p = clamp(p, -0.985, 0.985);
+  vec2 cell = vec2(float(slot % 3), float(slot / 3));
+  return textureLod(uMarks, (cell + vec2(0.5 + p.x * 0.5, 0.5 - p.y * 0.5)) / vec2(3.0, 2.0), 0.0).rg;
+}
+
+float sculpt(vec3 p, int slot) {
+  vec2 s = sheet(slot, p.xy);
+  float base = s.x + length(max(abs(p.xy) - 0.985, 0.0));
+  bool thin = slot == 4;
+  float dome = (thin ? 0.09 : slot == 3 ? 0.1 : 0.15) * (1.0 - exp(min(base, 0.0) * (thin ? 16.0 : slot == 3 ? 13.0 : 5.0)));
+  float half_ = 0.085 + dome;
+  float body = smax(base, abs(p.z) - half_, thin ? 0.07 : 0.13);
+  if (slot == 0) return smax(body, 0.012 - s.y, 0.07);
+  if (slot == 1 || slot == 2 || slot == 5) return smin(body, smax(s.y, abs(p.z - half_) - 0.055, 0.06), 0.012);
+  return body;
+}
+
+ivec2 nearest(vec3 q) {
+  int slot = 0;
+  float best = 99.0;
+  for (int i = 0; i < 6; i++) {
+    float d = length(q - uDrops[i].xyz) - uDrops[i].w;
+    if (d < best) {
+      best = d;
+      slot = i;
+    }
+  }
+  return ivec2(slot, 0);
+}
+
 float drops(vec3 q) {
   float d = 9.0;
-  for (int i = 0; i < 6; i++) d = smin(d, length(q - uDrops[i].xyz) - uDrops[i].w, 0.3);
-  return d;
+  float near = 9.0;
+  int slot = 0;
+  for (int i = 0; i < 6; i++) {
+    float each = length(q - uDrops[i].xyz) - uDrops[i].w;
+    d = smin(d, each, 0.3 - 0.29 * uLogos);
+    if (each < near) {
+      near = each;
+      slot = i;
+    }
+  }
+  if (uLogos < 0.001) return d;
+  float room = uDrops[slot].w * 0.75;
+  if (near > room + 0.06) return mix(d, near - room, uLogos);
+  return mix(d, sculpt(pose(q, slot), slot) * uDrops[slot].w * 1.5 * 0.7, uLogos);
 }
 
 float ring(vec3 q) {
@@ -397,7 +452,7 @@ float map(vec3 p) {
 }
 
 vec3 slope(vec3 p) {
-  vec2 e = vec2(1.0, -1.0) * 0.003;
+  vec2 e = vec2(1.0, -1.0) * (0.003 + 0.008 * uLogos);
   return normalize(e.xyy * map(p + e.xyy) + e.yyx * map(p + e.yyx) + e.yxy * map(p + e.yxy) + e.xxx * map(p + e.xxx));
 }
 
@@ -429,42 +484,30 @@ vec3 world(vec2 uv, float lod) {
   return textureLod(uWorld, fold(uv), lod).rgb;
 }
 
-vec4 mark(int slot, vec2 q, float lod) {
-  if (max(abs(q.x), abs(q.y)) > 0.98) return vec4(0.0);
-  vec2 cell = vec2(float(slot % 3), float(slot / 3));
-  vec2 at = (cell + vec2(0.5 + q.x * 0.5, 0.5 - q.y * 0.5)) / vec2(3.0, 2.0);
-  return textureLod(uMarks, vec2(at.x, 1.0 - at.y), lod);
+vec3 dye(int slot, vec3 p) {
+  if (slot == 0) return vec3(0.008, 0.66, 0.1);
+  if (slot == 1) return mix(vec3(0.93, 0.012, 0.045), vec3(0.98, 0.13, 0.2), smoothstep(-0.7, 0.7, p.y));
+  if (slot == 2) return vec3(0.98, 0.004, 0.008);
+  if (slot == 3) return vec3(1.0, 0.1, 0.002);
+  if (slot == 4) return vec3(0.02, 0.62, 0.7);
+  return vec3(0.86, 0.72, 0.62);
 }
 
-vec3 engrave(vec3 color, vec3 at, vec3 rd, vec3 n, float reachPixel) {
+vec3 stain(vec3 seen, vec3 at, vec3 n, float facing, float span) {
   vec3 q = uSpin * (at - uCenter) / uScale;
-  int slot = 0;
-  float best = 9.0;
-  for (int i = 0; i < 6; i++) {
-    float d = length(q - uDrops[i].xyz) - uDrops[i].w;
-    if (d < best) {
-      best = d;
-      slot = i;
-    }
-  }
-  vec3 center = uCenter + (uDrops[slot].xyz * uSpin) * uScale;
-  float size = uDrops[slot].w * uScale;
-  float turn = sin(uTime * 0.7 + float(slot) * 1.9) * 0.42 + uPointer.x * 0.45;
-  vec3 face = vec3(sin(turn), 0.0, cos(turn));
-  vec3 side = vec3(cos(turn), 0.0, -sin(turn));
-  float lod = max(log2(256.0 * reachPixel / (size * 1.25)), 0.0);
-  color *= mix(1.0, 0.5, uLogos);
-  for (int c = 0; c < 3; c++) {
-    vec3 inward = refract(rd, n, 1.0 / (1.2 + 0.018 * float(c)));
-    for (int i = 0; i < 7; i++) {
-      vec3 middle = center + face * size * (float(i) - 5.0) * 0.032;
-      vec3 p = at + inward * dot(middle - at, face) / min(dot(inward, face), -0.05) - middle;
-      vec4 paint = mark(slot, vec2(dot(p, side), p.y) / (size * 0.64), lod);
-      float light = i == 6 ? 1.05 + 0.25 * uBeat : 0.26 + 0.035 * float(i);
-      color[c] = mix(color[c], paint[c] * light / max(paint.a, 0.01), clamp(paint.a, 0.0, 1.0) * uLogos);
-    }
-  }
-  return color;
+  int slot = nearest(q).x;
+  vec3 p = pose(q, slot);
+  vec3 tint = dye(slot, p);
+  float top = 0.0;
+  if (slot == 1 || slot == 2 || slot == 5) top = smoothstep(0.03, 0.0, sheet(slot, p.xy).y) * step(0.0, p.z);
+  float sky = smoothstep(-0.9, 0.9, n.y + n.x * -0.35);
+  float edge = pow(1.0 - facing, 1.4);
+  float core = 1.0 - exp(-span * 4.5);
+  vec3 through = seen * mix(vec3(1.0), tint * 1.7 + 0.04, core);
+  vec3 light = tint * (0.2 + 0.34 * sky + 0.9 * edge + 0.22 * uBeat) + tint * tint * 0.25;
+  vec3 color = through * 1.25 + light * (0.2 + 0.42 * core);
+  vec3 milk = (slot == 5 ? vec3(1.0, 0.2, 0.04) : vec3(0.98, 0.93, 0.92)) * (0.42 + 0.5 * sky) + seen * 0.25;
+  return mix(color, milk, top);
 }
 
 vec4 glass(vec2 uv, vec3 rd) {
@@ -549,7 +592,7 @@ vec4 glass(vec2 uv, vec3 rd) {
   color *= 1.0 - clamp(veil, 0.0, 0.92) * smoothstep(0.0, 0.4, uHeat);
   color += fire;
 
-  if (uLogos > 0.01) color = engrave(color, at, rd, n, t * pixel);
+  if (uLogos > 0.01) color = mix(color, stain(seen, at, n, facing, span), uLogos);
 
   vec3 bounce = reflect(rd, n);
   float rim = pow(1.0 - facing, 3.0);
