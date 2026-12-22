@@ -4,8 +4,10 @@
   import Aurora from "@/lib/gl/Backdrop.svelte";
   import ArtworkScene from "@/lib/gl/ArtworkScene.svelte";
   import YoutubeFrame from "@/lib/gl/YoutubeFrame.svelte";
+  import { homeWallUrl } from "@/lib/gl/homeWalls";
   import { syncVideo } from "@/lib/gl/videoSync";
   import { startStores } from "@/lib/stores/bootstrap";
+  import { heldArtwork } from "@/lib/stores/heldArtwork.svelte";
   import { nowPlaying } from "@/lib/stores/nowPlaying.svelte";
   import { settingsState } from "@/lib/stores/settings.svelte";
   import { powerState } from "@/lib/stores/power.svelte";
@@ -26,7 +28,9 @@
   const media = $derived(wanted && wanted.url !== failedUrl ? wanted : null);
   const isVideoAllowed = $derived(!powerState.onBattery && !powerState.fullscreenApp);
   const fallback = $derived(settings?.fallback ?? "aurora");
-  const artwork = $derived(nowPlaying.track?.artworkUrl ?? null);
+  const artwork = $derived(heldArtwork.url);
+  const home = $derived(homeWallUrl(settings?.home));
+  const isBare = $derived(!artwork && !media);
 
   $effect(() => {
     if (!video) return;
@@ -49,11 +53,18 @@
 
 {#if settings?.enabled}
   <div class="wallpaper">
-    <div class="base">
-      {#if artwork}
-        <img class="blurred" src={artwork} alt="" />
-      {/if}
-    </div>
+    {#if home}
+      {#key home}
+        <img class="home" src={home} alt="" out:fade={{ duration: 900 }} />
+      {/key}
+    {/if}
+    {#if !isBare}
+      <div class="base" transition:fade={{ duration: 900 }}>
+        {#if artwork}
+          <img class="blurred" src={artwork} alt="" />
+        {/if}
+      </div>
+    {/if}
     {#key media?.url ?? artwork}
       <div class="layer" in:fade={{ duration: 900 }} out:fade={{ duration: 250 }}>
         {#if media?.kind === "video" && isVideoAllowed && media.url.includes("/embed?v=")}
@@ -73,7 +84,7 @@
         {/if}
       </div>
     {/key}
-    <div class="dim" style:opacity={0.8 * (settings.darkness ?? 0.5)}></div>
+    <div class="dim" style:opacity={isBare ? 0 : 0.8 * (settings.darkness ?? 0.5)}></div>
   </div>
 {/if}
 
@@ -93,13 +104,13 @@
     position: fixed;
     inset: 0;
     background: #000;
+    transition: opacity 900ms ease;
     pointer-events: none;
   }
 
   .base {
     position: fixed;
     inset: 0;
-    z-index: -3;
     overflow: hidden;
     background: #0b0912;
   }
@@ -110,6 +121,11 @@
     height: 100%;
     object-fit: cover;
     animation: fade-in var(--duration-slow) var(--ease-out);
+  }
+
+  .home {
+    position: fixed;
+    inset: 0;
   }
 
   .blurred {

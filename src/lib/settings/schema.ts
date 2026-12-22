@@ -30,7 +30,7 @@ export type Field =
   | (BaseField & { kind: "toggle" })
   | (BaseField & { kind: "slider"; min: number; max: number; step: number })
   | (BaseField & { kind: "select"; options: { value: string; label: string }[] })
-  | (BaseField & { kind: "colors" | "meter" | "cache" | "display" });
+  | (BaseField & { kind: "colors" | "meter" | "cache" | "display" | "wall" });
 
 const designs = [
   "albums",
@@ -620,6 +620,14 @@ export const sections: { id: SectionId; label: Key; icon: string; blurb: string;
         hint: "Noxglow draws behind your desktop icons while music plays.",
       },
       {
+        kind: "wall",
+        group: "wallpaper",
+        key: "home",
+        label: "homeWall",
+        hint: "The wallpaper you see while no song is playing. My wallpaper leaves the one from your system.",
+        when: (settings) => settings.wallpaper.enabled,
+      },
+      {
         kind: "toggle",
         group: "wallpaper",
         key: "useMusicVideo",
@@ -719,7 +727,7 @@ export const sections: { id: SectionId; label: Key; icon: string; blurb: string;
         group: "performance",
         key: "memorySaver",
         label: "memorySaver",
-        hint: "What closes after a minute without music. Balanced closes the wallpaper and the edge light and trims the player. Maximum also hides the player until music plays or you open it from the tray.",
+        hint: "What closes after a minute without music. Balanced closes the edge light and trims the player and the wallpaper. Maximum also hides the player until music plays or you open it from the tray.",
         options: [
           { value: "off", label: "Off" },
           { value: "balanced", label: "Balanced" },

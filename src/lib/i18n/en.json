@@ -124,6 +124,8 @@
   "format24h": "24 hour clock",
   "newTab": "Open songs in a new tab",
   "useMusicVideo": "Song video",
+  "homeWall": "When nothing plays",
+  "ownWall": "My wallpaper",
   "fallback": "When there is no video",
   "newPlaylist": "New playlist",
   "importPlaylist": "Import playlist URL",

@@ -233,6 +233,7 @@ export interface WallpaperSettings {
   fallback: WallpaperFallback;
   customVideo: string | null;
   darkness: number;
+  home: string;
 }
 
 export interface LyricsSettings {

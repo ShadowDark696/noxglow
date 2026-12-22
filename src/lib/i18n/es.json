@@ -124,6 +124,8 @@
   "format24h": "Reloj de 24 horas",
   "newTab": "Abrir canciones en pestaña nueva",
   "useMusicVideo": "Video de la canción",
+  "homeWall": "Cuando no suena nada",
+  "ownWall": "Mi fondo",
   "fallback": "Si no hay video",
   "newPlaylist": "Nueva lista",
   "importPlaylist": "Importar lista por URL",

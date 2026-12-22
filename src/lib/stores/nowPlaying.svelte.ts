@@ -1,6 +1,7 @@
 import type { NowPlaying } from "@shared/contract";
 import { listen } from "@/lib/ipc/client";
 import { lyricsState } from "./lyrics.svelte";
+import { holdArtwork } from "./heldArtwork.svelte";
 import { leaveClip } from "./wallpaper.svelte";
 
 export const nowPlaying = $state<NowPlaying>({
@@ -31,6 +32,7 @@ export function startNowPlaying() {
       payload = { ...payload, track: { ...incoming, artworkUrl: previous.artworkUrl } };
     }
     Object.assign(nowPlaying, payload);
+    holdArtwork(payload.track?.artworkUrl ?? null);
   });
 }
 

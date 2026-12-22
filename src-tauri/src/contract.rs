@@ -703,6 +703,12 @@ pub struct WallpaperSettings {
     pub custom_video: Option<String>,
     #[serde(default = "half")]
     pub darkness: f64,
+    #[serde(default = "first_home")]
+    pub home: String,
+}
+
+fn first_home() -> String {
+    "ember".into()
 }
 
 fn half() -> f64 {
@@ -939,6 +945,7 @@ impl Default for Settings {
                 fallback: WallpaperFallback::System,
                 custom_video: None,
                 darkness: 0.5,
+                home: first_home(),
             },
             lyrics: LyricsSettings {
                 enabled: true,
