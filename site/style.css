@@ -343,7 +343,9 @@ h2 + ul {
   opacity: 0;
   white-space: nowrap;
   font-weight: 600;
-  text-shadow: 0 1px 14px rgb(5 4 7 / 0.9);
+  text-shadow:
+    0 0 3px rgb(5 4 7 / 0.9),
+    0 1px 14px rgb(5 4 7 / 0.95);
 }
 
 .get {

@@ -546,18 +546,18 @@ export class World {
       const row = Math.floor(index / 2);
       if (view.narrow) {
         drop.x = (column ? 0.5 : -0.5) * view.w * 0.5;
-        drop.y = 0.88 - row * 0.92;
-        drop.r = 0.2;
+        drop.y = 0.83 - row * 1.08;
+        drop.r = 0.25;
       } else {
         const angle = (index / 6) * Math.PI * 2 + 0.35;
         drop.x = Math.cos(angle) * 2.2;
         drop.y = Math.sin(angle) * 1.45 + 0.15;
-        drop.r = 0.27 + 0.05 * (index % 3);
+        drop.r = 0.43;
       }
       drop.x += Math.sin(time * 0.5 + index * 1.7) * 0.06;
       drop.y += Math.cos(time * 0.42 + index * 2.1) * 0.07;
       drop.z = 0.5 + Math.sin(time * 0.35 + index) * 0.2;
-      drop.r *= 1 + beat * 0.12;
+      drop.r *= 1 + beat * 0.08;
     }
     dust.visible = s > 3.68 && s < 4.98;
     if (!dust.visible) return;

@@ -306,6 +306,8 @@ uniform float uHalo;
 uniform float uDay;
 uniform float uShade;
 uniform float uTrail;
+uniform sampler2D uMarks;
+uniform float uLogos;
 uniform float uVisible;
 uniform vec2 uBox;
 uniform vec4 uDrops[6];
@@ -427,6 +429,44 @@ vec3 world(vec2 uv, float lod) {
   return textureLod(uWorld, fold(uv), lod).rgb;
 }
 
+vec4 mark(int slot, vec2 q, float lod) {
+  if (max(abs(q.x), abs(q.y)) > 0.98) return vec4(0.0);
+  vec2 cell = vec2(float(slot % 3), float(slot / 3));
+  vec2 at = (cell + vec2(0.5 + q.x * 0.5, 0.5 - q.y * 0.5)) / vec2(3.0, 2.0);
+  return textureLod(uMarks, vec2(at.x, 1.0 - at.y), lod);
+}
+
+vec3 engrave(vec3 color, vec3 at, vec3 rd, vec3 n, float reachPixel) {
+  vec3 q = uSpin * (at - uCenter) / uScale;
+  int slot = 0;
+  float best = 9.0;
+  for (int i = 0; i < 6; i++) {
+    float d = length(q - uDrops[i].xyz) - uDrops[i].w;
+    if (d < best) {
+      best = d;
+      slot = i;
+    }
+  }
+  vec3 center = uCenter + (uDrops[slot].xyz * uSpin) * uScale;
+  float size = uDrops[slot].w * uScale;
+  float turn = sin(uTime * 0.7 + float(slot) * 1.9) * 0.42 + uPointer.x * 0.45;
+  vec3 face = vec3(sin(turn), 0.0, cos(turn));
+  vec3 side = vec3(cos(turn), 0.0, -sin(turn));
+  float lod = max(log2(256.0 * reachPixel / (size * 1.25)), 0.0);
+  color *= mix(1.0, 0.5, uLogos);
+  for (int c = 0; c < 3; c++) {
+    vec3 inward = refract(rd, n, 1.0 / (1.2 + 0.018 * float(c)));
+    for (int i = 0; i < 7; i++) {
+      vec3 middle = center + face * size * (float(i) - 5.0) * 0.032;
+      vec3 p = at + inward * dot(middle - at, face) / min(dot(inward, face), -0.05) - middle;
+      vec4 paint = mark(slot, vec2(dot(p, side), p.y) / (size * 0.64), lod);
+      float light = i == 6 ? 1.05 + 0.25 * uBeat : 0.26 + 0.035 * float(i);
+      color[c] = mix(color[c], paint[c] * light / max(paint.a, 0.01), clamp(paint.a, 0.0, 1.0) * uLogos);
+    }
+  }
+  return color;
+}
+
 vec4 glass(vec2 uv, vec3 rd) {
   vec3 oc = uEye - uCenter;
   float b = dot(oc, rd);
@@ -508,6 +548,8 @@ vec4 glass(vec2 uv, vec3 rd) {
   vec3 color = seen * exp(-span * mix(vec3(0.42, 0.4, 0.26), vec3(0.12, 0.16, 0.2), uDay));
   color *= 1.0 - clamp(veil, 0.0, 0.92) * smoothstep(0.0, 0.4, uHeat);
   color += fire;
+
+  if (uLogos > 0.01) color = engrave(color, at, rd, n, t * pixel);
 
   vec3 bounce = reflect(rd, n);
   float rim = pow(1.0 - facing, 3.0);

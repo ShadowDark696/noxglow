@@ -60,6 +60,9 @@ export class Stage {
       samples: light ? 2 : 4,
       depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType),
     });
+    const marks = new THREE.TextureLoader().load("./logos.webp");
+    marks.colorSpace = THREE.SRGBColorSpace;
+    marks.premultiplyAlpha = true;
     this.pass = new THREE.ShaderMaterial({
       vertexShader: SCREEN_VERTEX,
       fragmentShader: FINAL_FRAGMENT,
@@ -88,6 +91,8 @@ export class Stage {
         uDay: { value: 0 },
         uShade: { value: 0 },
         uTrail: { value: 0 },
+        uMarks: { value: marks },
+        uLogos: { value: 0 },
         uVisible: { value: 1 },
         uBox: { value: this.world.screenBox },
         uDrops: { value: this.drops },
@@ -254,6 +259,7 @@ export class Stage {
     uniforms["uTime"]!.value = time;
     uniforms["uBeat"]!.value = beat;
     uniforms["uTrail"]!.value = span(2.7, 2.95, 3.7, 3.95, s);
+    uniforms["uLogos"]!.value = span(4.0, 4.2, 4.62, 4.76, s);
     uniforms["uDay"]!.value = span(4.72, 4.98, 5.66, 5.92, s);
     uniforms["uShade"]!.value = 1 - span(4.55, 4.75, 5.8, 6.0, s);
     (uniforms["uPointer"]!.value as THREE.Vector2).copy(pointer);
