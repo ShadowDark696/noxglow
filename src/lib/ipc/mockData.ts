@@ -1,4 +1,4 @@
-import { createCoverArt, createNightCityWallpaper } from "./mockArt";
+import { createCoverArt, createDarkWallpaper } from "./mockArt";
 import type { Album, Lyrics, NowPlaying, Palette, PlayerDesign, Settings, Track } from "@shared/contract";
 
 const trackSeeds: [string, string, string][] = [
@@ -175,7 +175,7 @@ export const mockSettings: Settings = {
   },
 };
 
-export const mockWallpaperUrl = createNightCityWallpaper();
+export const mockWallpaperUrl = createDarkWallpaper();
 
 export function initialNowPlaying(): NowPlaying {
   return {

@@ -12,6 +12,7 @@ export default tseslint.config(
       "icon-build.cjs",
       "installer/ui/dist",
       "installer/target",
+      "site/dist",
     ],
   },
   ...tseslint.configs.recommended,
