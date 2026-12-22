@@ -1,5 +1,5 @@
 use crate::audio::crossfade;
-use crate::contract::{NowPlaying, PlayFailure, RepeatMode, SourceId, Track};
+use crate::contract::{NowPlaying, PlayFailure, SourceId, Track};
 use crate::error::{AppError, Result};
 use crate::events::{self, Event};
 use crate::sources::local;
@@ -323,25 +323,56 @@ fn local_peek(state: &AppState) -> Option<Track> {
         .filter(|track| track.source == SourceId::Local)
 }
 
-fn should_restart_at_end(repeat: RepeatMode, has_track: bool) -> bool {
-    repeat == RepeatMode::One && has_track
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum EndOfSong {
-    Keep,
-    Restart,
-    Stop,
-}
-
-fn end_of_song(ended: bool, deck_empty: bool, repeat: RepeatMode, has_track: bool) -> EndOfSong {
-    if ended && should_restart_at_end(repeat, has_track) {
-        return EndOfSong::Restart;
+fn advance_local(
+    app: &AppHandle,
+    state: &AppState,
+    current: &NowPlaying,
+    fade_ms: Option<u32>,
+) -> bool {
+    let Some(track) = current.track.as_ref() else {
+        return false;
+    };
+    let peeked = local_peek(state);
+    let decision = crossfade::follow(current.repeat, peeked.is_some());
+    let peeked = match decision {
+        crossfade::Follow::Wrap => state
+            .queue
+            .lock()
+            .ok()
+            .and_then(|mut queue| {
+                queue.cycle();
+                queue.peek_next()
+            })
+            .filter(|queued| queued.source == SourceId::Local),
+        _ => peeked,
+    };
+    let Some((next, consume)) = crossfade::target(decision, Some(track), peeked) else {
+        return false;
+    };
+    if consume {
+        state
+            .queue_hold_until
+            .store(now_ms() + 10_000, std::sync::atomic::Ordering::SeqCst);
     }
-    if deck_empty {
-        return EndOfSong::Stop;
+    if play_local(app, state, &next, fade_ms).is_ok() {
+        if consume {
+            let items = state
+                .queue
+                .lock()
+                .map(|mut queue| {
+                    queue.take_if_next(&next.id);
+                    queue.snapshot()
+                })
+                .unwrap_or_default();
+            events::emit(app, Event::UpNext(items));
+        }
+        return true;
     }
-    EndOfSong::Keep
+    state
+        .queue_hold_until
+        .store(0, std::sync::atomic::Ordering::SeqCst);
+    tracing::warn!(title = %next.title, "the next local track could not start");
+    false
 }
 
 struct SongProgress {
@@ -384,64 +415,17 @@ pub fn spawn_monitor(app: AppHandle) {
             let duration_ms = state.local_player.duration_ms();
             let progress = song_progress(duration_ms, status.position_ms, status.finished);
             let finished = progress.finished;
-            let end = end_of_song(
-                progress.ended,
-                status.finished,
-                current.repeat,
-                current.track.is_some(),
-            );
             if status.is_playing && !finished {
                 if let Some(fade_ms) = crossfade::fade_for(
                     progress.remaining_ms,
                     state.settings().playback.crossfade_ms,
                 ) {
-                    let peeked = local_peek(&state);
-                    let decision = crossfade::follow(current.repeat, peeked.is_some());
-                    let peeked = match decision {
-                        crossfade::Follow::Wrap => state
-                            .queue
-                            .lock()
-                            .ok()
-                            .and_then(|mut queue| {
-                                queue.cycle();
-                                queue.peek_next()
-                            })
-                            .filter(|track| track.source == SourceId::Local),
-                        _ => peeked,
-                    };
-                    if let Some((next, consume)) =
-                        crossfade::target(decision, current.track.as_ref(), peeked)
-                    {
-                        if consume {
-                            state
-                                .queue_hold_until
-                                .store(now_ms() + 10_000, std::sync::atomic::Ordering::SeqCst);
-                        }
-                        if play_local(&app, &state, &next, Some(fade_ms)).is_ok() {
-                            if consume {
-                                let items = state
-                                    .queue
-                                    .lock()
-                                    .map(|mut queue| {
-                                        queue.take_if_next(&next.id);
-                                        queue.snapshot()
-                                    })
-                                    .unwrap_or_default();
-                                events::emit(&app, Event::UpNext(items));
-                            }
-                            continue;
-                        }
-                        state
-                            .queue_hold_until
-                            .store(0, std::sync::atomic::Ordering::SeqCst);
-                        tracing::warn!(title = %next.title, "the crossfade could not start");
+                    if advance_local(&app, &state, &current, Some(fade_ms)) {
+                        continue;
                     }
                 }
             }
-            if finished
-                && end == EndOfSong::Restart
-                && play_local(&app, &state, track, None).is_ok()
-            {
+            if progress.ended && advance_local(&app, &state, &current, None) {
                 continue;
             }
             if state.now_playing().track.is_none() {
@@ -458,7 +442,7 @@ pub fn spawn_monitor(app: AppHandle) {
                 entry.duration_ms = duration_ms;
             }
             events::emit(&app, Event::NowPlaying(updated));
-            if finished && end != EndOfSong::Keep {
+            if finished {
                 state
                     .local_active
                     .store(false, std::sync::atomic::Ordering::SeqCst);
@@ -470,57 +454,57 @@ pub fn spawn_monitor(app: AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::contract::RepeatMode;
 
-    #[test]
-    fn one_restarts_the_song_when_the_crossfade_is_off() {
-        assert!(should_restart_at_end(RepeatMode::One, true));
-        assert!(!should_restart_at_end(RepeatMode::One, false));
-        assert!(!should_restart_at_end(RepeatMode::Off, true));
-        assert!(!should_restart_at_end(RepeatMode::All, true));
+    fn local_track(id: &str) -> Track {
+        Track {
+            id: id.into(),
+            source: SourceId::Local,
+            title: id.into(),
+            artist: String::new(),
+            album: String::new(),
+            artwork_url: None,
+            duration_ms: 0,
+            explicit: false,
+        }
     }
 
     #[test]
-    fn repeat_one_without_crossfade_restarts_when_the_deck_empties() {
+    fn a_song_without_crossfade_moves_on_to_the_queued_track_at_the_end() {
         assert_eq!(crossfade::fade_for(0, 0), None);
-        assert_eq!(
-            end_of_song(true, true, RepeatMode::One, true),
-            EndOfSong::Restart
-        );
+        let (next, consume) = crossfade::target(
+            crossfade::follow(RepeatMode::Off, true),
+            Some(&local_track("one")),
+            Some(local_track("two")),
+        )
+        .expect("next");
+        assert_eq!(next.id, "two");
+        assert!(consume);
     }
 
     #[test]
-    fn the_last_seconds_do_not_end_the_song_before_the_deck_empties() {
-        assert_eq!(
-            end_of_song(false, false, RepeatMode::One, true),
-            EndOfSong::Keep
-        );
-        assert_eq!(
-            end_of_song(false, false, RepeatMode::Off, true),
-            EndOfSong::Keep
-        );
+    fn a_song_without_crossfade_restarts_with_repeat_one() {
+        let (next, consume) = crossfade::target(
+            crossfade::follow(RepeatMode::One, true),
+            Some(&local_track("one")),
+            Some(local_track("two")),
+        )
+        .expect("restart");
+        assert_eq!(next.id, "one");
+        assert!(!consume);
     }
 
     #[test]
-    fn a_finished_song_stops_the_local_player_without_repeat() {
+    fn a_song_without_crossfade_stops_when_the_queue_is_empty() {
+        assert!(crossfade::target(
+            crossfade::follow(RepeatMode::Off, false),
+            Some(&local_track("one")),
+            None,
+        )
+        .is_none());
         assert_eq!(
-            end_of_song(true, true, RepeatMode::Off, true),
-            EndOfSong::Stop
-        );
-        assert_eq!(
-            end_of_song(true, true, RepeatMode::One, false),
-            EndOfSong::Stop
-        );
-    }
-
-    #[test]
-    fn repeat_one_restarts_when_the_position_reaches_the_end_before_the_deck_empties() {
-        assert_eq!(
-            end_of_song(true, false, RepeatMode::One, true),
-            EndOfSong::Restart
-        );
-        assert_eq!(
-            end_of_song(true, false, RepeatMode::Off, true),
-            EndOfSong::Keep
+            crossfade::follow(RepeatMode::All, false),
+            crossfade::Follow::Wrap
         );
     }
 
