@@ -13,6 +13,7 @@
   import MainDisplay from "./MainDisplay.svelte";
   import MusicMeter from "./MusicMeter.svelte";
   import VideoPicker from "./VideoPicker.svelte";
+  import WallPicker from "./WallPicker.svelte";
   import type { Field } from "./schema";
   import { localField } from "./schemaEs";
 
@@ -46,6 +47,12 @@
 {:else if field.kind === "cache"}
   <div class="block" style:--k={order}>
     <ClipCache label={title} hint={field.hint} />
+  </div>
+{:else if field.kind === "wall"}
+  <div class="block" style:--k={order}>
+    <span class="caption">{title}</span>
+    {#if field.hint}<p class="note">{field.hint}</p>{/if}
+    <WallPicker value={String(value ?? "ember")} label={title} {onchange} />
   </div>
 {:else if field.kind === "display"}
   <div class="block" style:--k={order}>

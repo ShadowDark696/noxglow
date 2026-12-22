@@ -42,7 +42,10 @@ interface MockInput {
 }
 
 const handlers = new Map<keyof EventMap, Set<Handler>>();
-let nowPlaying: NowPlaying = initialNowPlaying();
+const isIdle = new URLSearchParams(location.search).has("idle");
+let nowPlaying: NowPlaying = isIdle
+  ? { ...initialNowPlaying(), track: null, isPlaying: false }
+  : initialNowPlaying();
 let settings: Settings = structuredClone(mockSettings);
 let playlists: Playlist[] = [];
 let smartLists: SmartList[] = [];
@@ -123,12 +126,15 @@ function emitBeat(): void {
 }
 
 function publishSnapshot(): void {
+  const query = new URLSearchParams(location.search);
   emit("now-playing", nowPlaying);
   emit("palette", mockPalette);
   emit("lyrics", mockLyrics);
   emit("artist-albums", mockAlbums);
   emit("up-next", upNextMock);
-  emit("wallpaper-media", { kind: "image", url: mockWallpaperUrl });
+  if (isIdle) emit("wallpaper-media", null);
+  else if (query.has("clip")) emit("wallpaper-media", { kind: "video", url: "about:blank?/embed?v=slow" });
+  else emit("wallpaper-media", { kind: "image", url: mockWallpaperUrl });
   emit("settings", settings);
   emit("power", {
     onBattery: false,
@@ -137,7 +143,7 @@ function publishSnapshot(): void {
     away: false,
     desktopFront: true,
   });
-  if (new URLSearchParams(location.search).has("conflict")) {
+  if (query.has("conflict")) {
     setTimeout(
       () => emit("conflict", { here: nowPlaying.track?.source ?? "ytmusic", there: "Spotify" }),
       1200,

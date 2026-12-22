@@ -6,11 +6,12 @@
     url: string;
     hidden?: boolean;
     onfail?: (url: string) => void;
+    onshow?: (url: string | null) => void;
   }
 
   const FAIL_AFTER_MS = 20000;
 
-  let { url, hidden = false, onfail }: Props = $props();
+  let { url, hidden = false, onfail, onshow }: Props = $props();
   let frame = $state<HTMLIFrameElement>();
   let shownUrl = $state<string | null>(null);
   let isVisible = $state(false);
@@ -42,6 +43,10 @@
       removeEventListener("message", onMessage);
       document.removeEventListener("visibilitychange", onVisibility);
     };
+  });
+
+  $effect(() => {
+    onshow?.(isShowing && isVisible ? url : null);
   });
 
   $effect(() => {

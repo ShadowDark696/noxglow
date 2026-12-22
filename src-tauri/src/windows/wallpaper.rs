@@ -1,3 +1,4 @@
+use crate::contract::MemorySaver;
 use crate::error::Result;
 use crate::state::AppState;
 use crate::windows::monitors;
@@ -5,9 +6,18 @@ use std::sync::Arc;
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 pub const LABEL: &str = "wallpaper";
+const SYSTEM_HOME: &str = "system";
+
+pub fn stays_at_rest(app: &AppHandle) -> bool {
+    let settings = app.state::<Arc<AppState>>().settings();
+    settings.wallpaper.enabled
+        && settings.wallpaper.home != SYSTEM_HOME
+        && settings.performance.memory_saver != MemorySaver::Max
+}
 
 pub fn create(app: &AppHandle) -> Result<()> {
-    if app.get_webview_window(LABEL).is_some() || crate::windows::rest::is_parked() {
+    let is_resting = crate::windows::rest::is_parked() && !stays_at_rest(app);
+    if app.get_webview_window(LABEL).is_some() || is_resting {
         return Ok(());
     }
     let enabled = app.state::<Arc<AppState>>().settings().wallpaper.enabled;

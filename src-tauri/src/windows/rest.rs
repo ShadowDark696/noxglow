@@ -105,8 +105,10 @@ pub fn spawn(app: AppHandle) {
 
 fn park(app: &AppHandle, level: MemorySaver) {
     let mut closed = 0;
+    let keeps_wallpaper = wallpaper::stays_at_rest(app);
     for (label, window) in app.webview_windows() {
-        let visual = label == wallpaper::LABEL || label.starts_with(edge::PREFIX);
+        let visual =
+            (label == wallpaper::LABEL && !keeps_wallpaper) || label.starts_with(edge::PREFIX);
         let player = label == desktop::LABEL && level == MemorySaver::Max;
         if (visual || player) && window.destroy().is_ok() {
             closed += 1;
@@ -120,6 +122,9 @@ fn park(app: &AppHandle, level: MemorySaver) {
             set_low_memory(&window, true);
         }
     }
+    if let Some(window) = app.get_webview_window(wallpaper::LABEL) {
+        set_low_memory(&window, true);
+    }
     tracing::debug!(closed, ?level, "windows parked while nothing plays");
 }
 
@@ -128,6 +133,9 @@ fn wake(app: &AppHandle) {
         tracing::warn!(%error, "player window could not come back");
     }
     if let Some(window) = app.get_webview_window(desktop::LABEL) {
+        set_low_memory(&window, false);
+    }
+    if let Some(window) = app.get_webview_window(wallpaper::LABEL) {
         set_low_memory(&window, false);
     }
     if let Err(error) = wallpaper::create(app) {

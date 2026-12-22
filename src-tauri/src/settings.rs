@@ -277,6 +277,7 @@ mod tests {
         let dir = temp_dir("missing");
         let settings = load(&dir).unwrap();
         assert!(settings.edge.enabled);
+        assert_eq!(settings.wallpaper.home, "ember");
         assert_eq!(settings.version, SETTINGS_VERSION);
         assert!(dir.join("settings.json").exists());
         let _ = std::fs::remove_dir_all(dir);

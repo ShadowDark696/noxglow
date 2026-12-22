@@ -1,14 +1,17 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { fade } from "svelte/transition";
   import { glassContext } from "@/lib/glass/glassContext";
   import { WebglGlassBackdrop } from "@/lib/glass/webglGlass";
   import { beat } from "@/lib/stores/beat";
+  import { heldArtwork } from "@/lib/stores/heldArtwork.svelte";
   import { nowPlaying } from "@/lib/stores/nowPlaying.svelte";
   import { palette } from "@/lib/stores/palette.svelte";
   import { settingsState } from "@/lib/stores/settings.svelte";
   import { wallpaperState } from "@/lib/stores/wallpaper.svelte";
   import ArtworkScene from "./ArtworkScene.svelte";
   import { Aurora } from "./aurora";
+  import { homeWallUrl } from "./homeWalls";
   import YoutubeFrame from "./YoutubeFrame.svelte";
   import { MediaSurface } from "./mediaSurface";
   import { syncVideo } from "./videoSync";
@@ -33,22 +36,32 @@
   let mediaElement = $state<HTMLImageElement | HTMLVideoElement>();
   let artElement = $state<HTMLImageElement>();
 
+  let homeElement = $state<HTMLImageElement>();
+
   let failedUrl = $state<string | null>(null);
+  let shownUrl = $state<string | null>(null);
 
   const wanted = $derived(!still && settingsState.current?.wallpaper.enabled ? wallpaperState.media : null);
   const media = $derived(wanted && wanted.url !== failedUrl ? wanted : null);
   const fallback = $derived(settingsState.current?.wallpaper.fallback ?? "system");
-  const sceneArt = $derived(scene && !media ? (nowPlaying.track?.artworkUrl ?? null) : null);
+  const isLoading = $derived(media !== null && shownUrl !== media.url);
+  const sceneArt = $derived(scene && (!media || isLoading) ? heldArtwork.url : null);
   const art = $derived(
-    !media && !sceneArt && (fallback === "artwork-blur" || wallpaperState.isSwitching)
-      ? (nowPlaying.track?.artworkUrl ?? null)
+    !sceneArt && (isLoading || (!media && (fallback === "artwork-blur" || wallpaperState.isSwitching)))
+      ? heldArtwork.url
       : null,
   );
   const isDirect = $derived(glassContext.mode !== "webgl");
+  const home = $derived(
+    !isDirect && !still && !media && !heldArtwork.url && settingsState.current?.wallpaper.enabled
+      ? homeWallUrl(settingsState.current.wallpaper.home)
+      : null,
+  );
 
   function drawFrame(): void {
-    if (media && mediaElement) surface.draw(mediaElement);
+    if (media && mediaElement && !(isLoading && art)) surface.draw(mediaElement);
     else if (art && artElement) surface.draw(artElement, 120);
+    else if (home && homeElement?.complete) surface.draw(homeElement);
     else surface.draw(aurora.canvas);
   }
 
@@ -102,16 +115,30 @@
 <div class="backdrop">
   {#if sceneArt}
     {#key sceneArt}
-      <ArtworkScene artwork={sceneArt} {dim} />
+      <div class="scene" out:fade={{ duration: 700 }}>
+        <ArtworkScene artwork={sceneArt} {dim} />
+      </div>
     {/key}
   {/if}
   {#if glassCanvas}
     <div use:mountCanvas={glassCanvas}></div>
   {/if}
   {#if media?.kind === "image"}
-    <img bind:this={mediaElement} class="media" class:hidden={!isDirect} src={media.url} alt="" />
+    <img
+      bind:this={mediaElement}
+      class="media"
+      class:hidden={!isDirect}
+      src={media.url}
+      alt=""
+      onload={() => (shownUrl = media.url)}
+    />
   {:else if media?.kind === "video" && media.url.includes("/embed?v=")}
-    <YoutubeFrame url={media.url} hidden={!isDirect} onfail={(url) => (failedUrl = url)} />
+    <YoutubeFrame
+      url={media.url}
+      hidden={!isDirect}
+      onfail={(url) => (failedUrl = url)}
+      onshow={(url) => (shownUrl = url)}
+    />
   {:else if media?.kind === "video"}
     <video
       bind:this={mediaElement}
@@ -122,10 +149,14 @@
       muted
       loop
       playsinline
+      onloadeddata={() => (shownUrl = media.url)}
     ></video>
   {/if}
   {#if art}
     <img bind:this={artElement} class="media blurred" class:hidden={!isDirect} src={art} alt="" />
+  {/if}
+  {#if home}
+    <img bind:this={homeElement} class="media hidden" src={home} alt="" />
   {/if}
   {#if isDirect && (media || art)}
     <div class="scrim"></div>
@@ -138,6 +169,11 @@
     inset: 0;
     z-index: -1;
     pointer-events: none;
+  }
+
+  .scene {
+    position: fixed;
+    inset: 0;
   }
 
   .media {

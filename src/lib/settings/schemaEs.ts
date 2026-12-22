@@ -123,6 +123,8 @@ const es: Record<string, string> = {
   "What plays behind everything.": "Lo que se ve detrás de todo.",
   "Noxglow draws behind your desktop icons while music plays.":
     "Noxglow dibuja detrás de los íconos del escritorio mientras suena música.",
+  "The wallpaper you see while no song is playing. My wallpaper leaves the one from your system.":
+    "El fondo que ves cuando no suena ninguna canción. Mi fondo deja el de tu sistema.",
   "Play the song's official video behind your desktop.":
     "Reproducir el video oficial de la canción detrás del escritorio.",
   "What shows when the song has no video: the cover blurred, a moving aurora or your normal wallpaper.":
@@ -143,8 +145,8 @@ const es: Record<string, string> = {
   "Frosting of the glass. Higher reads better on busy videos.":
     "Esmerilado del vidrio. Más alto se lee mejor sobre videos cargados.",
   "Keep it smooth on laptops and battery.": "Que vaya fluido en laptops y con batería.",
-  "What closes after a minute without music. Balanced closes the wallpaper and the edge light and trims the player. Maximum also hides the player until music plays or you open it from the tray.":
-    "Qué se cierra después de un minuto sin música. Equilibrado cierra el fondo y la luz de borde y aligera el reproductor. Máximo además oculta el reproductor hasta que suene música o lo abras desde la bandeja.",
+  "What closes after a minute without music. Balanced closes the edge light and trims the player and the wallpaper. Maximum also hides the player until music plays or you open it from the tray.":
+    "Qué se cierra después de un minuto sin música. Equilibrado cierra la luz de borde y aligera el reproductor y el fondo. Máximo además oculta el reproductor hasta que suene música o lo abras desde la bandeja.",
   Balanced: "Equilibrado",
   Maximum: "Máximo",
   "How much the player moves while music plays. Balanced lets looping effects play once and then hold still. Light also skips transitions, blur on the lyrics and the glass distortion.":
