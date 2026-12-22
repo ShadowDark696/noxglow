@@ -3,7 +3,7 @@ import { edgeCommon } from "./edgeScenes";
 
 const EMBER_SPACING = 34;
 
-export const sparkVertex = /* glsl */ `#version 300 es
+export const sparkVertex = `#version 300 es
 precision highp float;
 precision highp int;
 in vec2 position;
@@ -77,7 +77,7 @@ void main() {
 }
 `;
 
-export const sparkFragment = /* glsl */ `#version 300 es
+export const sparkFragment = `#version 300 es
 precision highp float;
 in vec2 vLocal;
 in float vStretch;

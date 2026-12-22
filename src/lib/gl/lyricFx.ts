@@ -6,7 +6,7 @@ export type LyricFxMode = "crt" | "vhs" | "wet-glass";
 
 const MODES: Record<LyricFxMode, number> = { crt: 0, vhs: 1, "wet-glass": 2 };
 
-const vertex = /* glsl */ `#version 300 es
+const vertex = `#version 300 es
 in vec2 position;
 in vec2 uv;
 out vec2 vUv;
@@ -16,7 +16,7 @@ void main() {
 }
 `;
 
-const fragment = /* glsl */ `#version 300 es
+const fragment = `#version 300 es
 precision highp float;
 in vec2 vUv;
 out vec4 outColor;

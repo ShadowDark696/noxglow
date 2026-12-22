@@ -8,7 +8,7 @@ import { EdgeMotion, type MotionTuning } from "./edgeMotion";
 import { edgeCommon, isSceneLook, sceneDrops, sceneFragment, sceneReach } from "./edgeScenes";
 import { sparkFragment, sparkGeometry, sparkSlots, sparkVertex } from "./edgeSparks";
 
-const vertex = /* glsl */ `#version 300 es
+const vertex = `#version 300 es
 in vec2 position;
 in vec2 uv;
 out vec2 vUv;
@@ -18,7 +18,7 @@ void main() {
 }
 `;
 
-const fragment = /* glsl */ `#version 300 es
+const fragment = `#version 300 es
 precision highp float;
 precision highp int;
 out vec4 outColor;

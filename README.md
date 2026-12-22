@@ -5,28 +5,29 @@
 <h1 align="center">Noxglow</h1>
 
 <p align="center">
-  Luz, letras y reproductor para tu escritorio que siguen la musica que suena.<br>
-  Windows, macOS y Linux. Gratis y de codigo abierto.
+  Luz, letras y reproductor para tu escritorio que siguen la música que suena.<br>
+  Windows, macOS y Linux. Gratis y de código abierto.
 </p>
 
-## Que es
+## Qué es
 
-Noxglow convierte el escritorio en un escenario para la cancion que estas escuchando, venga de donde venga: Spotify, Apple Music, YouTube Music, SoundCloud, Amazon Music o tus archivos. Detecta lo que suena y arma alrededor la portada, las letras sincronizadas, la luz y el fondo.
+Noxglow convierte el escritorio en un escenario para la canción que estás escuchando, venga de donde venga: Spotify, Apple Music, YouTube Music, SoundCloud, Amazon Music o tus archivos. Detecta lo que suena y arma alrededor la portada, las letras sincronizadas, la luz y el fondo.
 
 ## Lo que trae
 
-- **Letras sincronizadas** palabra por palabra, con coros, duetos y mas de 40 estilos (Liquid, Kinetic, Chrome, Neon, Fire...).
-- **Glowverse**: letras de la comunidad. Si una cancion no esta sincronizada, la sincronizas y la compartis; se publica despues de revision.
-- **12 disenos de reproductor** con vidrio liquido real, aurora y luz de borde que laten con la musica.
+- **Letras sincronizadas** palabra por palabra, con coros, duetos y más de 40 estilos (Liquid, Kinetic, Chrome, Neon, Fire...).
+- **Glowverse**: letras de la comunidad. Si una canción no está sincronizada, la sincronizas y la compartes; se publica después de revisión.
+- **12 diseños de reproductor** con vidrio líquido real, aurora y luz de borde que laten con la música.
 - **Fondo con el videoclip oficial** cuando existe, y otro clip del mismo artista con un clic.
+- **Tus archivos**: agrega carpetas y la biblioteca se actualiza sola cuando cambian.
 - **Cola, playlists y favoritos**, incluidas las playlists de tu cuenta de YouTube Music.
 - **Graba la letra en video** para compartirla.
-- **Sincroniza por voz** las letras que no tienen tiempos: escucha la cancion con whisper.cpp, y con "Mejor calidad" separa la voz con demucs (se instala solo, unos 4 GB).
-- Temporizador para dormir, ecualizador visual, atajos globales, bandeja del sistema y traduccion de letras.
+- **Sincroniza por voz** las letras que no tienen tiempos: escucha la canción con whisper.cpp, y con "Mejor calidad" separa la voz con demucs (se instala solo, unos 4 GB).
+- Temporizador para dormir, ecualizador visual, atajos globales, bandeja del sistema y traducción de letras.
 
 ## Instalar
 
-Bajar el instalador de la [ultima release](../../releases/latest):
+Descarga el instalador de la [última release](../../releases/latest):
 
 | Sistema | Archivo                                                                                    |
 | ------- | ------------------------------------------------------------------------------------------ |
@@ -34,13 +35,13 @@ Bajar el instalador de la [ultima release](../../releases/latest):
 | macOS   | `.dmg` (la primera vez: Ajustes del Sistema > Privacidad y seguridad > "Abrir igualmente") |
 | Linux   | `.deb`, `.rpm` o `.AppImage`                                                               |
 
-En Windows, `Noxglow_x.y.z_x64-installer.exe` y `Noxglow_x.y.z_x64-setup.exe` son el mismo instalador con la interfaz de Noxglow (luna y nebulosa), en espanol por defecto y con opcion de ingles. `Noxglow_x.y.z_x64-installer.exe` es la descarga recomendada; `Noxglow_x.y.z_x64-setup.exe` se mantiene publicado porque lo usa el actualizador y lleva su firma. El `.msi` es opcional y sobra para uso normal.
+En Windows, `Noxglow_x.y.z_x64-installer.exe` y `Noxglow_x.y.z_x64-setup.exe` son el mismo instalador, en español o inglés según el idioma del sistema. El primero es la descarga recomendada; el segundo se publica porque lo usa el actualizador y lleva su firma. El `.msi` es opcional y sobra para uso normal.
 
-Ningun instalador de Windows tiene firma de Authenticode: SmartScreen puede avisar "Windows protegio tu PC"; entrar en "Mas informacion" y elegir "Ejecutar de todas formas". El actualizador valida las descargas con una firma propia (minisign), que no es firma de Authenticode.
+Ningún instalador de Windows tiene firma de Authenticode: SmartScreen puede avisar "Windows protegió tu PC"; entra en "Más información" y elige "Ejecutar de todas formas". El actualizador valida las descargas con una firma propia (minisign), que no es firma de Authenticode.
 
-Para reproductores web, descomprimir `noxglow-bridge-*.zip` y cargarlo en `chrome://extensions` con el modo desarrollador. Grabar video de la letra funciona mejor con [ffmpeg](https://ffmpeg.org) instalado (`winget install ffmpeg`).
+Para reproductores web, descomprime `noxglow-bridge-*.zip` y cárgalo en `chrome://extensions` con el modo desarrollador. Grabar video de la letra necesita [ffmpeg](https://ffmpeg.org) (`winget install ffmpeg`).
 
-En macOS la sincronizacion por voz usa whisper.cpp de Homebrew: `brew install whisper-cpp`.
+En macOS la sincronización por voz usa whisper.cpp de Homebrew: `brew install whisper-cpp`.
 
 ## Desarrollo
 
@@ -48,15 +49,15 @@ Tauri 2 (Rust) + Svelte 5.
 
 - Instalar: `pnpm install --frozen-lockfile`
 - Desarrollo: `pnpm exec tauri dev`
-- Solo frontend con datos de prueba: `pnpm exec vite`
+- Solo la interfaz con datos de prueba: `pnpm exec vite`
 - Instaladores: `pnpm exec tauri build` (salen en `src-tauri/target/release/bundle/`)
 
-Para colaborar, leer [CONTRIBUTING.md](CONTRIBUTING.md).
+Para colaborar, lee [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Code signing policy
 
-Los instaladores de Windows salen sin firma de Authenticode. El flujo queda preparado para firmar con [SignPath.io](https://about.signpath.io) y [SignPath Foundation](https://signpath.org) si la solicitud se aprueba. Roles, que se firmaria, opciones para firmar mas adelante y politica de privacidad en [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md).
+Los instaladores de Windows salen sin firma de Authenticode. El flujo queda preparado para firmar con [SignPath.io](https://about.signpath.io) y [SignPath Foundation](https://signpath.org) si la solicitud se aprueba. Roles, qué se firmaría, opciones para más adelante y política de privacidad en [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md).
 
 ## Licencia
 
-[MIT](LICENSE). Las portadas y el arte que se ven en las capturas pertenecen a sus autores.
+[MIT](LICENSE). Las portadas y el arte que se ven en las capturas pertenecen a sus autores. `src-tauri/nsis/installer.nsi` parte de la plantilla de [Tauri](https://github.com/tauri-apps/tauri) (MIT / Apache-2.0).

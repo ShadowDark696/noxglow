@@ -1,23 +1,33 @@
-Noxglow 0.1.7: auto-avance con fundido en 0 y paquetes de macOS y Linux.
+Noxglow 0.1.7: instalador nuevo, carpetas que se actualizan solas y paquetes de macOS y Linux.
+
+## Nuevo
+
+- Instalador de Windows rediseñado, en español o inglés según el idioma del sistema.
+- Las carpetas de música se vigilan: lo que agregas, renombras o borras aparece en la biblioteca sin volver a escanear.
+- Abre un archivo de audio con Noxglow y suena.
+- Ajustes: idioma de la app e iniciar con Windows.
+- Reproduce ALAC (`.m4a` sin pérdida).
 
 ## Arreglos
 
-- Con Fundido en 0, al terminar una pista local la app pasa sola a la siguiente de la cola en vez de detenerse. Con Repetir una repite la misma pista y con Repetir todo da la vuelta a la cola.
+- Al terminar una canción local, la app pasa a la siguiente también con el fundido en 0. Con Repetir una repite la misma y con Repetir todo da la vuelta a la cola.
+- Los archivos dañados se saltan en vez de parar la cola.
+- La luz de borde y el fondo ya no se quedan congelados.
+- Las letras `.lrc` en ANSI o UTF-16 se leen bien, y las gigantes ya no traban la app.
 
 ## macOS y Linux
 
-- Esta version publica paquetes de macOS (`Noxglow_x.y.z_aarch64.dmg` y `Noxglow.app.tar.gz` con su `.sig`) y de Linux (`Noxglow_x.y.z_amd64.deb`, `Noxglow-x.y.z-1.x86_64.rpm` y `Noxglow_x.y.z_amd64.AppImage` con su `.sig`), ademas de los instaladores de Windows.
-- `latest.json` incluye ahora `windows-x86_64`, `darwin-aarch64` y `linux-x86_64` para el actualizador.
+- Paquetes de macOS (`.dmg`, Apple Silicon) y de Linux (`.deb`, `.rpm` y `.AppImage`). Se generan en CI y tienen menos pruebas manuales que Windows.
+- La luz de borde captura el audio con ScreenCaptureKit en macOS (pide permiso de Grabación de pantalla) y con PipeWire o PulseAudio en Linux.
 
-## Instaladores
+## Al instalar en Windows
 
-- `Noxglow_x.y.z_x64-installer.exe` y `Noxglow_x.y.z_x64-setup.exe` son el mismo instalador con la interfaz de Noxglow. `-installer.exe` es la descarga recomendada; `-setup.exe` es el mismo archivo porque lo usa el actualizador, que necesita su firma propia (minisign).
-- Ningun instalador de Windows tiene firma de Authenticode: SmartScreen puede avisar "Windows protegio tu PC"; entrar en "Mas informacion" y elegir "Ejecutar de todas formas". La firma minisign del actualizador no es firma de Authenticode.
-- El actualizador de Ajustes > Extras busca las versiones nuevas sin configurar nada. Si una version anterior no la encuentra, instalar esta a mano una vez.
+- Descarga `Noxglow_x.y.z_x64-installer.exe`. `-setup.exe` es el mismo archivo y existe para el actualizador.
+- No tiene firma de Authenticode: SmartScreen puede avisar "Windows protegió tu PC"; entra en "Más información" y elige "Ejecutar de todas formas".
+- Si una versión anterior no encuentra esta actualización, instálala a mano una vez.
 
 ## Conocido
 
-- Los paquetes de macOS y Linux se generan en CI; tienen menos pruebas manuales que Windows. La captura de audio para la luz de borde usa PipeWire o PulseAudio en Linux y ScreenCaptureKit en macOS; en macOS hay que conceder Grabacion de pantalla en Ajustes del Sistema > Privacidad y seguridad.
 - Grabar el video de la letra necesita ffmpeg instalado; la app avisa si falta.
 
 [Code signing policy](https://github.com/ShadowDark696/noxglow/blob/master/CODE_SIGNING_POLICY.md)

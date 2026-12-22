@@ -53,7 +53,7 @@ const SCENES: Record<SceneLook, SceneInfo> = {
 
 export const SCENE_LOOKS = Object.keys(SCENES) as SceneLook[];
 
-export const edgeCommon = /* glsl */ `uniform vec2 uResolution;
+export const edgeCommon = `uniform vec2 uResolution;
 uniform float uTime;
 uniform float uIntensity;
 uniform float uThickness;
@@ -217,7 +217,7 @@ vec2 rimPoint(float along, float depth, vec2 box, float bend) {
 }
 `;
 
-const library = /* glsl */ `#version 300 es
+const library = `#version 300 es
 precision highp float;
 precision highp int;
 out vec4 outColor;

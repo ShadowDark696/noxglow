@@ -4,7 +4,7 @@ import { hexToRgb01 } from "@/lib/color";
 import { frameIntervalMs, takeFrame } from "@/lib/perf/frameCap";
 import { settingsState } from "@/lib/stores/settings.svelte";
 
-const vertex = /* glsl */ `#version 300 es
+const vertex = `#version 300 es
 in vec2 position;
 in vec2 uv;
 out vec2 vUv;
@@ -14,7 +14,7 @@ void main() {
 }
 `;
 
-const fragment = /* glsl */ `#version 300 es
+const fragment = `#version 300 es
 precision highp float;
 in vec2 vUv;
 out vec4 outColor;
