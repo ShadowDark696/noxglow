@@ -46,11 +46,40 @@ pub fn open_settings(app: &AppHandle) {
         .focused(true)
         .always_on_top(true)
         .visible(true);
-        if let Err(error) = builder.build() {
-            tracing::warn!(%error, "settings window failed");
+        match builder.build() {
+            Ok(window) => blend_title_bar(&window),
+            Err(error) => tracing::warn!(%error, "settings window failed"),
         }
     });
 }
+
+#[cfg(windows)]
+fn blend_title_bar(window: &tauri::WebviewWindow) {
+    use windows::Win32::Graphics::Dwm::{
+        DwmSetWindowAttribute, DWMWA_CAPTION_COLOR, DWMWA_USE_IMMERSIVE_DARK_MODE,
+    };
+    const DARK: u32 = 1;
+    const CAPTION: u32 = 0x0017_0E10;
+    let Ok(hwnd) = window.hwnd() else {
+        return;
+    };
+    for (name, value) in [
+        (DWMWA_USE_IMMERSIVE_DARK_MODE, DARK),
+        (DWMWA_CAPTION_COLOR, CAPTION),
+    ] {
+        let _ = unsafe {
+            DwmSetWindowAttribute(
+                hwnd,
+                name,
+                (&value as *const u32).cast(),
+                std::mem::size_of::<u32>() as u32,
+            )
+        };
+    }
+}
+
+#[cfg(not(windows))]
+fn blend_title_bar(_window: &tauri::WebviewWindow) {}
 
 #[cfg(target_os = "windows")]
 pub fn show_passive(window: &tauri::WebviewWindow) {

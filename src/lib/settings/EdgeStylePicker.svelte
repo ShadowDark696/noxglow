@@ -151,11 +151,10 @@
     --hue: oklch(from var(--np-accent) 0.8 max(c, 0.16) h);
     display: grid;
     gap: 8px;
-    padding: 8px 8px 10px;
+    padding: 0 0 6px;
     border: 0;
-    border-radius: 16px;
-    background: rgba(255, 255, 255, 0.04);
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+    border-radius: 12px;
+    background: none;
     color: rgba(255, 255, 255, 0.7);
     font: inherit;
     cursor: pointer;
@@ -163,14 +162,11 @@
     animation-delay: calc(min(var(--i), 18) * 18ms);
     transition:
       transform 320ms cubic-bezier(0.34, 1.5, 0.5, 1),
-      background 220ms var(--ease-out),
-      box-shadow 220ms var(--ease-out),
       color 220ms var(--ease-out);
   }
 
   .tile:hover {
     transform: translateY(-3px);
-    background: rgba(255, 255, 255, 0.08);
     color: #fff;
   }
 
@@ -179,12 +175,9 @@
     outline-offset: 2px;
   }
 
-  .tile.active {
-    background: rgba(255, 255, 255, 0.1);
-    box-shadow:
-      inset 0 0 0 1.5px var(--hue),
-      0 8px 26px -8px var(--hue);
-    color: #fff;
+  .tile.active .name {
+    background: oklch(from var(--np-accent) 0.82 max(c, 0.12) h);
+    color: #0b0b0f;
   }
 
   .tile:not(:hover, :focus-visible, .active) .screen,
@@ -204,6 +197,12 @@
     font-weight: 600;
     text-align: center;
     letter-spacing: -0.01em;
+    justify-self: center;
+    padding: 3px 10px;
+    border-radius: 999px;
+    transition:
+      background 220ms var(--ease-out),
+      color 220ms var(--ease-out);
   }
 
   .screen {
@@ -212,7 +211,7 @@
     display: block;
     aspect-ratio: 16 / 10;
     overflow: hidden;
-    border-radius: 10px;
+    border-radius: 12px;
     background: radial-gradient(120% 90% at 50% 120%, #1a1a22, #08080b);
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
   }

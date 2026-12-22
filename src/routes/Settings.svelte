@@ -52,6 +52,5 @@
 
   main {
     height: 100vh;
-    padding: var(--space-4);
   }
 </style>

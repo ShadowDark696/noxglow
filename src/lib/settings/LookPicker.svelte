@@ -123,13 +123,10 @@
     position: relative;
     display: grid;
     gap: 8px;
-    padding: 6px 6px 10px;
+    padding: 0 0 6px;
     border: 0;
-    border-radius: 18px;
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.025));
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.08),
-      inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+    border-radius: 14px;
+    background: none;
     color: inherit;
     font: inherit;
     cursor: pointer;
@@ -137,31 +134,15 @@
     contain-intrinsic-size: auto 120px;
     animation: card-in 480ms var(--ease-out) both;
     animation-delay: calc(min(var(--k, 0), 18) * 22ms);
-    transition:
-      transform 360ms cubic-bezier(0.34, 1.5, 0.5, 1),
-      box-shadow 260ms var(--ease-out),
-      background 260ms var(--ease-out);
+    transition: transform 360ms cubic-bezier(0.34, 1.5, 0.5, 1);
   }
 
   .card:hover {
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.04));
-    transform: translateY(-3px) scale(1.02);
+    transform: translateY(-3px);
   }
 
   .card:active {
     transform: scale(0.97);
-  }
-
-  .card.selected {
-    background: linear-gradient(
-      180deg,
-      oklch(from var(--np-accent) 0.7 max(c, 0.1) h / 0.32),
-      rgba(255, 255, 255, 0.04)
-    );
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.2),
-      inset 0 0 0 1.5px oklch(from var(--np-accent) 0.82 max(c, 0.12) h),
-      0 10px 30px oklch(from var(--np-accent) 0.6 max(c, 0.12) h / 0.35);
   }
 
   .preview {
@@ -170,15 +151,10 @@
     height: 78px;
     overflow: hidden;
     contain: layout paint;
-    border-radius: 13px;
+    border-radius: 14px;
     background:
       radial-gradient(120% 90% at 50% 0%, rgba(255, 255, 255, 0.1), transparent 60%), rgba(0, 0, 0, 0.42);
     font-size: 15px;
-    transition: transform 420ms cubic-bezier(0.34, 1.5, 0.5, 1);
-  }
-
-  .card:hover .preview {
-    transform: scale(1.04);
   }
 
   .card:not(:hover):not(.selected) .preview :global(*),
@@ -226,16 +202,23 @@
     font-size: 12px;
     font-weight: 650;
     color: rgba(255, 255, 255, 0.78);
+    justify-self: center;
+    padding: 3px 10px;
+    border-radius: 999px;
+    transition:
+      background 220ms var(--ease-out),
+      color 220ms var(--ease-out);
   }
 
   .selected .name {
-    color: #fff;
+    background: oklch(from var(--np-accent) 0.82 max(c, 0.12) h);
+    color: #0b0b0f;
   }
 
   .badge {
     position: absolute;
-    top: 10px;
-    right: 10px;
+    top: 8px;
+    right: 8px;
     display: grid;
     place-items: center;
     width: 20px;

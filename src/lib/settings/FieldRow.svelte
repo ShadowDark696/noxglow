@@ -109,7 +109,7 @@
     />
   </div>
 {:else}
-  <div class="row" class:on={field.kind === "toggle" && value === true} style:--k={order}>
+  <div class="row" style:--k={order}>
     <span class="title">
       {title}
       {#if field.hint}<small>{field.hint}</small>{/if}
@@ -178,23 +178,12 @@
     min-height: 56px;
     padding: 10px 14px 10px 18px;
     border-radius: 18px;
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.035));
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.08),
-      inset 0 0 0 1px rgba(255, 255, 255, 0.05);
-    transition:
-      background 260ms var(--ease-out),
-      box-shadow 260ms var(--ease-out);
+    background: rgba(255, 255, 255, 0.05);
+    transition: background 260ms var(--ease-out);
   }
 
   .row:hover {
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.05));
-  }
-
-  .row.on {
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.1),
-      inset 3px 0 0 oklch(from var(--np-accent) 0.78 max(c, 0.14) h);
+    background: rgba(255, 255, 255, 0.08);
   }
 
   .title {
@@ -204,6 +193,7 @@
     font-size: 14px;
     font-weight: 600;
     letter-spacing: -0.01em;
+    color: rgba(255, 255, 255, 0.92);
   }
 
   .block {

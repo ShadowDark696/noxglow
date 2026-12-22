@@ -55,6 +55,10 @@
     ),
   );
 
+  function surface(node: HTMLElement) {
+    if (!fill) return glass(node, { radius: 30, variant: "menu" });
+  }
+
   function pick(id: SectionId): void {
     const next = sections.findIndex((entry) => entry.id === id);
     goingDown = next >= slot;
@@ -119,7 +123,7 @@
   class="settings"
   class:fill
   style:translate={fill ? null : `${offset.x}px ${offset.y}px`}
-  use:glass={{ radius: 30, variant: "menu" }}
+  use:surface
   role="dialog"
   aria-label={t("settings")}
 >
@@ -236,6 +240,12 @@
   .settings.fill {
     width: 100%;
     height: 100%;
+    background: linear-gradient(180deg, #100e17, rgba(16, 14, 23, 0.78) 140px);
+  }
+
+  .fill nav {
+    background: none;
+    box-shadow: none;
   }
 
   nav {
@@ -268,12 +278,7 @@
     bottom: calc(100% - var(--slot) * (var(--item) + var(--gap)) - var(--item));
     left: 0;
     border-radius: 13px;
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.1));
-    box-shadow:
-      inset 0 1px 1px rgba(255, 255, 255, 0.4),
-      inset 0 0 0 1px rgba(255, 255, 255, 0.1),
-      inset 3px 0 0 oklch(from var(--np-accent) 0.8 max(c, 0.14) h),
-      0 6px 18px rgba(0, 0, 0, 0.25);
+    background: rgba(255, 255, 255, 0.11);
     transition:
       top 300ms var(--ease-out),
       bottom 580ms cubic-bezier(0.34, 1.3, 0.5, 1);

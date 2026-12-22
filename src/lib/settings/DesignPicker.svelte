@@ -65,33 +65,26 @@
     position: relative;
     display: grid;
     gap: 7px;
-    padding: 6px 6px 9px;
+    padding: 0 0 6px;
     border: 0;
-    border-radius: 16px;
-    background: rgba(255, 255, 255, 0.05);
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+    border-radius: 12px;
+    background: none;
     color: rgba(255, 255, 255, 0.72);
     font: inherit;
     cursor: pointer;
     animation: card-in 420ms var(--ease-out) both;
     animation-delay: calc(var(--k) * 20ms);
-    transition:
-      transform 320ms cubic-bezier(0.34, 1.5, 0.5, 1),
-      background 220ms var(--ease-out);
+    transition: transform 320ms cubic-bezier(0.34, 1.5, 0.5, 1);
   }
 
   .card:hover {
     transform: translateY(-3px);
-    background: rgba(255, 255, 255, 0.09);
     color: #fff;
   }
 
-  .card.selected {
-    background: oklch(from var(--np-accent) 0.6 max(c, 0.1) h / 0.22);
-    box-shadow:
-      inset 0 0 0 1.5px oklch(from var(--np-accent) 0.82 max(c, 0.12) h),
-      0 10px 26px -10px oklch(from var(--np-accent) 0.6 max(c, 0.12) h);
-    color: #fff;
+  .card.selected .name {
+    background: oklch(from var(--np-accent) 0.82 max(c, 0.12) h);
+    color: #0b0b0f;
   }
 
   @keyframes card-in {
@@ -106,7 +99,7 @@
     display: block;
     aspect-ratio: 16 / 10;
     overflow: hidden;
-    border-radius: 10px;
+    border-radius: 12px;
     background:
       radial-gradient(90% 80% at 30% 20%, oklch(from var(--np-accent) 0.45 c h / 0.55), transparent 70%),
       linear-gradient(160deg, #2a2536, #0d0c12);
@@ -176,12 +169,18 @@
     font-size: 12px;
     font-weight: 650;
     text-align: center;
+    justify-self: center;
+    padding: 3px 10px;
+    border-radius: 999px;
+    transition:
+      background 220ms var(--ease-out),
+      color 220ms var(--ease-out);
   }
 
   .badge {
     position: absolute;
-    top: 10px;
-    right: 10px;
+    top: 8px;
+    right: 8px;
     display: grid;
     place-items: center;
     width: 18px;

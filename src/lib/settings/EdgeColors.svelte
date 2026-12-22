@@ -46,10 +46,7 @@
     min-height: 56px;
     padding: 10px 14px 10px 18px;
     border-radius: 18px;
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.035));
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.08),
-      inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+    background: rgba(255, 255, 255, 0.05);
   }
 
   .title {

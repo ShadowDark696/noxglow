@@ -139,7 +139,7 @@
   {#each services as service, order (service.id)}
     {@const isOn = settingsState.current?.integrations[service.id] === true}
     {@const isReady = ready?.[service.id] === true}
-    <article class="card" class:on={isOn} style:--k={order}>
+    <article class="card" style:--k={order}>
       <header>
         <h3>{service.name}</h3>
         <span class="status" class:ready={isReady}>
@@ -229,18 +229,9 @@
     gap: 8px;
     padding: 14px 16px;
     border-radius: 18px;
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.035));
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.08),
-      inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+    background: rgba(255, 255, 255, 0.05);
     animation: card-in 460ms var(--ease-out) both;
     animation-delay: calc(var(--k) * 45ms);
-  }
-
-  .card.on {
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.1),
-      inset 3px 0 0 oklch(from var(--np-accent) 0.78 max(c, 0.14) h);
   }
 
   @keyframes card-in {
