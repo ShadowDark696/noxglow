@@ -7,8 +7,10 @@ const WINDOWS_1252: [char; 32] = [
 
 fn utf16(bytes: &[u8], read: fn([u8; 2]) -> u16) -> String {
     let units: Vec<u16> = bytes
-        .chunks_exact(2)
-        .map(|pair| read([pair[0], pair[1]]))
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|pair| read(*pair))
         .collect();
     String::from_utf16_lossy(&units)
 }
