@@ -469,6 +469,7 @@ fn sync_files(
 #[derive(Debug, PartialEq, Eq)]
 enum Job {
     Index(PathBuf),
+    Check(PathBuf),
     Move(PathBuf, PathBuf),
     Drop(PathBuf),
     DropTree(PathBuf),
@@ -486,6 +487,9 @@ fn plan(events: &[FileEvent]) -> Vec<Job> {
             }
             EventKind::Modify(ModifyKind::Name(RenameMode::To)) => {
                 jobs.extend(paths.first().cloned().map(Job::Index));
+            }
+            EventKind::Modify(ModifyKind::Name(RenameMode::Any)) => {
+                jobs.extend(paths.iter().cloned().map(Job::Check));
             }
             EventKind::Remove(_) => {
                 if let Some(path) = paths.first() {
@@ -540,6 +544,24 @@ pub(crate) fn drop_tree(connection: &Connection, root: &Path) -> Result<Vec<Stri
     Ok(removed)
 }
 
+fn forget(connection: &Connection, path: &Path) -> Result<Vec<String>> {
+    let gone = drop_path(connection, path)?;
+    if gone.is_empty() {
+        return drop_tree(connection, path);
+    }
+    Ok(gone)
+}
+
+fn audio_at(path: &Path, walk: &mut dyn FnMut(&Path, &mut Vec<PathBuf>)) -> Vec<PathBuf> {
+    let mut files = Vec::new();
+    if path.is_dir() {
+        walk(path, &mut files);
+    } else if local::is_audio(path) {
+        files.push(path.to_path_buf());
+    }
+    files
+}
+
 fn apply_plan(
     connection: &Connection,
     jobs: &[Job],
@@ -551,21 +573,13 @@ fn apply_plan(
     for job in jobs {
         match job {
             Job::Move(from, to) => counts.moved += move_row(connection, from, to)?,
-            Job::Drop(path) => {
-                let mut gone = drop_path(connection, path)?;
-                if gone.is_empty() {
-                    gone = drop_tree(connection, path)?;
-                }
-                counts.removed.extend(gone);
-            }
+            Job::Drop(path) => counts.removed.extend(forget(connection, path)?),
             Job::DropTree(path) => counts.removed.extend(drop_tree(connection, path)?),
-            Job::Index(path) => {
-                let mut files = Vec::new();
-                if path.is_dir() {
-                    walk(path, &mut files);
-                } else if local::is_audio(path) {
-                    files.push(path.clone());
-                }
+            Job::Check(path) if stat(path).is_none() => {
+                counts.removed.extend(forget(connection, path)?);
+            }
+            Job::Index(path) | Job::Check(path) => {
+                let files = audio_at(path, walk);
                 counts.absorb(index_paths(connection, &files, stat, read)?);
             }
         }
@@ -621,15 +635,42 @@ fn apply_events(state: &AppState, events: &[FileEvent]) -> Result<IndexCounts> {
     Ok(counts)
 }
 
+fn linked_roots(roots: &[PathBuf]) -> Vec<(PathBuf, PathBuf)> {
+    roots
+        .iter()
+        .filter_map(|root| Some((std::fs::canonicalize(root).ok()?, root.clone())))
+        .filter(|(real, root)| real != root)
+        .collect()
+}
+
+fn as_chosen(path: PathBuf, roots: &[PathBuf], links: &[(PathBuf, PathBuf)]) -> PathBuf {
+    if roots.iter().any(|root| path.starts_with(root)) {
+        return path;
+    }
+    links
+        .iter()
+        .find_map(|(real, root)| Some(root.join(path.strip_prefix(real).ok()?)))
+        .unwrap_or(path)
+}
+
 fn listen_to(
     roots: &[PathBuf],
     sender: mpsc::Sender<notify::Event>,
 ) -> Result<notify::RecommendedWatcher> {
+    let chosen = roots.to_vec();
+    let links = linked_roots(roots);
     let mut watcher = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
-        if let Ok(event) = event {
+        if let Ok(mut event) = event {
             if event.kind.is_access() {
                 return;
             }
+            if cfg!(target_os = "macos") {
+                event.kind = EventKind::Modify(ModifyKind::Name(RenameMode::Any));
+            }
+            event.paths = std::mem::take(&mut event.paths)
+                .into_iter()
+                .map(|path| as_chosen(path, &chosen, &links))
+                .collect();
             let _ = sender.send(event);
         }
     })
@@ -1266,6 +1307,63 @@ mod tests {
             vec![PathBuf::from("C:/music/new.flac")],
         )]);
         assert_eq!(jobs, vec![Job::Index(PathBuf::from("C:/music/new.flac"))]);
+    }
+
+    #[test]
+    fn real_paths_come_back_as_the_chosen_folder() {
+        let roots = [PathBuf::from("/music"), PathBuf::from("/other")];
+        let links = [(PathBuf::from("/disk/music"), PathBuf::from("/music"))];
+        let seen = |path: &str| as_chosen(PathBuf::from(path), &roots, &links);
+        assert_eq!(seen("/disk/music/a.mp3"), PathBuf::from("/music/a.mp3"));
+        assert_eq!(seen("/music/a.mp3"), PathBuf::from("/music/a.mp3"));
+        assert_eq!(
+            seen("/disk/other/a.mp3"),
+            PathBuf::from("/disk/other/a.mp3")
+        );
+    }
+
+    #[test]
+    fn a_rename_without_direction_trusts_the_disk() {
+        let root = temp_root("check");
+        let connection = memory();
+        let old = root.join("Vol. 1");
+        let new = root.join("Vol. 2");
+        let check = |paths: &[&PathBuf]| {
+            let events: Vec<FileEvent> = paths
+                .iter()
+                .map(|path| {
+                    (
+                        EventKind::Modify(ModifyKind::Name(RenameMode::Any)),
+                        vec![path.to_path_buf()],
+                    )
+                })
+                .collect();
+            apply_plan(
+                &connection,
+                &plan(&events),
+                &mut stamp,
+                &mut |path| {
+                    let name = path.to_string_lossy().to_string();
+                    Some((track(&name, &name, "X", "Y"), String::new(), None))
+                },
+                &mut |path, out| local::collect(path, 0, out),
+            )
+            .expect("batch");
+            (
+                count_under(&connection, &old).expect("old"),
+                count_under(&connection, &new).expect("new"),
+            )
+        };
+        fs::create_dir(&old).expect("album");
+        fs::write(old.join("one.mp3"), b"one").expect("one");
+        fs::write(old.join("two.mp3"), b"two").expect("two");
+        assert_eq!(check(&[&old]), (2, 0));
+        fs::rename(&old, &new).expect("rename");
+        assert_eq!(check(&[&new, &old]), (0, 2));
+        let song = new.join("one.mp3");
+        fs::remove_file(&song).expect("delete");
+        assert_eq!(check(&[&song]), (0, 1));
+        fs::remove_dir_all(&root).ok();
     }
 
     #[test]
