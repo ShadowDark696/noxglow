@@ -1,14 +1,8 @@
-Noxglow 0.1.12: connecting your browser now comes with pictures.
-
-## New
-
-- Connecting the browser extension is a step by step guide with real screenshots and arrows, made for Chrome, Edge and Brave. It copies what you need to paste at each step.
-- Noxglow lets Wallpaper Engine go first: while it is open you see its wallpaper, and Noxglow's comes back when it closes. You can turn this off in Settings > Wallpaper.
+Noxglow 0.1.13: your friends' votes count now.
 
 ## Fixed
 
-- The guide said it had opened your browser's extensions page, but you got a blank tab.
-- The player should no longer hide when you press Win+D, and the edge light should come back with it.
+- Party link: voting for a song did nothing. Votes now move it up the queue, for your friends and on your screen.
 
 ## Installing on Windows
 
