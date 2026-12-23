@@ -10,11 +10,13 @@
   }
 
   const FAIL_AFTER_MS = 20000;
+  const UNLOAD_AFTER_MS = 15000;
 
   let { url, hidden = false, onfail, onshow }: Props = $props();
   let frame = $state<HTMLIFrameElement>();
   let shownUrl = $state<string | null>(null);
   let isVisible = $state(false);
+  let isAway = $state(document.visibilityState === "hidden");
   const isShowing = $derived(shownUrl === url);
 
   function onMessage(event: MessageEvent): void {
@@ -33,13 +35,24 @@
 
   onMount(() => {
     const timer = setInterval(send, 1000);
+    let unload: ReturnType<typeof setTimeout> | undefined;
     const onVisibility = () => {
-      if (document.visibilityState !== "visible") isVisible = false;
+      clearTimeout(unload);
+      if (document.visibilityState === "visible") {
+        isAway = false;
+        return;
+      }
+      isVisible = false;
+      unload = setTimeout(() => {
+        isAway = true;
+        shownUrl = null;
+      }, UNLOAD_AFTER_MS);
     };
     addEventListener("message", onMessage);
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
       clearInterval(timer);
+      clearTimeout(unload);
       removeEventListener("message", onMessage);
       document.removeEventListener("visibilitychange", onVisibility);
     };
@@ -56,7 +69,7 @@
 
   $effect(() => {
     const watched = url;
-    if (isShowing) return;
+    if (isShowing || isAway) return;
     const timer = setTimeout(() => {
       if (shownUrl !== watched) onfail?.(watched);
     }, FAIL_AFTER_MS);
@@ -64,16 +77,18 @@
   });
 </script>
 
-<iframe
-  bind:this={frame}
-  class:hidden
-  class:waiting={!isShowing || !isVisible}
-  class:fill={url.includes("&fill=1")}
-  src={url}
-  title=""
-  allow="autoplay; encrypted-media"
-  onload={send}
-></iframe>
+{#if !isAway}
+  <iframe
+    bind:this={frame}
+    class:hidden
+    class:waiting={!isShowing || !isVisible}
+    class:fill={url.includes("&fill=1")}
+    src={url}
+    title=""
+    allow="autoplay; encrypted-media"
+    onload={send}
+  ></iframe>
+{/if}
 
 <style>
   iframe {
