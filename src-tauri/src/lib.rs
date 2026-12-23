@@ -81,7 +81,7 @@ pub fn run() {
             crate::sources::folders::spawn(app.handle().clone());
             crate::sources::play::spawn_monitor(app.handle().clone());
             crate::integrations::spawn(app.handle().clone());
-            crate::remote::spawn(app.handle().clone());
+            crate::remote::resume(app.handle().clone());
             crate::tv::restore(app.handle().clone());
             crate::startup::announce(app.handle());
             crate::wallpaper::proxy::spawn(app.handle().clone());
