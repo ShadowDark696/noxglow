@@ -1,11 +1,18 @@
-Noxglow 0.1.9: the same player, using a lot less of your computer.
+Noxglow 0.1.10: it updates itself, and Win+D leaves it alone.
+
+## New
+
+- Automatic updates. When you open Noxglow on Windows or from the Linux AppImage, it looks for a new version, installs it and restarts. If music is playing, it waits. You can turn it off in Settings, Extras. On macOS and with the other packages you still update by hand.
+
+## Fixed
+
+- Windows: pressing Win+D no longer hides the clock, the player and the lyrics. They stay on your desktop, where they belong.
+- Windows: the first launch no longer opens a Windows Firewall alert. The phone remote only opens its port when you use it or cast to a TV. If you already had Noxglow, your phone link keeps working.
 
 ## Changed
 
-- Windows: when other windows cover the player completely, it stops drawing until you can see it again. In our test with music and lyrics open, CPU went from 79% to 18% of one core and memory from 514 to 345 MB.
-- With the player in view, open lyrics need fewer graphics layers and less CPU.
-- In Balanced quality, the default, lyrics and the cover glow draw at 30 fps. Pick Full in Settings, Performance to keep them at your frame rate cap.
-- Windows: all Noxglow windows share one browser process, which saves memory.
+- When the player is covered for 15 seconds, the YouTube video stops downloading until you can see it again. It can take a few seconds to come back; the cover shows meanwhile.
+- Windows: the edge light no longer needs a browser page of its own. It is drawn directly on the graphics card.
 
 ## Installing on Windows
 
