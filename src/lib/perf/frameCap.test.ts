@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { frameCapValue, frameIntervalMs, takeFrame } from "./frameCap";
+import { frameCapValue, frameIntervalMs, takeFrame, timerDelayMs } from "./frameCap";
 
 function countDraws(cap: unknown, refreshMs: number, durationMs: number): number {
   const interval = frameIntervalMs(cap);
@@ -59,6 +59,13 @@ describe("frame cap", () => {
     const draws = countDraws(30, 1000 / 144, 1000);
     expect(draws).toBeGreaterThanOrEqual(28);
     expect(draws).toBeLessThanOrEqual(31);
+  });
+
+  it("sleeps on a timer only when at least one screen refresh would be wasted", () => {
+    expect(timerDelayMs(1000 / 60)).toBe(0);
+    expect(timerDelayMs(-5)).toBe(0);
+    expect(timerDelayMs(1000 / 30)).toBeGreaterThan(1000 / 60);
+    expect(timerDelayMs(1000 / 30)).toBeLessThan(1000 / 30);
   });
 
   it("draws once after a long pause without looping over the lost time", () => {

@@ -1,7 +1,7 @@
 import type { BeatFrame, EdgePlace, EdgeSettings, EdgeStyle, Palette } from "@shared/contract";
 import { Mesh, Program, Renderer, Transform, Triangle } from "ogl";
 import { hexToRgb01 } from "@/lib/color";
-import { frameIntervalMs, takeFrame } from "@/lib/perf/frameCap";
+import { frameIntervalMs, laterFrame, takeFrame } from "@/lib/perf/frameCap";
 import { settingsState } from "@/lib/stores/settings.svelte";
 import { artworkPair, hexToHsb } from "./edgeColors";
 import { EdgeMotion, type MotionTuning } from "./edgeMotion";
@@ -165,7 +165,7 @@ export class EdgeLight {
   private lastStep = 0;
   private capDue = 0;
   private isWoken = false;
-  private frame = 0;
+  private cancel = () => {};
   private scale = 1;
   private width = 0;
   private height = 0;
@@ -317,13 +317,17 @@ export class EdgeLight {
 
   wake(): void {
     this.isWoken = true;
-    if (this.frame) return;
-    this.frame = requestAnimationFrame((time) => this.tick(time));
+    this.later(0);
   }
 
   destroy(): void {
-    cancelAnimationFrame(this.frame);
-    this.frame = 0;
+    this.cancel();
+    this.cancel = () => {};
+  }
+
+  private later(waitMs: number): void {
+    this.cancel();
+    this.cancel = laterFrame(waitMs, (time) => this.tick(time));
   }
 
   private level(value: number, key: "bass" | "mid" | "high", delta: number, floor: number): number {
@@ -362,7 +366,7 @@ export class EdgeLight {
     const capped = takeFrame(this.capDue, time, frameIntervalMs(settingsState.current?.performance.fpsCap));
     this.capDue = capped.due;
     if (!this.isWoken && (!capped.draw || (rate > 0 && elapsed < 1 / rate - 0.004))) {
-      this.frame = requestAnimationFrame((next) => this.tick(next));
+      this.later(Math.max(this.capDue - time, rate > 0 ? 1000 / rate - elapsed * 1000 : 0));
       return;
     }
     this.isWoken = false;
@@ -398,10 +402,7 @@ export class EdgeLight {
     uniforms.uStill!.value = motion.isStill ? 1 : 0;
     this.sparks.visible = motion.sparkle > 0;
     this.renderer.render({ scene: this.root });
-    if (this.motion.frameRate(this.isPlaying, now, tuning.motion) === 0) {
-      this.frame = 0;
-      return;
-    }
-    this.frame = requestAnimationFrame((next) => this.tick(next));
+    const next = this.motion.frameRate(this.isPlaying, now, tuning.motion);
+    if (next > 0) this.later(Math.max(this.capDue - time, 1000 / next));
   }
 }

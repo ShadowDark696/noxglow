@@ -4,7 +4,8 @@
   import type { LyricWord } from "@shared/contract";
   import { onMount } from "svelte";
   import { t } from "@/lib/i18n/index.svelte";
-  import { frameIntervalMs, takeFrame } from "@/lib/perf/frameCap";
+  import { laterFrame, takeFrame } from "@/lib/perf/frameCap";
+  import { paceMs } from "@/lib/perf/pace";
   import { interpolatedPositionMs, nowPlaying } from "@/lib/stores/nowPlaying.svelte";
   import { lyricsState } from "@/lib/stores/lyrics.svelte";
   import { beat } from "@/lib/stores/beat";
@@ -194,11 +195,11 @@
     let lastTick = 0;
     let lastMs = -1;
     let due = 0;
-    let frame = 0;
+    let cancel: (() => void) | null = null;
     function tick(now: number) {
-      frame = 0;
+      cancel = null;
       if (IS_TV && now - lastTick < TV_TICK_MS) {
-        frame = requestAnimationFrame(tick);
+        cancel = laterFrame(TV_TICK_MS - (now - lastTick), tick);
         return;
       }
       lastTick = now;
@@ -212,16 +213,16 @@
       if (staleUpdate >= 0 && nowPlaying.updatedAt === staleUpdate) {
         positionMs = 0;
         activeIndex = -1;
-        if (nowPlaying.isPlaying) frame = requestAnimationFrame(tick);
+        if (nowPlaying.isPlaying) cancel = laterFrame(0, tick);
         return;
       }
       staleUpdate = -1;
       clock.durationMs = nowPlaying.track?.durationMs ?? 0;
       const playing = nowPlaying.isPlaying;
-      const capped = takeFrame(due, now, frameIntervalMs(settingsState.current?.performance.fpsCap));
+      const capped = takeFrame(due, now, paceMs());
       due = capped.due;
       if (playing && !capped.draw) {
-        frame = requestAnimationFrame(tick);
+        cancel = laterFrame(due - now, tick);
         return;
       }
       const ms = stepClock(clock, interpolatedPositionMs(), !playing, now);
@@ -233,15 +234,15 @@
         positionMs,
         HOLD_LINE_MS,
       );
-      if (playing || ms !== lastMs) frame = requestAnimationFrame(tick);
+      if (playing || ms !== lastMs) cancel = laterFrame(playing ? due - now : 0, tick);
       lastMs = ms;
     }
     wake = () => {
-      if (frame === 0) frame = requestAnimationFrame(tick);
+      cancel ??= laterFrame(0, tick);
     };
     wake();
     return () => {
-      cancelAnimationFrame(frame);
+      cancel?.();
       wake = () => {};
     };
   });
