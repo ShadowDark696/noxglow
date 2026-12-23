@@ -149,8 +149,8 @@ const es: Record<string, string> = {
     "Qué se cierra después de un minuto sin música. Equilibrado cierra la luz de borde y aligera el reproductor y el fondo. Máximo además oculta el reproductor hasta que suene música o lo abras desde la bandeja.",
   Balanced: "Equilibrado",
   Maximum: "Máximo",
-  "How much the player moves while music plays. Balanced lets looping effects play once and then hold still. Light also skips transitions, blur on the lyrics and the glass distortion.":
-    "Cuánto se mueve el reproductor mientras suena música. Equilibrado deja que los efectos en bucle corran una vez y después se quedan quietos. Ligero además quita las transiciones, el desenfoque de la letra y la distorsión del vidrio.",
+  "How much the player moves while music plays. Balanced lets looping effects play once and then hold still, and draws the lyrics at 30 fps. Light also skips transitions, blur on the lyrics and the glass distortion.":
+    "Cuánto se mueve el reproductor mientras suena música. Equilibrado deja que los efectos en bucle corran una vez y después se quedan quietos, y dibuja la letra a 30 fps. Ligero además quita las transiciones, el desenfoque de la letra y la distorsión del vidrio.",
   Full: "Completo",
   Light: "Ligero",
   "Lighter effects when unplugged.": "Efectos más livianos sin el cargador.",
