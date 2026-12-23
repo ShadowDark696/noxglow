@@ -2,6 +2,8 @@ pub mod art;
 pub mod audio;
 pub mod commands;
 pub mod contract;
+#[cfg(windows)]
+mod edge_light;
 pub mod error;
 pub mod events;
 pub mod guests;

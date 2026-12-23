@@ -1,4 +1,5 @@
 use crate::error::Result;
+use crate::events::Event;
 use crate::state::AppState;
 use crate::windows::monitors;
 use std::sync::Arc;
@@ -14,6 +15,16 @@ pub fn sync(app: &AppHandle) -> Result<()> {
         return Ok(());
     }
     let edge = app.state::<Arc<AppState>>().settings().edge;
+    #[cfg(windows)]
+    {
+        if crate::edge_light::can_draw(edge.style) {
+            close_pages(app);
+            let owner = app.get_webview_window(crate::windows::desktop::LABEL);
+            crate::edge_light::sync(app, owner.and_then(|owner| owner.hwnd().ok()));
+            return Ok(());
+        }
+        crate::edge_light::close();
+    }
     let screens = app.available_monitors().unwrap_or_default();
     let mut wanted = Vec::new();
     for (index, monitor) in screens.iter().enumerate() {
@@ -60,6 +71,34 @@ pub fn sync(app: &AppHandle) -> Result<()> {
     }
     Ok(())
 }
+
+fn close_pages(app: &AppHandle) {
+    for (label, window) in app.webview_windows() {
+        if label.starts_with(PREFIX) {
+            let _ = window.destroy();
+        }
+    }
+}
+
+pub fn close(app: &AppHandle) {
+    #[cfg(windows)]
+    crate::edge_light::close();
+    close_pages(app);
+}
+
+#[cfg(windows)]
+pub fn hear(app: &AppHandle, event: &Event) {
+    match event {
+        Event::Power(power) => crate::edge_light::note_power(app, *power),
+        Event::Settings(_) | Event::Palette(_) | Event::NowPlaying(_) => {
+            crate::edge_light::refresh(app);
+        }
+        _ => {}
+    }
+}
+
+#[cfg(not(windows))]
+pub fn hear(_app: &AppHandle, _event: &Event) {}
 
 pub fn hide_all(app: &AppHandle) {
     for (label, window) in app.webview_windows() {

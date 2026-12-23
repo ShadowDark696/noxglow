@@ -105,10 +105,10 @@ pub fn spawn(app: AppHandle) {
 
 fn park(app: &AppHandle, level: MemorySaver) {
     let mut closed = 0;
+    edge::close(app);
     let keeps_wallpaper = wallpaper::stays_at_rest(app);
     for (label, window) in app.webview_windows() {
-        let visual =
-            (label == wallpaper::LABEL && !keeps_wallpaper) || label.starts_with(edge::PREFIX);
+        let visual = label == wallpaper::LABEL && !keeps_wallpaper;
         let player = label == desktop::LABEL && level == MemorySaver::Max;
         if (visual || player) && window.destroy().is_ok() {
             closed += 1;
