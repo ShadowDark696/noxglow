@@ -5,6 +5,7 @@
   import ArtworkScene from "@/lib/gl/ArtworkScene.svelte";
   import YoutubeFrame from "@/lib/gl/YoutubeFrame.svelte";
   import { homeWallUrl } from "@/lib/gl/homeWalls";
+  import { glassContext } from "@/lib/glass/glassContext";
   import { syncVideo } from "@/lib/gl/videoSync";
   import { startStores } from "@/lib/stores/bootstrap";
   import { heldArtwork } from "@/lib/stores/heldArtwork.svelte";
@@ -44,7 +45,14 @@
   });
 
   onMount(() => {
-    const stopping = startStores(["settings", "nowPlaying", "palette", "beat", "wallpaper", "power"]);
+    const stopping = startStores([
+      "settings",
+      "nowPlaying",
+      "palette",
+      "wallpaper",
+      "power",
+      ...(glassContext.mode === "webgl" ? (["beat"] as const) : []),
+    ]);
     return () => {
       stopping.then((stop) => stop());
     };

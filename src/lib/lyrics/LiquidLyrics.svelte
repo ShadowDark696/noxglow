@@ -58,7 +58,11 @@
 
   function wordStyle(progress: number): string {
     const lift = progress > 0 && progress < 1 ? Math.sin(progress * Math.PI) : 0;
-    return `--syl-progress:${fill(progress)};transform:translate3d(0,${(-0.12 * lift).toFixed(3)}em,0) scale(${(1 + 0.018 * lift).toFixed(4)})`;
+    const move =
+      lift > 0
+        ? `;transform:translate(0,${(-0.12 * lift).toFixed(3)}em) scale(${(1 + 0.018 * lift).toFixed(4)})`
+        : "";
+    return `--syl-progress:${fill(progress)}${move}`;
   }
 
   function letterStyle(progress: number, index: number, count: number): string {
@@ -66,7 +70,9 @@
     const head = progress + width * smooth(0.7, 1, progress);
     const near = 1 - clamp01(Math.abs(head - (index + 0.5) / count) / width);
     const lift = progress > 0 && progress < 1 && near > 0 ? smooth(0, 1, near) : 0;
-    return `--letter-progress:${fill(clamp01(progress * count - index))};transform:translate3d(0,${(-0.13 * lift).toFixed(3)}em,0)`;
+    const move =
+      lift > 0 ? `;transform:translate(0,${(-0.13 * lift).toFixed(3)}em);will-change:transform` : "";
+    return `--letter-progress:${fill(clamp01(progress * count - index))}${move}`;
   }
 
   function wordState(progress: number): string {
@@ -332,9 +338,5 @@
     background-clip: text;
     -webkit-text-fill-color: transparent;
     transition: none;
-  }
-
-  .word.singing .letter {
-    will-change: transform;
   }
 </style>

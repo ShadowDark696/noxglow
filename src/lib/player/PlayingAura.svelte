@@ -1,11 +1,13 @@
 <script lang="ts">
-  import { frameIntervalMs, takeFrame } from "@/lib/perf/frameCap";
+  import { laterFrame, takeFrame } from "@/lib/perf/frameCap";
+  import { paceMs } from "@/lib/perf/pace";
   import { beat } from "@/lib/stores/beat";
   import { nowPlaying } from "@/lib/stores/nowPlaying.svelte";
   import { palette } from "@/lib/stores/palette.svelte";
-  import { settingsState } from "@/lib/stores/settings.svelte";
 
   const SPARKS = 26;
+  const FLARE_MS = 1000 / 30;
+  const FADE_PER_MS = Math.log(0.9) / (1000 / 60);
 
   const sparks = Array.from({ length: SPARKS }, (_, index) => ({
     left: Math.random() * 100,
@@ -22,29 +24,32 @@
   $effect(() => {
     if (!nowPlaying.isPlaying || !flare) return;
     const layer = flare;
-    let frame = 0;
+    let cancel = () => {};
     let due = 0;
+    let last = 0;
     let level = 0;
     let shown = 0;
     let wasKicking = false;
     const tick = (now: number) => {
-      const capped = takeFrame(due, now, frameIntervalMs(settingsState.current?.performance.fpsCap));
+      const capped = takeFrame(due, now, Math.max(FLARE_MS, paceMs()));
       due = capped.due;
       if (capped.draw) {
         const isKicking = beat.onset || beat.bass > 0.62;
         if (isKicking && !wasKicking) level = 1;
         wasKicking = isKicking;
-        level = level * 0.9 < 0.01 ? 0 : level * 0.9;
+        const faded = level * Math.exp(FADE_PER_MS * Math.min(100, now - last));
+        last = now;
+        level = faded < 0.01 ? 0 : faded;
         if (Math.abs(level - shown) >= 0.01 || (level === 0 && shown !== 0)) {
           shown = level;
           layer.style.opacity = level.toFixed(2);
         }
       }
-      frame = requestAnimationFrame(tick);
+      cancel = laterFrame(due - now, tick);
     };
-    frame = requestAnimationFrame(tick);
+    cancel = laterFrame(0, tick);
     return () => {
-      cancelAnimationFrame(frame);
+      cancel();
       layer.style.opacity = "0";
     };
   });
@@ -68,6 +73,7 @@
       style:--drift="{spark.drift}px"
       style:animation-delay="{spark.delay}s"
       style:animation-duration="{spark.duration}s"
+      onanimationend={(event) => (event.currentTarget.style.display = "none")}
     ></span>
   {/each}
 </div>
@@ -97,7 +103,6 @@
     background: var(--aura-a);
     box-shadow: 0 0 64px 26px var(--aura-a);
     filter: blur(14px);
-    will-change: opacity, transform;
   }
 
   .breath {
@@ -107,6 +112,7 @@
   .flare {
     opacity: 0;
     transform: scale(1.06);
+    will-change: opacity;
   }
 
   .aura:not(.on) .breath,
@@ -122,7 +128,6 @@
     border-radius: 50%;
     opacity: 0;
     animation: rise linear infinite;
-    will-change: transform, opacity;
   }
 
   .tint-0 {
