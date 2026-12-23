@@ -4,6 +4,7 @@ use crate::events::{self, Event};
 use crate::state::AppState;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::LazyLock;
 use std::time::Duration;
 use tauri::AppHandle;
@@ -11,6 +12,12 @@ use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::process::{Child, Command};
 
 const OPEN_TIMEOUT: Duration = Duration::from_secs(45);
+const FIRST_LOOK: Duration = Duration::from_secs(6);
+const LOOK_EVERY: Duration = Duration::from_secs(5);
+const LOOK_FOR: Duration = Duration::from_secs(240);
+const LOOK_TIMEOUT: Duration = Duration::from_secs(8);
+const WAITING: &str = "waiting";
+const UNVERIFIED: &str = "unverified";
 const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(240);
 const SMALLEST_BINARY: usize = 1_000_000;
 const RELEASES: &str = "https://github.com/cloudflare/cloudflared/releases/latest/download";
@@ -18,6 +25,7 @@ const TUNNEL_DOMAIN: &str = ".trycloudflare.com";
 
 static CHILD: LazyLock<tokio::sync::Mutex<Option<Child>>> =
     LazyLock::new(|| tokio::sync::Mutex::new(None));
+static ROUND: AtomicU64 = AtomicU64::new(0);
 static LINK: std::sync::Mutex<GuestLink> = std::sync::Mutex::new(GuestLink {
     state: GuestLinkState::Off,
     url: None,
@@ -30,6 +38,18 @@ fn link(state: GuestLinkState, url: Option<String>, message: Option<String>) -> 
         url,
         message,
     }
+}
+
+fn next_round() -> u64 {
+    ROUND.fetch_add(1, Ordering::SeqCst) + 1
+}
+
+fn is_current(round: u64) -> bool {
+    ROUND.load(Ordering::SeqCst) == round
+}
+
+fn cancelled_error() -> AppError {
+    AppError::Message("guest link cancelled".into())
 }
 
 pub fn status() -> GuestLink {
@@ -67,6 +87,9 @@ where
     let mut last_error = None;
     for attempt in 0..MAX_ATTEMPTS {
         if attempt > 0 {
+            if cancelled() {
+                return Err(cancelled_error());
+            }
             let delay = retry_delay(attempt - 1);
             report(link(
                 GuestLinkState::Starting,
@@ -75,7 +98,7 @@ where
             ));
             tokio::time::sleep(delay).await;
             if cancelled() {
-                return Err(AppError::Message("guest link cancelled".into()));
+                return Err(cancelled_error());
             }
         }
         match launch().await {
@@ -89,14 +112,47 @@ where
     Err(last_error.unwrap_or_else(|| AppError::Message("guest link failed".into())))
 }
 
+pub type LookFuture<'a> = std::pin::Pin<Box<dyn std::future::Future<Output = bool> + Send + 'a>>;
+
+pub async fn reachable<'a, L, C>(mut look: L, cancelled: C) -> bool
+where
+    L: FnMut() -> LookFuture<'a>,
+    C: Fn() -> bool,
+{
+    let began = tokio::time::Instant::now();
+    tokio::time::sleep(FIRST_LOOK).await;
+    loop {
+        if cancelled() {
+            return false;
+        }
+        if look().await {
+            return true;
+        }
+        if began.elapsed() >= LOOK_FOR {
+            return false;
+        }
+        tokio::time::sleep(LOOK_EVERY).await;
+    }
+}
+
+async fn answers(client: &reqwest::Client, url: &str) -> bool {
+    client
+        .get(url)
+        .send()
+        .await
+        .is_ok_and(|reply| reply.status().is_success())
+}
+
 pub async fn start(app: &AppHandle, state: &AppState) -> Result<GuestLink> {
+    let round = next_round();
+    let is_stale = || !is_current(round);
     stop_child().await;
     super::close();
     publish(app, link(GuestLinkState::Starting, None, None));
     let launch = || -> LaunchFuture<'_> {
         Box::pin(async {
-            let result = open(app, state).await;
-            if result.is_err() {
+            let result = open(app, state, round).await;
+            if result.is_err() && is_current(round) {
                 stop_child().await;
                 super::close();
             }
@@ -108,15 +164,42 @@ pub async fn start(app: &AppHandle, state: &AppState) -> Result<GuestLink> {
         |next| {
             publish(app, next);
         },
-        || status().state == GuestLinkState::Off,
+        is_stale,
     )
     .await;
+    if is_stale() {
+        return Ok(status());
+    }
     match opened {
         Ok(host) => {
             let key = super::open_key();
             let url = format!("https://{host}/party?key={key}");
-            tracing::info!("guest link ready");
-            Ok(publish(app, link(GuestLinkState::Online, Some(url), None)))
+            publish(
+                app,
+                link(GuestLinkState::Starting, None, Some(WAITING.into())),
+            );
+            let began = tokio::time::Instant::now();
+            let is_verified = match reqwest::Client::builder()
+                .timeout(LOOK_TIMEOUT)
+                .https_only(true)
+                .build()
+            {
+                Ok(client) => reachable(|| Box::pin(answers(&client, &url)), is_stale).await,
+                Err(_) => false,
+            };
+            if is_stale() {
+                return Ok(status());
+            }
+            tracing::info!(
+                is_verified,
+                seconds = began.elapsed().as_secs(),
+                "guest link ready"
+            );
+            let message = (!is_verified).then(|| UNVERIFIED.to_string());
+            Ok(publish(
+                app,
+                link(GuestLinkState::Online, Some(url), message),
+            ))
         }
         Err(error) => {
             tracing::warn!(%error, "guest link failed");
@@ -130,6 +213,7 @@ pub async fn start(app: &AppHandle, state: &AppState) -> Result<GuestLink> {
 }
 
 pub async fn stop(app: &AppHandle) -> GuestLink {
+    next_round();
     stop_child().await;
     super::close();
     publish(app, link(GuestLinkState::Off, None, None))
@@ -150,8 +234,11 @@ async fn stop_child() {
     }
 }
 
-async fn open(app: &AppHandle, state: &AppState) -> Result<String> {
+async fn open(app: &AppHandle, state: &AppState, round: u64) -> Result<String> {
     let binary = binary(state).await?;
+    if !is_current(round) {
+        return Err(cancelled_error());
+    }
     let port = super::serve(app.clone()).await?;
     let mut command = Command::new(&binary);
     command
@@ -167,7 +254,12 @@ async fn open(app: &AppHandle, state: &AppState) -> Result<String> {
     let Some(output) = child.stderr.take() else {
         return Err(AppError::Message("cloudflared gave no output".into()));
     };
-    *CHILD.lock().await = Some(child);
+    let mut slot = CHILD.lock().await;
+    if !is_current(round) {
+        return Err(cancelled_error());
+    }
+    *slot = Some(child);
+    drop(slot);
     let (found, wait) = tokio::sync::oneshot::channel::<String>();
     tokio::spawn(async move {
         let mut lines = BufReader::new(output).lines();
@@ -380,6 +472,47 @@ mod tests {
             attempts.load(std::sync::atomic::Ordering::SeqCst),
             MAX_ATTEMPTS as usize
         );
+    }
+
+    fn looks(
+        ready_at: usize,
+    ) -> (
+        std::sync::Arc<std::sync::atomic::AtomicUsize>,
+        impl FnMut() -> LookFuture<'static>,
+    ) {
+        let count = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let counter = count.clone();
+        let look = move || {
+            let seen = counter.fetch_add(1, Ordering::SeqCst) + 1;
+            Box::pin(async move { seen >= ready_at }) as LookFuture<'static>
+        };
+        (count, look)
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_link_waits_until_the_address_answers() {
+        let (count, look) = looks(4);
+        let began = tokio::time::Instant::now();
+        assert!(reachable(look, || false).await);
+        assert_eq!(count.load(Ordering::SeqCst), 4);
+        assert_eq!(began.elapsed(), FIRST_LOOK + LOOK_EVERY * 3);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_silent_address_gives_up_after_the_limit() {
+        let (_, look) = looks(usize::MAX);
+        let began = tokio::time::Instant::now();
+        assert!(!reachable(look, || false).await);
+        assert!(began.elapsed() >= LOOK_FOR);
+        assert!(began.elapsed() <= LOOK_FOR + LOOK_EVERY);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn cancelling_stops_the_looks() {
+        let (count, look) = looks(usize::MAX);
+        let watched = count.clone();
+        assert!(!reachable(look, move || watched.load(Ordering::SeqCst) >= 2).await);
+        assert_eq!(count.load(Ordering::SeqCst), 2);
     }
 
     #[test]
