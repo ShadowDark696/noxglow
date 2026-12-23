@@ -1,6 +1,6 @@
 [package]
 name = "noxglow"
-version = "0.1.11"
+version = "0.1.12"
 description = "Noxglow desktop backend"
 authors = ["ShadowDark696"]
 license = "MIT"
