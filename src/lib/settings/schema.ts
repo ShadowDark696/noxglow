@@ -739,7 +739,7 @@ export const sections: { id: SectionId; label: Key; icon: string; blurb: string;
         group: "performance",
         key: "visualQuality",
         label: "visualQuality",
-        hint: "How much the player moves while music plays. Balanced lets looping effects play once and then hold still. Light also skips transitions, blur on the lyrics and the glass distortion.",
+        hint: "How much the player moves while music plays. Balanced lets looping effects play once and then hold still, and draws the lyrics at 30 fps. Light also skips transitions, blur on the lyrics and the glass distortion.",
         options: [
           { value: "full", label: "Full" },
           { value: "balanced", label: "Balanced" },
