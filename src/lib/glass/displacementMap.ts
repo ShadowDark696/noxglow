@@ -1,19 +1,42 @@
-const EDGE_WIDTH = 0.07;
+import { lensFor, lensPixels, type Lens } from "./lens";
+
 const CACHE_LIMIT = 48;
 const cache = new Map<string, string>();
 
-export function createDisplacementMapUrl(width: number, height: number, radius: number): string {
-  const key = `${Math.round(width)}x${Math.round(height)}x${radius}`;
+export function createDisplacementMapUrl(
+  width: number,
+  height: number,
+  radius: number,
+  scale: number,
+): string {
+  const lens = lensFor(Math.max(2, Math.round(width)), Math.max(2, Math.round(height)), radius, scale);
+  const key = `${lens.width}x${lens.height}x${lens.radius}x${lens.strength}`;
   const known = cache.get(key);
   if (known) return known;
-  const url = buildMapUrl(width, height, radius);
+  const url = stretchTile(lens).toDataURL("image/png");
   if (cache.size >= CACHE_LIMIT) cache.delete(cache.keys().next().value as string);
   cache.set(key, url);
   return url;
 }
 
-function buildMapUrl(width: number, height: number, radius: number): string {
-  const edge = Math.min(width, height) * (EDGE_WIDTH * 0.5);
-  const svg = `<svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="r" x1="100%" y1="0%" x2="0%" y2="0%"><stop offset="0%" stop-color="#0000"/><stop offset="100%" stop-color="red"/></linearGradient><linearGradient id="b" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#0000"/><stop offset="100%" stop-color="blue"/></linearGradient></defs><rect width="${width}" height="${height}" fill="black"/><rect width="${width}" height="${height}" rx="${radius}" fill="url(#r)"/><rect width="${width}" height="${height}" rx="${radius}" fill="url(#b)" style="mix-blend-mode:screen"/><rect x="${edge}" y="${edge}" width="${width - edge * 2}" height="${height - edge * 2}" rx="${radius}" fill="hsl(0 0% 50% / 0.93)" style="filter:blur(2px)"/></svg>`;
-  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+function createCanvas(width: number, height: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  return [canvas, canvas.getContext("2d") as CanvasRenderingContext2D];
+}
+
+function stretchTile(lens: Lens): HTMLCanvasElement {
+  const { width, height } = lens;
+  const cap = Math.ceil(Math.max(lens.radius, lens.edge)) + 1;
+  const narrow = Math.min(width, cap * 2 + 1);
+  const [tile, tileContext] = createCanvas(narrow, height);
+  tileContext.putImageData(new ImageData(lensPixels({ ...lens, width: narrow }), narrow, height), 0, 0);
+  if (narrow === width) return tile;
+  const [output, context] = createCanvas(width, height);
+  context.imageSmoothingEnabled = false;
+  context.drawImage(tile, 0, 0, cap, height, 0, 0, cap, height);
+  context.drawImage(tile, cap, 0, 1, height, cap, 0, width - cap * 2, height);
+  context.drawImage(tile, narrow - cap, 0, cap, height, width - cap, 0, cap, height);
+  return output;
 }
