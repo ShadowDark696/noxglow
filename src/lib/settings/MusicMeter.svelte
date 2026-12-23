@@ -4,7 +4,7 @@
   import { artworkPair, hexToHsb, hsbToRgb } from "@/lib/gl/edgeColors";
   import { hitOf, Meter } from "@/lib/gl/edgeMotion";
   import { frameIntervalMs, takeFrame } from "@/lib/perf/frameCap";
-  import { beat } from "@/lib/stores/beat";
+  import { beat, followBeat } from "@/lib/stores/beat";
   import { palette } from "@/lib/stores/palette.svelte";
   import { settingsState } from "@/lib/stores/settings.svelte";
 
@@ -36,6 +36,7 @@
   });
 
   onMount(() => {
+    const stopBeat = followBeat();
     const meter = new Meter();
     let last = performance.now();
     let due = 0;
@@ -51,7 +52,10 @@
       }
       frame = requestAnimationFrame(draw);
     });
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      stopBeat();
+      cancelAnimationFrame(frame);
+    };
   });
 </script>
 

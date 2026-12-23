@@ -1,7 +1,7 @@
 <script lang="ts">
   import { laterFrame, takeFrame } from "@/lib/perf/frameCap";
   import { paceMs } from "@/lib/perf/pace";
-  import { beat } from "@/lib/stores/beat";
+  import { onKick } from "@/lib/stores/beat";
   import { nowPlaying } from "@/lib/stores/nowPlaying.svelte";
   import { palette } from "@/lib/stores/palette.svelte";
 
@@ -29,14 +29,11 @@
     let last = 0;
     let level = 0;
     let shown = 0;
-    let wasKicking = false;
+    let isRunning = false;
     const tick = (now: number) => {
       const capped = takeFrame(due, now, Math.max(FLARE_MS, paceMs()));
       due = capped.due;
       if (capped.draw) {
-        const isKicking = beat.onset || beat.bass > 0.62;
-        if (isKicking && !wasKicking) level = 1;
-        wasKicking = isKicking;
         const faded = level * Math.exp(FADE_PER_MS * Math.min(100, now - last));
         last = now;
         level = faded < 0.01 ? 0 : faded;
@@ -45,10 +42,18 @@
           layer.style.opacity = level.toFixed(2);
         }
       }
-      cancel = laterFrame(due - now, tick);
+      isRunning = shown > 0;
+      if (isRunning) cancel = laterFrame(due - now, tick);
     };
-    cancel = laterFrame(0, tick);
+    const stopKicks = onKick(() => {
+      level = 1;
+      if (isRunning) return;
+      isRunning = true;
+      last = performance.now();
+      cancel = laterFrame(0, tick);
+    });
     return () => {
+      stopKicks();
       cancel();
       layer.style.opacity = "0";
     };

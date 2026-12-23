@@ -19,6 +19,7 @@ use std::time::Duration;
 use tauri::{AppHandle, Manager};
 
 const BEAT_EVERY: Duration = Duration::from_millis(33);
+const KICK_FROM: f32 = 0.62;
 
 pub(crate) fn keep_onset(waiting: BeatFrame, next: BeatFrame) -> BeatFrame {
     BeatFrame {
@@ -36,6 +37,13 @@ fn take_beat(latest: &Mutex<BeatFrame>) -> BeatFrame {
     frame
 }
 
+fn starts_kick(frame: &BeatFrame, was_kicking: &mut bool) -> bool {
+    let is_kicking = frame.onset || frame.bass > KICK_FROM;
+    let has_begun = is_kicking && !*was_kicking;
+    *was_kicking = is_kicking;
+    has_begun
+}
+
 pub fn spawn(app: AppHandle) {
     let latest = Arc::new(Mutex::new(BeatFrame::default()));
     let paused = Arc::new(AtomicBool::new(true));
@@ -43,6 +51,7 @@ pub fn spawn(app: AppHandle) {
         tracing::warn!(%error, "beat capture unavailable");
     }
     tokio::spawn(async move {
+        let mut was_kicking = false;
         loop {
             let state = app.state::<Arc<AppState>>();
             let playing = state.is_playing();
@@ -61,6 +70,9 @@ pub fn spawn(app: AppHandle) {
                 *slot = frame;
             }
             events::emit(&app, Event::Beat(frame));
+            if starts_kick(&frame, &mut was_kicking) {
+                events::emit(&app, Event::Kick(frame));
+            }
         }
     });
 }
@@ -84,5 +96,19 @@ mod tests {
         assert!(sent.onset);
         assert_eq!(sent.bass, 0.4);
         assert!(!take_beat(&latest).onset);
+    }
+
+    #[test]
+    fn a_long_hit_kicks_once() {
+        let loud = BeatFrame {
+            bass: 0.9,
+            ..BeatFrame::default()
+        };
+        let mut was_kicking = false;
+        assert!(!starts_kick(&BeatFrame::default(), &mut was_kicking));
+        assert!(starts_kick(&loud, &mut was_kicking));
+        assert!(!starts_kick(&loud, &mut was_kicking));
+        assert!(!starts_kick(&BeatFrame::default(), &mut was_kicking));
+        assert!(starts_kick(&loud, &mut was_kicking));
     }
 }

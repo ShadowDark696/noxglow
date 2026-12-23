@@ -5,7 +5,7 @@
   import { liveEdge } from "@/lib/gl/edgeSettings";
   import LyricTicker from "@/lib/gl/LyricTicker.svelte";
   import { mountCanvas } from "@/lib/gl/mountCanvas";
-  import { beat } from "@/lib/stores/beat";
+  import { beat, followBeat } from "@/lib/stores/beat";
   import { startStores } from "@/lib/stores/bootstrap";
   import { nowPlaying } from "@/lib/stores/nowPlaying.svelte";
   import { palette } from "@/lib/stores/palette.svelte";
@@ -41,16 +41,10 @@
     const resize = () => edgeLight.resize(innerWidth, innerHeight);
     resize();
     addEventListener("resize", resize);
-    const stopping = startStores([
-      "settings",
-      "nowPlaying",
-      "palette",
-      "beat",
-      "lyrics",
-      "progress",
-      "power",
-    ]);
+    const stopBeat = followBeat();
+    const stopping = startStores(["settings", "nowPlaying", "palette", "lyrics", "progress", "power"]);
     return () => {
+      stopBeat();
       removeEventListener("resize", resize);
       edgeLight.destroy();
       stopping.then((stop) => stop());

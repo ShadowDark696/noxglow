@@ -23,10 +23,12 @@ mod media;
 pub use cast::{cast, stop};
 pub use discover::scan;
 
-const SHARED_EVENTS: [&str; 9] = [
+const PASSING_EVENTS: [&str; 2] = ["beat", "kick"];
+const SHARED_EVENTS: [&str; 10] = [
     "now-playing",
     "palette",
     "beat",
+    "kick",
     "lyrics",
     "wallpaper-media",
     "settings",
@@ -90,7 +92,7 @@ pub fn publish(name: &'static str, payload: &Value) {
         return;
     }
     let channel = channel();
-    if name != "beat" {
+    if !PASSING_EVENTS.contains(&name) {
         if let Ok(mut latest) = channel.latest.lock() {
             latest.insert(name, payload.clone());
         }
@@ -180,7 +182,7 @@ fn sse_event(name: &str, payload: Value, token: &str) -> Event {
 }
 
 fn sse_message(name: &str, mut payload: Value, token: &str) -> String {
-    if name != "beat" {
+    if !PASSING_EVENTS.contains(&name) {
         media::rewrite(&mut payload, token);
     }
     json!({ "e": name, "p": payload }).to_string()
@@ -388,9 +390,10 @@ mod tests {
     #[test]
     fn beats_and_unknown_events_are_never_replayed() {
         publish("beat", &json!({ "energy": 0.5 }));
+        publish("kick", &json!({ "energy": 0.5 }));
         publish("not-an-event", &json!({}));
         let kept = latest();
-        assert!(kept.iter().all(|(name, _)| *name != "beat"));
+        assert!(kept.iter().all(|(name, _)| !PASSING_EVENTS.contains(name)));
         assert!(kept.iter().all(|(name, _)| *name != "not-an-event"));
     }
 }
