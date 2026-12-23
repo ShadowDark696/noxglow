@@ -234,6 +234,7 @@ export interface WallpaperSettings {
   customVideo: string | null;
   darkness: number;
   home: string;
+  yieldToWallpaperEngine: boolean;
 }
 
 export interface LyricsSettings {
@@ -381,6 +382,7 @@ export interface PowerState {
   energySaver: boolean;
   away: boolean;
   desktopFront: boolean;
+  wallpaperEngine: boolean;
 }
 
 export type BridgeBrowser = "chrome" | "edge" | "brave";

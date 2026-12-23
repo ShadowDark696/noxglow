@@ -705,6 +705,8 @@ pub struct WallpaperSettings {
     pub darkness: f64,
     #[serde(default = "first_home")]
     pub home: String,
+    #[serde(default = "enabled")]
+    pub yield_to_wallpaper_engine: bool,
 }
 
 fn first_home() -> String {
@@ -948,6 +950,7 @@ impl Default for Settings {
                 custom_video: None,
                 darkness: 0.5,
                 home: first_home(),
+                yield_to_wallpaper_engine: true,
             },
             lyrics: LyricsSettings {
                 enabled: true,
@@ -1018,6 +1021,7 @@ pub struct PowerState {
     pub energy_saver: bool,
     pub away: bool,
     pub desktop_front: bool,
+    pub wallpaper_engine: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

@@ -1,7 +1,7 @@
 use crate::contract::MemorySaver;
 use crate::error::Result;
 use crate::state::AppState;
-use crate::windows::monitors;
+use crate::windows::{engine, monitors};
 use std::sync::Arc;
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
@@ -10,7 +10,7 @@ const SYSTEM_HOME: &str = "system";
 
 pub fn stays_at_rest(app: &AppHandle) -> bool {
     let settings = app.state::<Arc<AppState>>().settings();
-    settings.wallpaper.enabled
+    engine::shows_ours(&settings.wallpaper)
         && settings.wallpaper.home != SYSTEM_HOME
         && settings.performance.memory_saver != MemorySaver::Max
 }
@@ -20,8 +20,7 @@ pub fn create(app: &AppHandle) -> Result<()> {
     if app.get_webview_window(LABEL).is_some() || is_resting {
         return Ok(());
     }
-    let enabled = app.state::<Arc<AppState>>().settings().wallpaper.enabled;
-    if !enabled {
+    if !is_wanted(app) {
         return Ok(());
     }
     let (x, y, width, height) = monitors::main_geometry(app);
@@ -39,23 +38,37 @@ pub fn create(app: &AppHandle) -> Result<()> {
     .shadow(false)
     .skip_taskbar(true)
     .focused(false)
-    .visible(enabled)
+    .visible(true)
     .build()?;
-    place(&window, enabled);
+    place(&window);
     Ok(())
 }
 
-#[cfg(target_os = "windows")]
-fn place(window: &WebviewWindow, enabled: bool) {
-    let attached = attach(window);
-    if enabled {
-        let _ = window.show();
+fn is_wanted(app: &AppHandle) -> bool {
+    engine::shows_ours(&app.state::<Arc<AppState>>().settings().wallpaper)
+}
+
+pub fn sync(app: &AppHandle) {
+    let window = app.get_webview_window(LABEL);
+    let result = match window {
+        Some(window) if is_wanted(app) => window.show().map_err(Into::into),
+        Some(window) => window.destroy().map_err(Into::into),
+        None => create(app),
+    };
+    if let Err(error) = result {
+        tracing::warn!(%error, "wallpaper window could not be synced");
     }
-    tracing::info!(attached, enabled, "wallpaper window attached");
+}
+
+#[cfg(target_os = "windows")]
+fn place(window: &WebviewWindow) {
+    let attached = attach(window);
+    let _ = window.show();
+    tracing::info!(attached, "wallpaper window attached");
 }
 
 #[cfg(not(target_os = "windows"))]
-fn place(_window: &WebviewWindow, _enabled: bool) {}
+fn place(_window: &WebviewWindow) {}
 
 #[cfg(target_os = "windows")]
 pub fn attach(window: &WebviewWindow) -> bool {

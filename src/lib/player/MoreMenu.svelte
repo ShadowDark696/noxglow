@@ -4,13 +4,16 @@
   import { glass } from "@/lib/glass/glassAction";
   import { recording, toggleRecording } from "@/lib/lyrics/recorder.svelte";
   import { nowPlaying } from "@/lib/stores/nowPlaying.svelte";
+  import { showsOwnWallpaper } from "@/lib/stores/ownWallpaper";
   import { settingsState } from "@/lib/stores/settings.svelte";
   import { togglePanel } from "@/lib/stores/ui.svelte";
   import { scaled } from "@/lib/stores/viewport.svelte";
   import Icon from "@/lib/ui/Icon.svelte";
 
   const wallpaper = $derived(settingsState.current?.wallpaper);
-  const clipWall = $derived(Boolean(wallpaper?.enabled && wallpaper.useMusicVideo && !wallpaper.customVideo));
+  const clipWall = $derived(
+    Boolean(showsOwnWallpaper() && wallpaper?.useMusicVideo && !wallpaper.customVideo),
+  );
   let clipState = $state<"idle" | "busy" | "none">("idle");
 
   async function otherClip(): Promise<void> {

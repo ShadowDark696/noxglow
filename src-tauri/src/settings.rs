@@ -21,12 +21,13 @@ pub fn load(config_dir: &Path) -> Result<Settings> {
         return reset(config_dir);
     }
     migrate(&mut value, stored);
+    let has_yielded = start_yielding(&mut value, crate::windows::engine::scan());
     let mut base = serde_json::to_value(Settings::default())?;
     merge(&mut base, &value);
     match serde_json::from_value::<Settings>(base) {
         Ok(mut settings) => {
             settings.version = SETTINGS_VERSION;
-            if stash_secrets(&mut settings) {
+            if stash_secrets(&mut settings) || has_yielded {
                 save(config_dir, &settings)?;
             }
             Ok(settings)
@@ -88,36 +89,22 @@ fn reset(config_dir: &Path) -> Result<Settings> {
     if path.exists() {
         let _ = std::fs::rename(&path, config_dir.join(BACKUP_NAME));
     }
-    let mut defaults = Settings::default();
-    if other_wallpaper_running() {
-        defaults.wallpaper.enabled = false;
-        tracing::info!("another live wallpaper app is running, the wallpaper starts off");
-    }
+    let defaults = Settings::default();
     save(config_dir, &defaults)?;
     Ok(defaults)
 }
 
-#[cfg(windows)]
-fn other_wallpaper_running() -> bool {
-    use std::os::windows::process::CommandExt;
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    std::process::Command::new("tasklist")
-        .args(["/FO", "CSV", "/NH"])
-        .creation_flags(CREATE_NO_WINDOW)
-        .output()
-        .map(|output| lists_wallpaper_engine(&String::from_utf8_lossy(&output.stdout)))
-        .unwrap_or(false)
-}
-
-#[cfg(not(windows))]
-fn other_wallpaper_running() -> bool {
-    false
-}
-
-#[cfg(any(windows, test))]
-fn lists_wallpaper_engine(tasks: &str) -> bool {
-    let lowered = tasks.to_lowercase();
-    lowered.contains("\"wallpaper32.exe\"") || lowered.contains("\"wallpaper64.exe\"")
+fn start_yielding(value: &mut Value, engine: bool) -> bool {
+    let Some(Value::Object(wallpaper)) = value.get_mut("wallpaper") else {
+        return false;
+    };
+    let was_turned_off = wallpaper.get("enabled") == Some(&Value::Bool(false));
+    if !engine || !was_turned_off || wallpaper.contains_key("yieldToWallpaperEngine") {
+        return false;
+    }
+    wallpaper.insert("enabled".into(), Value::Bool(true));
+    wallpaper.insert("yieldToWallpaperEngine".into(), Value::Bool(true));
+    true
 }
 
 fn stash_secrets(settings: &mut Settings) -> bool {
@@ -179,11 +166,21 @@ mod tests {
     use super::*;
 
     #[test]
-    fn spots_wallpaper_engine_in_the_task_list() {
-        assert!(lists_wallpaper_engine(
-            "\"wallpaper64.exe\",\"1234\",\"Console\""
-        ));
-        assert!(!lists_wallpaper_engine("\"noxglow.exe\",\"1\""));
+    fn a_wallpaper_turned_off_for_wallpaper_engine_now_yields() {
+        let mut value = serde_json::json!({ "wallpaper": { "enabled": false } });
+        assert!(start_yielding(&mut value, true));
+        assert_eq!(value["wallpaper"]["enabled"], true);
+        assert_eq!(value["wallpaper"]["yieldToWallpaperEngine"], true);
+        value["wallpaper"]["enabled"] = Value::Bool(false);
+        assert!(!start_yielding(&mut value, true));
+        assert_eq!(value["wallpaper"]["enabled"], false);
+    }
+
+    #[test]
+    fn a_wallpaper_turned_off_without_wallpaper_engine_stays_off() {
+        let mut value = serde_json::json!({ "wallpaper": { "enabled": false } });
+        assert!(!start_yielding(&mut value, false));
+        assert_eq!(value["wallpaper"]["enabled"], false);
     }
 
     fn temp_dir(name: &str) -> PathBuf {

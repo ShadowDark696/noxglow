@@ -133,6 +133,8 @@ const es: Record<string, string> = {
   "My wallpaper": "Mi fondo",
   "Song video uses each song clip. Add video loads an MP4, WebM or MOV of yours and loops it behind everything.":
     "Video de la canción usa el clip de cada canción. Agregar video carga un MP4, WebM o MOV tuyo y lo repite detrás de todo.",
+  "While Wallpaper Engine is open you see its wallpaper, and Noxglow's comes back when it closes. Turn this off to always see Noxglow's.":
+    "Mientras Wallpaper Engine esté abierto ves su fondo, y el de Noxglow vuelve cuando se cierra. Apágalo para ver siempre el de Noxglow.",
   "Darkens the wallpaper so the player and the lyrics stand out.":
     "Oscurece el fondo para que resalten el reproductor y la letra.",
   "Moving covers are saved so they start at once next time. Up to 500 MB, the oldest go first.":

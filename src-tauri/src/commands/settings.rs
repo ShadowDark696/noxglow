@@ -3,7 +3,7 @@ use crate::error::Result;
 use crate::events::{self, Event};
 use crate::state::AppState;
 use std::sync::Arc;
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, State};
 
 #[tauri::command]
 pub fn get_settings(state: State<'_, Arc<AppState>>) -> Settings {
@@ -24,18 +24,7 @@ fn apply_to_windows(app: &AppHandle, has_moved: bool) {
     if has_moved {
         crate::windows::monitors::apply_main(app);
     }
-    let Some(window) = app.get_webview_window(crate::windows::wallpaper::LABEL) else {
-        if let Err(error) = crate::windows::wallpaper::create(app) {
-            tracing::warn!(%error, "wallpaper window could not be created");
-        }
-        return;
-    };
-    let is_enabled = app.state::<Arc<AppState>>().settings().wallpaper.enabled;
-    let _ = if is_enabled {
-        window.show()
-    } else {
-        window.hide()
-    };
+    crate::windows::wallpaper::sync(app);
 }
 
 #[tauri::command]
@@ -49,6 +38,7 @@ pub fn set_settings(
     let previous_custom = current.wallpaper.custom_video.clone();
     let previous_translate = current.lyrics.translate.clone();
     let previous_display = current.display.main.clone();
+    let was_shown = crate::windows::engine::shows_ours(&current.wallpaper);
     crate::settings::apply_patch(&mut current, patch)?;
     crate::settings::save(&state.config_dir, &current)?;
     if let Ok(mut slot) = state.settings.write() {
@@ -77,15 +67,10 @@ pub fn set_settings(
     refresh_windows(&app, current.display.main != previous_display);
     if current.wallpaper.custom_video.is_some() {
         crate::wallpaper::refresh_custom(&app, &state);
-    } else if previous_custom.is_some() {
-        if let Some(track) = state.now_playing().track {
-            let generation = state.generation_now();
-            let app = app.clone();
-            let state = state.clone();
-            tokio::spawn(async move {
-                crate::wallpaper::publish(&app, &state, &track, generation).await;
-            });
-        }
+    } else if previous_custom.is_some()
+        || was_shown != crate::windows::engine::shows_ours(&current.wallpaper)
+    {
+        crate::wallpaper::republish(&app, &state);
     }
     Ok(current)
 }

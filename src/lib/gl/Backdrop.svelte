@@ -6,6 +6,7 @@
   import { beat, followBeat } from "@/lib/stores/beat";
   import { heldArtwork } from "@/lib/stores/heldArtwork.svelte";
   import { nowPlaying } from "@/lib/stores/nowPlaying.svelte";
+  import { showsOwnWallpaper } from "@/lib/stores/ownWallpaper";
   import { palette } from "@/lib/stores/palette.svelte";
   import { settingsState } from "@/lib/stores/settings.svelte";
   import { wallpaperState } from "@/lib/stores/wallpaper.svelte";
@@ -41,7 +42,7 @@
   let failedUrl = $state<string | null>(null);
   let shownUrl = $state<string | null>(null);
 
-  const wanted = $derived(!still && settingsState.current?.wallpaper.enabled ? wallpaperState.media : null);
+  const wanted = $derived(!still && showsOwnWallpaper() ? wallpaperState.media : null);
   const media = $derived(wanted && wanted.url !== failedUrl ? wanted : null);
   const fallback = $derived(settingsState.current?.wallpaper.fallback ?? "system");
   const isLoading = $derived(media !== null && shownUrl !== media.url);
@@ -53,8 +54,8 @@
   );
   const isDirect = $derived(glassContext.mode !== "webgl");
   const home = $derived(
-    !isDirect && !still && !media && !heldArtwork.url && settingsState.current?.wallpaper.enabled
-      ? homeWallUrl(settingsState.current.wallpaper.home)
+    !isDirect && !still && !media && !heldArtwork.url && showsOwnWallpaper()
+      ? homeWallUrl(settingsState.current?.wallpaper.home)
       : null,
   );
 

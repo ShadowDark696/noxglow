@@ -146,6 +146,7 @@ function publishSnapshot(): void {
     energySaver: false,
     away: false,
     desktopFront: true,
+    wallpaperEngine: query.has("engine"),
   });
   if (query.has("conflict")) {
     setTimeout(
