@@ -2,7 +2,8 @@
   import type { BridgeBrowser, BridgeSetup, ExtensionSetup } from "@shared/contract";
   import { onMount } from "svelte";
   import { t } from "@/lib/i18n/index.svelte";
-  import { bridgeSetup, extensionState, openExtensionFolder } from "@/lib/ipc/client";
+  import { bridgeSetup, extensionState } from "@/lib/ipc/client";
+  import ExtensionGuide from "@/lib/settings/ExtensionGuide.svelte";
 
   const BROWSERS: { id: BridgeBrowser; name: string }[] = [
     { id: "chrome", name: "Chrome" },
@@ -14,10 +15,11 @@
   let setup = $state<ExtensionSetup | null>(null);
   let browser = $state<BridgeBrowser>("chrome");
   let guide = $state<BridgeSetup | null>(null);
-  let copied = $state(false);
   let failed = $state(false);
+  let isPageCopied = $state(false);
 
   const page = $derived(`${browser}://extensions`);
+  const name = $derived(BROWSERS.find((item) => item.id === browser)?.name ?? browser);
 
   onMount(() => {
     void refresh().then(() => {
@@ -36,20 +38,19 @@
 
   async function connect(): Promise<void> {
     failed = false;
-    guide = await bridgeSetup(browser).catch(() => null);
-    if (!guide) {
-      failed = true;
-      return;
-    }
-    await copyPath();
-  }
-
-  async function copyPath(): Promise<void> {
-    if (!guide) return;
-    copied = await navigator.clipboard
-      .writeText(guide.path)
+    guide = null;
+    isPageCopied = await navigator.clipboard
+      .writeText(page)
       .then(() => true)
       .catch(() => false);
+    guide = await bridgeSetup(browser).catch(() => null);
+    failed = !guide;
+  }
+
+  function choose(id: BridgeBrowser): void {
+    if (browser === id) return;
+    browser = id;
+    guide = null;
   }
 </script>
 
@@ -74,33 +75,20 @@
           class:on={browser === item.id}
           role="radio"
           aria-checked={browser === item.id}
-          onclick={() => (browser = item.id)}
+          onclick={() => choose(item.id)}
         >
           {item.name}
         </button>
       {/each}
     </div>
-    <button type="button" class="action primary" onclick={() => void connect()}>{t("bridgeConnect")}</button>
+    <button type="button" class="action" class:primary={!guide} onclick={() => void connect()}>
+      {t("bridgeConnect")}
+    </button>
     {#if failed}
       <p class="hint warn">{t("bridgeFailed")}</p>
     {/if}
     {#if guide}
-      <ol class="steps">
-        <li>{guide.opened ? t("bridgeStepOpened") : t("bridgeStepOpen", { page })}</li>
-        <li>{t("bridgeStepDev")}</li>
-        <li>{t("bridgeStepLoad")}</li>
-        <li>{t("bridgeStepPaste")}</li>
-        <li>{t("bridgeStepDone")}</li>
-      </ol>
-      <div class="path">
-        <code>{guide.path}</code>
-        <button type="button" class="action" onclick={() => void copyPath()}>
-          {copied ? t("bridgeCopied") : t("bridgeCopy")}
-        </button>
-      </div>
-      <button type="button" class="action" onclick={() => openExtensionFolder()}>
-        {t("openExtensionFolder")}
-      </button>
+      <ExtensionGuide {browser} {name} {page} {guide} {isPageCopied} />
     {/if}
   {/if}
 </div>
@@ -197,34 +185,6 @@
   .chip.on {
     background: rgba(255, 255, 255, 0.16);
     color: #fff;
-  }
-
-  .steps {
-    display: grid;
-    gap: 6px;
-    margin: 0;
-    padding-left: 20px;
-    font-size: 12px;
-    line-height: 1.5;
-    color: rgba(255, 255, 255, 0.78);
-  }
-
-  .path {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-  }
-
-  .path code {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    padding: 6px 10px;
-    border-radius: 10px;
-    background: rgba(0, 0, 0, 0.3);
-    font-size: 11px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   .warn {
