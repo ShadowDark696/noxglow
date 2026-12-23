@@ -1,14 +1,11 @@
-Noxglow 0.1.8: its own wallpapers, and a calmer time with virtual desktops on Windows.
+Noxglow 0.1.9: the same player, using a lot less of your computer.
 
-## New
+## Changed
 
-- Six Noxglow wallpapers for when nothing is playing. Ember is on from the start, also after updating. Change it in Settings, Wallpaper: "My wallpaper" brings yours back.
-
-## Fixed
-
-- The cover stays on screen while the song's video or the next cover loads, instead of flashing your own wallpaper.
-- Windows: Noxglow is now pinned to every virtual desktop and no longer takes the focus when you switch, so the app you land on should answer to the first click.
-- Windows: Noxglow no longer counts as a full screen app, which could upset a taskbar that hides itself.
+- Windows: when other windows cover the player completely, it stops drawing until you can see it again. In our test with music and lyrics open, CPU went from 79% to 18% of one core and memory from 514 to 345 MB.
+- With the player in view, open lyrics need fewer graphics layers and less CPU.
+- In Balanced quality, the default, lyrics and the cover glow draw at 30 fps. Pick Full in Settings, Performance to keep them at your frame rate cap.
+- Windows: all Noxglow windows share one browser process, which saves memory.
 
 ## Installing on Windows
 
