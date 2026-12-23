@@ -6,7 +6,7 @@ pub mod videos;
 use crate::contract::Track;
 use crate::events::{self, Event};
 use crate::state::AppState;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tauri::AppHandle;
 
@@ -33,8 +33,11 @@ pub fn spawn_replay(app: AppHandle) {
 
 pub async fn publish(app: &AppHandle, state: &AppState, track: &Track, generation: u64) {
     let settings = state.settings();
-    if !settings.wallpaper.enabled {
+    if !crate::windows::engine::shows_ours(&settings.wallpaper) {
         if state.is_current(generation) {
+            if let Ok(mut last) = LAST.lock() {
+                *last = None;
+            }
             events::emit(app, Event::WallpaperMedia(None));
         }
         return;
@@ -68,6 +71,18 @@ pub async fn publish(app: &AppHandle, state: &AppState, track: &Track, generatio
         }
         events::emit(app, Event::WallpaperMedia(media));
     }
+}
+
+pub fn republish(app: &AppHandle, state: &Arc<AppState>) {
+    let Some(track) = state.now_playing().track else {
+        return refresh_custom(app, state);
+    };
+    let generation = state.generation_now();
+    let app = app.clone();
+    let state = state.clone();
+    tokio::spawn(async move {
+        publish(&app, &state, &track, generation).await;
+    });
 }
 
 pub async fn other_clip(app: &AppHandle, state: &AppState) -> bool {

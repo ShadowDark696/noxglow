@@ -127,6 +127,7 @@
   "newTab": "Abrir canciones en pestaña nueva",
   "useMusicVideo": "Video de la canción",
   "homeWall": "Cuando no suena nada",
+  "yieldToWallpaperEngine": "Dejar primero a Wallpaper Engine",
   "ownWall": "Mi fondo",
   "fallback": "Si no hay video",
   "newPlaylist": "Nueva lista",

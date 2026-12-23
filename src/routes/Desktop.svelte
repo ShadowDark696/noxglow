@@ -15,6 +15,7 @@
   import Stickers from "@/lib/player/Stickers.svelte";
   import WelcomeTour from "@/lib/player/WelcomeTour.svelte";
   import { startStores } from "@/lib/stores/bootstrap";
+  import { showsOwnWallpaper } from "@/lib/stores/ownWallpaper";
   import { powerState } from "@/lib/stores/power.svelte";
   import { settingsState } from "@/lib/stores/settings.svelte";
   import { shareEdge } from "@/lib/stores/shareEdge.svelte";
@@ -80,7 +81,7 @@
 </script>
 
 {#if isReady}
-  <Backdrop scene={wallpaper?.enabled && isCovered} dim={0.8 * (wallpaper?.darkness ?? 0.5)} />
+  <Backdrop scene={showsOwnWallpaper() && isCovered} dim={0.8 * (wallpaper?.darkness ?? 0.5)} />
   {#if shareEdge.on}
     <ShareEdge />
   {/if}

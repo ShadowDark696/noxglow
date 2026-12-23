@@ -2,8 +2,10 @@ use crate::contract::PowerState;
 use crate::events::{self, Event};
 use crate::state::AppState;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager};
+
+const ENGINE_CHECK: Duration = Duration::from_secs(4);
 
 #[derive(Default)]
 struct Attention {
@@ -14,6 +16,7 @@ struct Attention {
 struct Change {
     state: PowerState,
     windows: bool,
+    wallpaper: bool,
 }
 
 impl Attention {
@@ -32,10 +35,14 @@ impl Attention {
         let windows = self.last.is_none_or(|last| {
             last.fullscreen_app != current.fullscreen_app || last.away != current.away
         });
+        let wallpaper = self
+            .last
+            .is_none_or(|last| last.wallpaper_engine != current.wallpaper_engine);
         self.last = Some(current);
         Some(Change {
             state: current,
             windows,
+            wallpaper,
         })
     }
 }
@@ -43,6 +50,7 @@ impl Attention {
 pub fn spawn(app: AppHandle) {
     tokio::spawn(async move {
         let mut attention = Attention::default();
+        let mut engine_checked = Instant::now();
         loop {
             let idle = {
                 let state = app.state::<Arc<AppState>>();
@@ -55,7 +63,12 @@ pub fn spawn(app: AppHandle) {
                 Duration::from_secs(1)
             })
             .await;
+            if engine_checked.elapsed() >= ENGINE_CHECK {
+                engine_checked = Instant::now();
+                crate::windows::engine::refresh();
+            }
             let mut current = snapshot();
+            current.wallpaper_engine = crate::windows::engine::is_running();
             if !current.away {
                 current.away = rest_after_idle(&app)
                     .is_some_and(|millis| idle_millis().is_some_and(|idle| idle >= millis));
@@ -72,6 +85,14 @@ pub fn spawn(app: AppHandle) {
             events::emit(&app, Event::Power(current));
             if change.windows {
                 events::on_main(&app, move |main| apply(main, current));
+            }
+            if change.wallpaper {
+                tracing::info!(
+                    running = current.wallpaper_engine,
+                    "wallpaper engine checked"
+                );
+                events::on_main(&app, crate::windows::wallpaper::sync);
+                crate::wallpaper::republish(&app, app.state::<Arc<AppState>>().inner());
             }
         }
     });
@@ -167,6 +188,7 @@ fn snapshot() -> PowerState {
             energy_saver,
             away: is_locked(),
             desktop_front,
+            wallpaper_engine: false,
         }
     }
 }
@@ -239,6 +261,7 @@ mod tests {
             energy_saver: false,
             away,
             desktop_front: true,
+            wallpaper_engine: false,
         }
     }
 
@@ -257,6 +280,27 @@ mod tests {
         let change = attention.step(state(true, false, false)).expect("change");
         assert!(!change.windows);
         assert!(change.state.on_battery);
+    }
+
+    #[test]
+    fn wallpaper_engine_coming_and_going_only_touches_the_wallpaper() {
+        let mut attention = Attention::default();
+        let without = state(false, false, false);
+        let with = PowerState {
+            wallpaper_engine: true,
+            ..without
+        };
+        attention.step(without).expect("first");
+        let change = attention.step(with).expect("opened");
+        assert!(change.wallpaper && !change.windows);
+        assert!(attention.step(with).is_none());
+        assert!(attention.step(without).expect("closed").wallpaper);
+        assert!(
+            !attention
+                .step(state(true, false, false))
+                .expect("battery")
+                .wallpaper
+        );
     }
 
     #[test]

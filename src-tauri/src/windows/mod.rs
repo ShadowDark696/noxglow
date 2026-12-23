@@ -3,6 +3,7 @@ pub mod cover;
 pub mod curtain;
 pub mod desktop;
 pub mod edge;
+pub mod engine;
 pub mod monitors;
 #[cfg(windows)]
 pub mod pin;
@@ -16,6 +17,7 @@ use std::time::Duration;
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 
 pub fn bootstrap(app: &AppHandle) -> Result<()> {
+    engine::refresh();
     wallpaper::create(app)?;
     desktop::create(app)?;
     edge::sync(app)?;

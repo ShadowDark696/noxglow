@@ -131,6 +131,7 @@ export const mockSettings: Settings = {
     customVideo: null,
     darkness: 0.5,
     home: new URLSearchParams(location.search).get("home") ?? "ember",
+    yieldToWallpaperEngine: true,
   },
   lyrics: {
     enabled: true,

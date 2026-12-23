@@ -10,6 +10,7 @@
   import { startStores } from "@/lib/stores/bootstrap";
   import { heldArtwork } from "@/lib/stores/heldArtwork.svelte";
   import { nowPlaying } from "@/lib/stores/nowPlaying.svelte";
+  import { showsOwnWallpaper } from "@/lib/stores/ownWallpaper";
   import { settingsState } from "@/lib/stores/settings.svelte";
   import { powerState } from "@/lib/stores/power.svelte";
   import { wallpaperState } from "@/lib/stores/wallpaper.svelte";
@@ -24,7 +25,7 @@
       (settingsState.current?.player.enabled ?? false),
   );
   const wanted = $derived(
-    settings?.enabled && settings.useMusicVideo && !isCovered ? wallpaperState.media : null,
+    showsOwnWallpaper() && settings?.useMusicVideo && !isCovered ? wallpaperState.media : null,
   );
   const media = $derived(wanted && wanted.url !== failedUrl ? wanted : null);
   const isVideoAllowed = $derived(!powerState.onBattery && !powerState.fullscreenApp);
@@ -59,7 +60,7 @@
   });
 </script>
 
-{#if settings?.enabled}
+{#if settings && showsOwnWallpaper()}
   <div class="wallpaper">
     {#if home}
       {#key home}

@@ -620,6 +620,14 @@ export const sections: { id: SectionId; label: Key; icon: string; blurb: string;
         hint: "Noxglow draws behind your desktop icons while music plays.",
       },
       {
+        kind: "toggle",
+        group: "wallpaper",
+        key: "yieldToWallpaperEngine",
+        label: "yieldToWallpaperEngine",
+        hint: "While Wallpaper Engine is open you see its wallpaper, and Noxglow's comes back when it closes. Turn this off to always see Noxglow's.",
+        when: (settings) => settings.wallpaper.enabled && navigator.userAgent.includes("Windows"),
+      },
+      {
         kind: "wall",
         group: "wallpaper",
         key: "home",

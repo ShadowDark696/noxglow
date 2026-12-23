@@ -7,6 +7,7 @@ export const powerState = $state<PowerState>({
   energySaver: false,
   away: false,
   desktopFront: true,
+  wallpaperEngine: false,
 });
 
 export function startPower() {
