@@ -33,9 +33,35 @@ pub(crate) struct Command {
     value: Option<f64>,
 }
 
-pub fn spawn(app: AppHandle) {
+static LISTENING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn resume(app: AppHandle) {
+    if token_path(&app).exists() {
+        open(app);
+    }
+}
+
+fn listen(port: u16) -> std::io::Result<tokio::net::TcpListener> {
+    let listener = std::net::TcpListener::bind(("0.0.0.0", port))?;
+    listener.set_nonblocking(true)?;
+    tokio::net::TcpListener::from_std(listener)
+}
+
+fn open(app: AppHandle) {
+    use std::sync::atomic::Ordering;
+    if LISTENING.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let listener = match listen(PORT) {
+        Ok(listener) => listener,
+        Err(error) => {
+            LISTENING.store(false, Ordering::SeqCst);
+            tracing::warn!(%error, "remote control port unavailable");
+            return;
+        }
+    };
+    let token = read_token(&app);
     tokio::spawn(async move {
-        let token = read_token(&app);
         let remote = Remote {
             app: app.clone(),
             token: token.clone(),
@@ -49,10 +75,6 @@ pub fn spawn(app: AppHandle) {
             .layer(axum::middleware::map_response(harden))
             .with_state(remote)
             .merge(crate::tv::router(app.clone(), token.clone()));
-        let Ok(listener) = tokio::net::TcpListener::bind(("0.0.0.0", PORT)).await else {
-            tracing::warn!("remote control port unavailable");
-            return;
-        };
         tracing::info!(url = %format!("http://{}:{PORT}/", lan_ip()), "remote control ready");
         let _ = axum::serve(listener, router).await;
     });
@@ -205,10 +227,12 @@ async fn qr(State(remote): State<Remote>, Query(auth): Query<Auth>) -> impl Into
 }
 
 pub fn tv_url(app: &AppHandle) -> String {
+    open(app.clone());
     format!("http://{}:{PORT}/tv?token={}", lan_ip(), read_token(app))
 }
 
 pub fn info(app: &AppHandle) -> RemoteInfo {
+    open(app.clone());
     let url = format!("http://{}:{PORT}/?token={}", lan_ip(), read_token(app));
     let qr = qrcode::QrCode::new(url.as_bytes())
         .ok()
@@ -283,6 +307,13 @@ mod tests {
         assert_eq!(value("x-content-type-options"), Some("nosniff"));
         assert_eq!(value("x-frame-options"), Some("SAMEORIGIN"));
         assert_eq!(value("referrer-policy"), Some("no-referrer"));
+    }
+
+    #[tokio::test]
+    async fn a_taken_port_is_an_error_and_not_a_crash() {
+        let first = listen(0).expect("free port");
+        let port = first.local_addr().expect("address").port();
+        assert!(listen(port).is_err());
     }
 
     #[test]
