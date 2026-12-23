@@ -19,8 +19,9 @@ export const defaultGlassOptions: GlassOptions = {
   distortion: 1,
 };
 
-const TINY_SCALE = -14;
-const BASE_SCALE = -80;
+const TINY_SCALE = 14;
+const BASE_SCALE = 80;
+const MAX_CHROMATIC_AREA = 200_000;
 
 export function effectiveScale(options: GlassOptions): number {
   if (options.variant === "tiny") return TINY_SCALE;
@@ -38,6 +39,7 @@ export function mapRadius(element: HTMLElement, radius: number): number {
 
 export class SvgGlassSurface {
   private filter: LiquidFilter;
+  private isChromatic: boolean;
   private observer: ResizeObserver;
   private lastKey = "";
 
@@ -45,6 +47,7 @@ export class SvgGlassSurface {
     private element: HTMLElement,
     private options: GlassOptions,
   ) {
+    this.isChromatic = this.wantsChromatic();
     this.filter = this.buildFilter();
     this.observer = new ResizeObserver(() => this.refreshMap());
     this.observer.observe(element);
@@ -53,16 +56,9 @@ export class SvgGlassSurface {
   }
 
   update(options: GlassOptions): void {
-    const needsRebuild =
-      options.chromatic !== this.options.chromatic ||
-      effectiveScale(options) !== effectiveScale(this.options) ||
-      options.variant !== this.options.variant;
+    const isNewScale = effectiveScale(options) !== effectiveScale(this.options);
     this.options = options;
-    if (needsRebuild) {
-      this.filter.remove();
-      this.filter = this.buildFilter();
-      this.lastKey = "";
-    }
+    if (isNewScale) this.rebuildFilter();
     this.applyClasses();
     this.refreshMap();
   }
@@ -75,12 +71,21 @@ export class SvgGlassSurface {
     this.element.style.removeProperty("--glass-blur");
   }
 
+  private wantsChromatic(): boolean {
+    const { chromatic, variant } = this.options;
+    if (!chromatic || (variant !== "panel" && variant !== "pill")) return false;
+    return this.element.offsetWidth * this.element.offsetHeight <= MAX_CHROMATIC_AREA;
+  }
+
   private buildFilter(): LiquidFilter {
-    return createLiquidFilter({
-      scale: effectiveScale(this.options),
-      chromatic:
-        this.options.chromatic && (this.options.variant === "panel" || this.options.variant === "pill"),
-    });
+    return createLiquidFilter({ scale: effectiveScale(this.options), chromatic: this.isChromatic });
+  }
+
+  private rebuildFilter(): void {
+    this.filter.remove();
+    this.isChromatic = this.wantsChromatic();
+    this.filter = this.buildFilter();
+    this.lastKey = "";
   }
 
   private applyClasses(): void {
@@ -91,12 +96,16 @@ export class SvgGlassSurface {
   }
 
   private refreshMap(): void {
-    const box = this.element.getBoundingClientRect();
-    if (box.width === 0 || box.height === 0) return;
-    const radius = mapRadius(this.element, this.options.radius);
-    const key = `${Math.round(box.width)}x${Math.round(box.height)}x${radius}`;
+    const { offsetWidth: width, offsetHeight: height } = this.element;
+    if (width === 0 || height === 0) return;
+    if (this.wantsChromatic() !== this.isChromatic) {
+      this.rebuildFilter();
+      this.applyClasses();
+    }
+    const { radius } = this.options;
+    const key = `${width}x${height}x${radius}`;
     if (key === this.lastKey) return;
     this.lastKey = key;
-    this.filter.setMap(createDisplacementMapUrl(box.width, box.height, radius));
+    this.filter.setMap(createDisplacementMapUrl(width, height, radius, effectiveScale(this.options)));
   }
 }

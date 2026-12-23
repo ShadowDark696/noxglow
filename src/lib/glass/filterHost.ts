@@ -85,10 +85,6 @@ export function createLiquidFilter(options: LiquidFilterOptions): LiquidFilter {
   });
   const image = createElement("feImage", {
     result: "map",
-    x: "0",
-    y: "0",
-    width: "100%",
-    height: "100%",
     preserveAspectRatio: "none",
   });
   filter.appendChild(image);
