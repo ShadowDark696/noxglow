@@ -33,6 +33,16 @@ function running() {
   return shell("(Get-Process noxglow -ErrorAction SilentlyContinue).Id -join ' '").split(" ").filter(Boolean);
 }
 
+function alive() {
+  return shell(
+    "Get-CimInstance Win32_Process | Where-Object Name -match 'noxglow|setup' | ForEach-Object { '{0}:{1}' -f $_.Name, $_.ProcessId }",
+  )
+    .split(/\r?\n/)
+    .filter(Boolean)
+    .sort()
+    .join(" ");
+}
+
 function findSetup(folder) {
   const name = readdirSync(folder, { recursive: true }).find((entry) => String(entry).endsWith("-setup.exe"));
   return name ? join(folder, String(name)) : fail(`no setup in ${folder}`);
@@ -89,9 +99,13 @@ const app = spawn(exe, [], {
 app.unref();
 const started = Date.now();
 let after = before;
+let seen = "";
 while (Date.now() - started < UPDATE_LIMIT_MS) {
-  await pause(3000);
+  await pause(1000);
   after = installedVersion();
+  const now = `${after || "no exe"} | ${alive() || "nothing running"}`;
+  if (now !== seen) say(`+${Math.round((Date.now() - started) / 1000)}s ${now}`);
+  seen = now;
   const pids = running();
   if (after && after !== before && pids.length && !pids.includes(String(app.pid))) break;
 }
