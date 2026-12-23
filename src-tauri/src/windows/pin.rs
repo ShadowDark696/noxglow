@@ -23,14 +23,18 @@ pub fn to_every_desktop(hwnd: HWND) -> bool {
 
 pub fn never_a_game(window: &WebviewWindow) {
     if let Ok(hwnd) = window.hwnd() {
-        let _ = unsafe {
-            SetPropW(
-                hwnd,
-                windows::core::w!("NonRudeHWND"),
-                Some(HANDLE(std::ptr::without_provenance_mut(1))),
-            )
-        };
+        calm(hwnd);
     }
+}
+
+pub fn calm(window: HWND) {
+    let _ = unsafe {
+        SetPropW(
+            window,
+            windows::core::w!("NonRudeHWND"),
+            Some(HANDLE(std::ptr::without_provenance_mut(1))),
+        )
+    };
 }
 
 unsafe fn pin(hwnd: HWND) -> Option<()> {
