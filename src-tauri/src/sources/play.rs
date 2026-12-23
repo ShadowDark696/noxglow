@@ -1,5 +1,5 @@
 use crate::audio::crossfade;
-use crate::contract::{NowPlaying, PlayFailure, SourceId, Track};
+use crate::contract::{NowPlaying, PlayFailure, RepeatMode, SourceId, Track};
 use crate::error::{AppError, Result};
 use crate::events::{self, Event};
 use crate::sources::local;
@@ -11,6 +11,40 @@ use tauri::{AppHandle, Manager};
 const MAX_SKIPS: usize = 50;
 
 pub fn play(app: &AppHandle, state: &AppState, track: &Track) -> Result<()> {
+    begin(app, state, track)?;
+    if track.source != SourceId::Local {
+        release_local(app, state);
+    }
+    Ok(())
+}
+
+fn release_local(app: &AppHandle, state: &AppState) {
+    if !state
+        .local_active
+        .swap(false, std::sync::atomic::Ordering::SeqCst)
+    {
+        return;
+    }
+    if let Err(error) = state.local_player.pause() {
+        tracing::warn!(%error, "local playback did not pause");
+    }
+    let mut current = state.now_playing();
+    let is_local = current
+        .track
+        .as_ref()
+        .is_some_and(|track| track.source == SourceId::Local);
+    if !is_local {
+        return;
+    }
+    current.is_playing = false;
+    current.updated_at = now_ms();
+    if let Ok(mut slot) = state.now_playing.write() {
+        *slot = current.clone();
+    }
+    events::emit(app, Event::NowPlaying(current));
+}
+
+fn begin(app: &AppHandle, state: &AppState, track: &Track) -> Result<()> {
     if track.source == SourceId::Ytmusic && spotify_is_playing_here(state) {
         let url = spotify_search_url(track)?;
         return open_in_browser(app, state, &url, track);
@@ -71,6 +105,7 @@ fn begin_local(
     fade_ms: Option<u32>,
 ) -> Result<()> {
     let (cached_gain, path) = start_local(state, track, fade_ms)?;
+    crate::media::browser_bridge::yield_to_local(state);
     let next_items = if let Ok(mut queue) = state.queue.lock() {
         queue.mark_playing(track);
         queue.remove_id(&track.id).then(|| queue.snapshot())
@@ -202,7 +237,9 @@ pub fn play_album(
             ))
         }
     };
-    crate::sources::open_external(&url)
+    crate::sources::open_external(&url)?;
+    release_local(app, state);
+    Ok(())
 }
 
 fn spotify_is_playing_here(state: &AppState) -> bool {
@@ -325,7 +362,20 @@ fn local_peek(state: &AppState) -> Option<Track> {
         .filter(|track| track.source == SourceId::Local)
 }
 
+fn is_request_from_the_web(state: &AppState, repeat: RepeatMode) -> bool {
+    repeat != RepeatMode::One
+        && crate::media::browser_bridge::is_connected()
+        && state.queue.lock().is_ok_and(|queue| {
+            queue
+                .requested_next()
+                .is_some_and(|track| track.source != SourceId::Local)
+        })
+}
+
 fn upcoming_local(state: &AppState, current: &NowPlaying, track: &Track) -> Option<(Track, bool)> {
+    if is_request_from_the_web(state, current.repeat) {
+        return None;
+    }
     let peeked = local_peek(state);
     let decision = crossfade::follow(current.repeat, peeked.is_some());
     let peeked = match decision {
@@ -436,6 +486,12 @@ pub fn spawn_monitor(app: AppHandle) {
             }
             if ended && advance_local(&app, &state, &current, None) {
                 continue;
+            }
+            if ended && is_request_from_the_web(&state, current.repeat) {
+                match crate::commands::media::next_from(&app) {
+                    Ok(()) => continue,
+                    Err(error) => tracing::warn!(%error, "queued song did not start"),
+                }
             }
             if state.now_playing().track.is_none() {
                 continue;
