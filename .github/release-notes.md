@@ -1,18 +1,11 @@
-Noxglow 0.1.10: it updates itself, and Win+D leaves it alone.
-
-## New
-
-- Automatic updates. When you open Noxglow on Windows or from the Linux AppImage, it looks for a new version, installs it and restarts. If music is playing, it waits. You can turn it off in Settings, Extras. On macOS and with the other packages you still update by hand.
+Noxglow 0.1.11: YouTube videos stop zooming in so much.
 
 ## Fixed
 
-- Windows: pressing Win+D no longer hides the clock, the player and the lyrics. They stay on your desktop, where they belong.
-- Windows: the first launch no longer opens a Windows Firewall alert. The phone remote only opens its port when you use it or cast to a TV. If you already had Noxglow, your phone link keeps working.
-
-## Changed
-
-- When the player is covered for 15 seconds, the YouTube video stops downloading until you can see it again. It can take a few seconds to come back; the cover shows meanwhile.
-- Windows: the edge light no longer needs a browser page of its own. It is drawn directly on the graphics card.
+- YouTube videos in the background are enlarged by 8% instead of 25%, so you see more of the picture and low-resolution clips look a little better.
+- Old clips that are narrower than your screen fill it, instead of leaving black bars on the sides.
+- The YouTube buttons and logo no longer flash when a video appears. The video takes one more second to show up.
+- The background no longer goes blank between songs when the next cover fails to load.
 
 ## Installing on Windows
 
