@@ -11,8 +11,12 @@ const [oldDir, newDir] = process.argv.slice(2);
 const exe = join(process.env.LOCALAPPDATA, "Noxglow", "noxglow.exe");
 const attempt = join(process.env.APPDATA, "app.noxglow.desktop", "update-attempt.json");
 
+function say(message) {
+  process.stdout.write(`${message}\n`);
+}
+
 function fail(message) {
-  console.error(`FAIL ${message}`);
+  say(`FAIL ${message}`);
   process.exit(1);
 }
 
@@ -50,7 +54,7 @@ function serve(setup) {
     ],
   };
   const server = createServer((request, response) => {
-    console.log(`served ${request.url}`);
+    say(`served ${request.url}`);
     if (request.url === "/setup") {
       response.writeHead(200, { "content-length": statSync(setup).size });
       createReadStream(setup).pipe(response);
@@ -72,7 +76,7 @@ const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 const oldSetup = findSetup(oldDir);
 spawnSync(oldSetup, ["/S"], { stdio: "inherit" });
 const before = installedVersion();
-console.log(`installed ${before || "nothing"}`);
+say(`installed ${before || "nothing"}`);
 if (before !== versionOf(oldSetup)) fail(`expected ${versionOf(oldSetup)}`);
 
 const extra = newDir ? serve(findSetup(newDir)) : {};
@@ -92,8 +96,8 @@ while (Date.now() - started < UPDATE_LIMIT_MS) {
   if (after && after !== before && pids.length && !pids.includes(String(app.pid))) break;
 }
 const seconds = Math.round((Date.now() - started) / 1000);
-console.log(`version ${before} -> ${after} after ${seconds}s, processes ${running().join(" ")}`);
-console.log(existsSync(attempt) ? readFileSync(attempt, "utf8") : "no attempt file");
+say(`version ${before} -> ${after} after ${seconds}s, processes ${running().join(" ")}`);
+say(existsSync(attempt) ? readFileSync(attempt, "utf8") : "no attempt file");
 if (after === before) fail("the app did not update itself");
 if (newDir && after !== versionOf(findSetup(newDir))) fail("unexpected version");
 
@@ -101,5 +105,5 @@ const reopened = running();
 if (!reopened.length) fail("the app did not come back");
 await pause(SETTLED_MS);
 if (running().join(" ") !== reopened.join(" ")) fail(`the app restarted again: ${running().join(" ")}`);
-console.log("OK updated once and stayed open");
+say("OK updated once and stayed open");
 process.exit(0);
