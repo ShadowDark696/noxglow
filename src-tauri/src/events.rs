@@ -23,7 +23,6 @@ pub enum Event {
     LyricSync(LyricSyncStatus),
     GuestRequests(Vec<crate::contract::GuestRequest>),
     GuestLink(crate::contract::GuestLink),
-    PartyQueue(Vec<Track>),
     LibraryChanged(LibraryChange),
     PlayFailed(PlayFailure),
     ToggleLyrics,
@@ -80,7 +79,6 @@ impl Event {
             Event::LyricSync(payload) => ("lyric-sync", serde_json::to_value(payload)),
             Event::GuestRequests(payload) => ("guest-requests", serde_json::to_value(payload)),
             Event::GuestLink(payload) => ("guest-link", serde_json::to_value(payload)),
-            Event::PartyQueue(payload) => ("party-queue-changed", serde_json::to_value(payload)),
             Event::LibraryChanged(payload) => ("library-changed", serde_json::to_value(payload)),
             Event::PlayFailed(payload) => ("play-failed", serde_json::to_value(payload)),
             Event::ToggleLyrics => ("toggle-lyrics", Ok(serde_json::Value::Null)),
@@ -136,11 +134,6 @@ mod tests {
         assert!(parts(Event::UpNext(Vec::new())).1.is_array());
         assert_eq!(parts(Event::ArtistAlbums(Vec::new())).0, "artist-albums");
         assert!(parts(Event::ArtistAlbums(Vec::new())).1.is_array());
-        assert_eq!(
-            parts(Event::PartyQueue(Vec::new())).0,
-            "party-queue-changed"
-        );
-        assert!(parts(Event::PartyQueue(Vec::new())).1.is_array());
         assert_eq!(parts(Event::GuestRequests(Vec::new())).0, "guest-requests");
         assert!(parts(Event::GuestRequests(Vec::new())).1.is_array());
     }
@@ -193,7 +186,6 @@ mod tests {
             parts(Event::WallpaperMedia(None)).0,
             parts(Event::Settings(Box::default())).0,
             parts(Event::Power(PowerState::default())).0,
-            parts(Event::PartyQueue(Vec::new())).0,
             parts(Event::GuestRequests(Vec::new())).0,
             parts(Event::ToggleLyrics).0,
         ];

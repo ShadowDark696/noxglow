@@ -584,7 +584,6 @@ export interface EventMap {
   "lyric-sync": LyricSyncStatus;
   "guest-requests": GuestRequest[];
   "guest-link": GuestLink;
-  "party-queue-changed": Track[];
   "toggle-lyrics": void;
 }
 
