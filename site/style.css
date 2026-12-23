@@ -72,6 +72,20 @@ canvas {
   opacity: 1;
 }
 
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background:
+    linear-gradient(transparent 40%, rgb(5 4 7 / 0.86)),
+    url("/wall.webp") center / cover;
+  transition: opacity 0.3s 0.6s;
+}
+
+.live body::before {
+  opacity: 0;
+}
+
 #film {
   position: fixed;
   width: 2px;
@@ -124,6 +138,7 @@ header a:hover {
 
 .sound b {
   font-weight: 400;
+  white-space: nowrap;
 }
 
 .sound:hover b {

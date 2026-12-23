@@ -296,8 +296,6 @@ uniform vec3 uCenter;
 uniform float uScale;
 uniform float uBound;
 uniform mat3 uSpin;
-uniform int uFrom;
-uniform int uTo;
 uniform float uMix;
 uniform float uPhase;
 uniform float uHeat;
@@ -315,6 +313,7 @@ uniform vec2 uPointer;
 uniform float uLods;
 ${NOISE}
 const float TAU = 6.2831853;
+#define ZERO min(int(uTime), 0)
 
 vec3 ember(float heat) {
   vec3 color = mix(vec3(0.0), vec3(0.3, 0.0, 0.05), smoothstep(0.0, 0.3, heat));
@@ -406,7 +405,7 @@ float drops(vec3 q) {
   float d = 9.0;
   float near = 9.0;
   int slot = 0;
-  for (int i = 0; i < 6; i++) {
+  for (int i = ZERO; i < 6; i++) {
     float each = length(q - uDrops[i].xyz) - uDrops[i].w;
     d = smin(d, each, 0.3 - 0.29 * uLogos);
     if (each < near) {
@@ -414,10 +413,14 @@ float drops(vec3 q) {
       slot = i;
     }
   }
+#if LOGOS
   if (uLogos < 0.001) return d;
   float room = uDrops[slot].w * 0.75;
   if (near > room + 0.06) return mix(d, near - room, uLogos);
   return mix(d, sculpt(pose(q, slot), slot) * uDrops[slot].w * 1.5 * 0.7, uLogos);
+#else
+  return d;
+#endif
 }
 
 float ring(vec3 q) {
@@ -426,34 +429,34 @@ float ring(vec3 q) {
   return length(vec2(r * 0.86, q.z)) - body;
 }
 
-float solid(int kind, vec3 q) {
-  if (kind == 0) return crescent(q);
-  if (kind == 1) return frame(q);
-  if (kind == 2) return lens(q);
-  if (kind == 3) return column(q);
-  if (kind == 4) return drops(q);
-  return ring(q);
-}
-
 float map(vec3 p) {
   vec3 q = uSpin * (p - uCenter) / uScale;
+#if MORPH
   float stir = uMix * (1.0 - uMix) * 4.0;
   q += stir * 0.13 * sin(q.yzx * 3.3 + uTime * 1.7);
-  float d = solid(uFrom, q);
-  if (uMix > 0.001) {
-    float next = solid(uTo, q);
-    float gone = uFrom == 1 ? 0.34 : 1.15;
-    float born = uTo == 1 ? 0.34 : 1.15;
-    if (uFrom == 1 || uTo == 1) d = smin(d + gone * uMix * uMix, next + born * (1.0 - uMix) * (1.0 - uMix), 0.22);
-    else d = mix(d, next, uMix);
-    d *= 0.86;
-  }
-  return d * uScale;
+  float d = FROM_SHAPE(q);
+  float next = TO_SHAPE(q);
+#if FROM == 1 || TO == 1
+  float gone = FROM == 1 ? 0.34 : 1.15;
+  float born = TO == 1 ? 0.34 : 1.15;
+  d = smin(d + gone * uMix * uMix, next + born * (1.0 - uMix) * (1.0 - uMix), 0.22);
+#else
+  d = mix(d, next, uMix);
+#endif
+  return d * 0.86 * uScale;
+#else
+  return FROM_SHAPE(q) * uScale;
+#endif
 }
 
 vec3 slope(vec3 p) {
-  vec2 e = vec2(1.0, -1.0) * (0.003 + 0.008 * uLogos);
-  return normalize(e.xyy * map(p + e.xyy) + e.yyx * map(p + e.yyx) + e.yxy * map(p + e.yxy) + e.xxx * map(p + e.xxx));
+  float reach = 0.003 + 0.008 * uLogos;
+  vec3 sum = vec3(0.0);
+  for (int i = ZERO; i < 4; i++) {
+    vec3 e = 2.0 * vec3(float(((i + 3) >> 1) & 1), float((i >> 1) & 1), float(i & 1)) - 1.0;
+    sum += e * map(p + e * reach);
+  }
+  return normalize(sum);
 }
 
 vec3 spectrum(float t) {
@@ -505,7 +508,7 @@ vec3 stain(vec3 seen, vec3 at, vec3 n, float facing, float span) {
   float core = 1.0 - exp(-span * 4.5);
   vec3 through = seen * mix(vec3(1.0), tint * 1.7 + 0.04, core);
   vec3 light = tint * (0.2 + 0.34 * sky + 0.9 * edge + 0.22 * uBeat) + tint * tint * 0.25;
-  vec3 color = through * 1.25 + light * (0.2 + 0.42 * core);
+  vec3 color = through * 1.1 + light * (0.42 + 0.62 * core);
   vec3 milk = (slot == 5 ? vec3(1.0, 0.2, 0.04) : vec3(0.98, 0.93, 0.92)) * (0.42 + 0.5 * sky) + seen * 0.25;
   return mix(color, milk, top);
 }
@@ -514,11 +517,11 @@ vec4 glass(vec2 uv, vec3 rd) {
   vec3 oc = uEye - uCenter;
   float b = dot(oc, rd);
   float disc = b * b - dot(oc, oc) + uBound * uBound;
-  if (disc < 0.0 || uVisible < 0.5) return vec4(0.0);
+  if (disc < 0.0 || uVisible < 0.01) return vec4(0.0);
   float end = -b + sqrt(disc);
   float t = max(-b - sqrt(disc), 0.02);
   if (end < 0.0) return vec4(0.0);
-  float z = texture2D(uDepth, uv).r;
+  float z = textureLod(uDepth, uv, 0.0).r;
   if (z < 0.99999) {
     vec4 solidAt = uUnproject * vec4(uv * 2.0 - 1.0, z * 2.0 - 1.0, 1.0);
     end = min(end, length(solidAt.xyz / solidAt.w - uEye));
@@ -527,7 +530,7 @@ vec4 glass(vec2 uv, vec3 rd) {
   float near = 9.0;
   float closest = t;
   float hit = 0.0;
-  for (int i = 0; i < 76; i++) {
+  for (int i = ZERO; i < 76; i++) {
     float d = map(uEye + rd * t);
     float cone = d / (t * pixel);
     if (cone < near) {
@@ -551,7 +554,7 @@ vec4 glass(vec2 uv, vec3 rd) {
   float facing = clamp(-dot(n, rd), 0.0, 1.0);
   vec3 inward = refract(rd, n, 1.0 / 1.42);
   float depth = 0.04 * uScale;
-  for (int i = 0; i < 24; i++) {
+  for (int i = ZERO; i < 24; i++) {
     float d = -map(at + inward * depth);
     if (d < 0.003) break;
     depth += max(d, 0.01);
@@ -564,9 +567,10 @@ vec4 glass(vec2 uv, vec3 rd) {
 
   vec3 fire = vec3(0.0);
   float veil = 0.0;
+#if HEAT
   if (uHeat > 0.01) {
     float thick = 1.2 * (1.0 - exp(-span * 1.1));
-    for (int i = 0; i < 8; i++) {
+    for (int i = ZERO; i < 8; i++) {
       vec3 q = uSpin * (at + inward * depth * (float(i) + 0.5) / 8.0 - uCenter) / uScale;
       vec3 flow = q * 1.35 + vec3(0.0, -uTime * 0.09, uTime * 0.05);
       float body = cloud(flow + cloud(flow * 1.2 + 7.0) * 1.7);
@@ -577,6 +581,7 @@ vec4 glass(vec2 uv, vec3 rd) {
     }
     fire *= smoothstep(0.0, 0.5, uHeat) * (0.8 + 0.5 * uHeat + 0.45 * uBeat);
   }
+#endif
 
   vec2 from = place(leave);
   vec2 bend = place(leave + outward * uThrow) - from;
@@ -592,14 +597,16 @@ vec4 glass(vec2 uv, vec3 rd) {
   color *= 1.0 - clamp(veil, 0.0, 0.92) * smoothstep(0.0, 0.4, uHeat);
   color += fire;
 
-  if (uLogos > 0.01) color = mix(color, stain(seen, at, n, facing, span), uLogos);
+#if LOGOS
+  color = mix(color, stain(seen, at, n, facing, span), uLogos);
+#endif
 
   vec3 bounce = reflect(rd, n);
   float rim = pow(1.0 - facing, 3.0);
   color += world(place(at + bounce * 2.5), 3.5) * (0.06 + 0.7 * rim);
-  color += studio(bounce) * (0.22 + 0.8 * rim);
+  color += studio(bounce) * (0.22 + 0.8 * rim) * (1.0 - 0.45 * uLogos);
   color += studio(outward) * 0.12;
-  color += spectrum(facing * 1.9 + n.x * 0.55 + n.y * 0.3 + uTime * 0.015) * pow(1.0 - facing, 2.3) * mix(0.5, 0.3, uDay);
+  color += spectrum(facing * 1.9 + n.x * 0.55 + n.y * 0.3 + uTime * 0.015) * pow(1.0 - facing, 2.3) * mix(0.5, 0.3, uDay) * (1.0 - 0.6 * uLogos);
   color = mix(color, color * (0.12 + 0.88 * smoothstep(0.0, 0.62, facing)) + studio(bounce) * 0.5, uDay);
   return vec4(color, cover * uVisible);
 }
@@ -629,15 +636,21 @@ void main() {
   float low = smoothstep(0.62, 0.05, uv.y);
   color *= 1.0 - uShade * low * 0.86;
   color *= 1.0 - uShade * smoothstep(0.86, 1.0, uv.y) * 0.72;
+#if DAY
   if (uDay > 0.01) {
     vec3 floorAt = uEye + rd * ((uCenter.z - uEye.z) / rd.z) + vec3(-0.2, 0.26, 0.0) * uScale;
     color *= 1.0 - 0.5 * uDay * smoothstep(0.3 * uScale, -0.2 * uScale, map(floorAt));
   }
+#endif
+#if GLASS
   vec4 body = glass(uv, rd);
   body.rgb *= 1.0 - uTrail * low * 0.9;
   color = mix(color, body.rgb, body.a);
+#endif
   float peak = max(color.r, max(color.g, color.b)) + 0.0001;
   color *= mix((1.0 - exp(-peak * 1.55)) / peak, min(1.0, 1.0 / peak), uDay);
+  float grey = dot(color, vec3(0.2126, 0.7152, 0.0722));
+  color = max(mix(vec3(grey), color, 1.3 - 0.3 * uDay), 0.0);
   vec2 v = uv - 0.5;
   color *= 1.0 - dot(v, v) * mix(0.75, 0.12, uDay);
   color = pow(color, vec3(0.4545));

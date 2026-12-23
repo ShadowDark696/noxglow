@@ -139,7 +139,7 @@ function start(stage: Stage, video: HTMLVideoElement): void {
         const { x, y } = stage.label(index);
         label.style.left = `${x}%`;
         label.style.top = `${y}%`;
-        label.style.opacity = String(span(4.0, 4.1, 4.62, 4.7, shown));
+        label.style.opacity = String(span(4.0, 4.1, 4.54, 4.62, shown));
       }
     }
     request = requestAnimationFrame(draw);
@@ -168,6 +168,18 @@ function start(stage: Stage, video: HTMLVideoElement): void {
   request = requestAnimationFrame(draw);
 }
 
+function settled(): Promise<void> {
+  return new Promise((resolve) => {
+    const started = performance.now();
+    const look = (): void => {
+      const painted = performance.getEntriesByType("paint").length > 0;
+      if (painted || performance.now() - started > 900) setTimeout(resolve, 30);
+      else requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+}
+
 async function boot(): Promise<void> {
   splitTitles();
   wireSound();
@@ -178,8 +190,15 @@ async function boot(): Promise<void> {
   try {
     await document.fonts.load("256px Gloock", "Noxglow$");
     const light = innerWidth < 760 || matchMedia("(pointer: coarse)").matches;
-    start(new Stage(canvas, video, light), video);
+    await settled();
+    const stage = new Stage(canvas, video, light);
+    await stage.open();
+    start(stage, video);
     root.classList.add("live");
+    canvas.addEventListener("webglcontextlost", () => root.classList.remove("live"));
+    canvas.addEventListener("webglcontextrestored", () => root.classList.add("live"));
+    video.preload = "auto";
+    await stage.furnish();
   } catch {
     root.classList.add("flat");
     for (const chapter of chapters) chapter.classList.add("on");

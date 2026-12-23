@@ -1,7 +1,8 @@
-import * as THREE from "three";
 import marks from "./marks.json";
 
-const SIDE = 320;
+type Pen = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+
+export const SIDE = 320;
 const FILL = 0.8;
 const FAR = 1e20;
 const SOLID = new Set(["soundcloud", "amazonmusic"]);
@@ -61,7 +62,7 @@ function soften(field: Float32Array): Float32Array {
   return now;
 }
 
-function paint(pen: CanvasRenderingContext2D, path: string): Float32Array {
+function paint(pen: Pen, path: string): Float32Array {
   const scale = (SIDE * FILL) / 24;
   pen.setTransform(1, 0, 0, 1, 0, 0);
   pen.clearRect(0, 0, SIDE, SIDE);
@@ -89,14 +90,24 @@ function fillHoles(cover: Float32Array): Float32Array {
   return cover.map((a, i) => (outside[i] || edge(i) ? a : 1));
 }
 
-export function sculptMarks(): THREE.DataTexture {
-  const canvas = document.createElement("canvas");
-  canvas.width = SIDE;
-  canvas.height = SIDE;
-  const pen = canvas.getContext("2d", { willReadFrequently: true });
-  if (!pen) throw new Error("canvas");
+function board(): Pen {
+  if (typeof OffscreenCanvas === "undefined") {
+    const canvas = document.createElement("canvas");
+    canvas.width = SIDE;
+    canvas.height = SIDE;
+    const pen = canvas.getContext("2d", { willReadFrequently: true });
+    if (pen) return pen;
+  } else {
+    const pen = new OffscreenCanvas(SIDE, SIDE).getContext("2d", { willReadFrequently: true });
+    if (pen) return pen;
+  }
+  throw new Error("canvas");
+}
+
+export function measureMarks(): Float32Array<ArrayBuffer> {
+  const pen = board();
   const wide = SIDE * 3;
-  const data = new Uint16Array(wide * SIDE * 2 * 2);
+  const data = new Float32Array(wide * SIDE * 2 * 2);
   for (const [slot, { name, path, cut }] of marks.entries()) {
     const drawn = paint(pen, path);
     const base = SOLID.has(name) ? drawn : fillHoles(drawn);
@@ -107,13 +118,9 @@ export function sculptMarks(): THREE.DataTexture {
     const top = Math.floor(slot / 3) * SIDE;
     for (let i = 0; i < body.length; i++) {
       const spot = ((top + Math.floor(i / SIDE)) * wide + left + (i % SIDE)) * 2;
-      data[spot] = THREE.DataUtils.toHalfFloat(((body[i] ?? 0) * 2) / SIDE);
-      data[spot + 1] = THREE.DataUtils.toHalfFloat(Math.min(((detail[i] ?? 0) * 2) / SIDE, 4));
+      data[spot] = ((body[i] ?? 0) * 2) / SIDE;
+      data[spot + 1] = Math.min(((detail[i] ?? 0) * 2) / SIDE, 4);
     }
   }
-  const texture = new THREE.DataTexture(data, wide, SIDE * 2, THREE.RGFormat, THREE.HalfFloatType);
-  texture.minFilter = THREE.LinearFilter;
-  texture.magFilter = THREE.LinearFilter;
-  texture.needsUpdate = true;
-  return texture;
+  return data;
 }

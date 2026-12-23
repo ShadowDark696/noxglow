@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { FINAL_FRAGMENT, SCREEN_VERTEX } from "./shaders";
-import { sculptMarks } from "./marks";
+import { markAtlas } from "./atlas";
 import { World, lerp, ramp, span } from "./world";
 import type { Moment, View } from "./world";
 
@@ -13,6 +13,43 @@ const LENS = 2;
 const COLUMN = 3;
 const DROPS = 4;
 const RING = 5;
+const NAMES = ["crescent", "frame", "lens", "column", "drops", "ring"] as const;
+const BARE = "bare";
+const HERO = passKey(CRESCENT, CRESCENT);
+const LOGOS = passKey(DROPS, DROPS);
+const ORDER = [
+  passKey(CRESCENT, FRAME),
+  passKey(FRAME, FRAME),
+  passKey(FRAME, LENS),
+  passKey(LENS, LENS),
+  passKey(LENS, COLUMN),
+  passKey(COLUMN, COLUMN),
+  passKey(COLUMN, DROPS),
+  LOGOS,
+  passKey(DROPS, RING),
+  passKey(RING, RING),
+  passKey(RING, CRESCENT),
+];
+
+function passKey(from: number, to: number): string {
+  return `${from}-${to}`;
+}
+
+function traits(key: string): Record<string, string | number> {
+  const [from = CRESCENT, to = CRESCENT] = key === BARE ? [] : key.split("-").map(Number);
+  const uses = (shape: number): number => Number(from === shape || to === shape);
+  return {
+    FROM: from,
+    TO: to,
+    FROM_SHAPE: NAMES[from] ?? NAMES[0],
+    TO_SHAPE: NAMES[to] ?? NAMES[0],
+    MORPH: Number(from !== to),
+    HEAT: uses(CRESCENT),
+    DAY: uses(RING),
+    LOGOS: Number(key === LOGOS),
+    GLASS: Number(key !== BARE),
+  };
+}
 
 interface Pose {
   s: number;
@@ -32,7 +69,11 @@ export class Stage {
   private readonly target: THREE.WebGLRenderTarget;
   private readonly flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private readonly last = new THREE.Scene();
-  private readonly pass: THREE.ShaderMaterial;
+  private readonly sheet: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
+  private readonly passes = new Map<string, THREE.ShaderMaterial>();
+  private readonly uniforms: Record<string, THREE.IUniform>;
+  private wanted = HERO;
+  private presence = 1;
   private readonly drops = Array.from({ length: 6 }, () => new THREE.Vector4());
   private view: View = { w: 9.8, h: 5.5, narrow: false };
   private quality = 1;
@@ -61,47 +102,82 @@ export class Stage {
       samples: light ? 2 : 4,
       depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType),
     });
-    this.pass = new THREE.ShaderMaterial({
+    this.uniforms = {
+      uWorld: { value: this.target.texture },
+      uDepth: { value: this.target.depthTexture },
+      uSize: { value: new THREE.Vector2() },
+      uTime: { value: 0 },
+      uBeat: { value: 0 },
+      uEye: { value: this.camera.position },
+      uProject: { value: new THREE.Matrix4() },
+      uUnproject: { value: new THREE.Matrix4() },
+      uCenter: { value: new THREE.Vector3() },
+      uScale: { value: 1 },
+      uBound: { value: 1 },
+      uSpin: { value: new THREE.Matrix3() },
+      uMix: { value: 0 },
+      uPhase: { value: 0 },
+      uHeat: { value: 0 },
+      uThrow: { value: 1 },
+      uHalo: { value: 0 },
+      uDay: { value: 0 },
+      uShade: { value: 0 },
+      uTrail: { value: 0 },
+      uMarks: { value: null },
+      uLogos: { value: 0 },
+      uVisible: { value: 1 },
+      uBox: { value: this.world.screenBox },
+      uDrops: { value: this.drops },
+      uPointer: { value: new THREE.Vector2() },
+      uLods: { value: 3 },
+    };
+    this.sheet = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.material(BARE));
+    this.sheet.frustumCulled = false;
+    this.last.add(this.sheet);
+    this.resize();
+  }
+
+  private material(key: string): THREE.ShaderMaterial {
+    return new THREE.ShaderMaterial({
       vertexShader: SCREEN_VERTEX,
       fragmentShader: FINAL_FRAGMENT,
+      defines: traits(key),
+      uniforms: this.uniforms,
       depthTest: false,
       depthWrite: false,
-      uniforms: {
-        uWorld: { value: this.target.texture },
-        uDepth: { value: this.target.depthTexture },
-        uSize: { value: new THREE.Vector2() },
-        uTime: { value: 0 },
-        uBeat: { value: 0 },
-        uEye: { value: this.camera.position },
-        uProject: { value: new THREE.Matrix4() },
-        uUnproject: { value: new THREE.Matrix4() },
-        uCenter: { value: new THREE.Vector3() },
-        uScale: { value: 1 },
-        uBound: { value: 1 },
-        uSpin: { value: new THREE.Matrix3() },
-        uFrom: { value: 0 },
-        uTo: { value: 0 },
-        uMix: { value: 0 },
-        uPhase: { value: 0 },
-        uHeat: { value: 0 },
-        uThrow: { value: 1 },
-        uHalo: { value: 0 },
-        uDay: { value: 0 },
-        uShade: { value: 0 },
-        uTrail: { value: 0 },
-        uMarks: { value: sculptMarks() },
-        uLogos: { value: 0 },
-        uVisible: { value: 1 },
-        uBox: { value: this.world.screenBox },
-        uDrops: { value: this.drops },
-        uPointer: { value: new THREE.Vector2() },
-        uLods: { value: 3 },
-      },
     });
-    const sheet = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.pass);
-    sheet.frustumCulled = false;
-    this.last.add(sheet);
-    this.resize();
+  }
+
+  private async ready(key: string): Promise<void> {
+    const material = this.material(key);
+    await this.renderer.compileAsync(new THREE.Mesh(this.sheet.geometry, material), this.flat);
+    this.passes.set(key, material);
+  }
+
+  async open(): Promise<void> {
+    await Promise.all([
+      this.renderer.compileAsync(this.world.scene, this.camera),
+      this.ready(BARE),
+      this.ready(HERO),
+    ]);
+  }
+
+  async furnish(): Promise<void> {
+    const atlas = markAtlas().then((texture) => {
+      this.uniforms["uMarks"]!.value = texture;
+      this.renderer.initTexture(texture);
+    });
+    const queue = [...ORDER];
+    const work = async (): Promise<void> => {
+      while (queue.length > 0) {
+        const urgent = Math.max(queue.indexOf(this.wanted), 0);
+        const [key] = queue.splice(urgent, 1);
+        if (!key) return;
+        if (key === LOGOS) await atlas;
+        await this.ready(key);
+      }
+    };
+    await Promise.all([work(), work()]);
   }
 
   resize(): void {
@@ -119,11 +195,11 @@ export class Stage {
     this.view = { w: tall * this.camera.aspect, h: tall, narrow: w / h < 0.9 };
     this.world.resize(this.view);
     this.uniform("uSize").copy(size);
-    this.pass.uniforms["uLods"]!.value = Math.log2(size.y / 100);
+    this.uniforms["uLods"]!.value = Math.log2(size.y / 100);
   }
 
   private uniform(name: string): THREE.Vector2 {
-    return this.pass.uniforms[name]?.value as THREE.Vector2;
+    return this.uniforms[name]?.value as THREE.Vector2;
   }
 
   private poses(): Pose[] {
@@ -189,7 +265,7 @@ export class Stage {
 
   private body(moment: Moment): void {
     const { s, time, beat, intro, pointer } = moment;
-    const { uniforms } = this.pass;
+    const { uniforms } = this;
     const poses = this.poses();
     let index = 0;
     while (index < poses.length - 2 && s >= (poses[index + 1]?.s ?? 99)) index += 1;
@@ -202,8 +278,7 @@ export class Stage {
     const swell = 1 + beat * 0.025;
     const scale = lerp(from.scale, to.scale, t) * swell * lerp(0.4, 1, ramp(0, 0.5, intro));
     uniforms["uScale"]!.value = scale;
-    uniforms["uFrom"]!.value = from.shape;
-    uniforms["uTo"]!.value = to.shape;
+    this.choose(passKey(from.shape, to.shape));
     uniforms["uMix"]!.value = morph ? t : 0;
     const round = !morph && (from.shape === CRESCENT || from.shape === LENS || from.shape === RING);
     uniforms["uBound"]!.value = round ? scale * 1.16 : 7;
@@ -211,7 +286,7 @@ export class Stage {
     uniforms["uHeat"]!.value = lerp(from.heat, to.heat, t) * ramp(0.2, 1, intro);
     uniforms["uThrow"]!.value = lerp(from.reach, to.reach, t);
     uniforms["uHalo"]!.value = lerp(from.halo, to.halo, t) * intro;
-    uniforms["uVisible"]!.value = scale > 0.01 ? 1 : 0;
+    uniforms["uVisible"]!.value = scale > 0.01 ? this.presence : 0;
 
     const tilt = new THREE.Euler();
     if (from.shape === FRAME || to.shape === FRAME) {
@@ -233,6 +308,14 @@ export class Stage {
       this.drops[slot]?.set(drop.x, drop.y, drop.z, drop.r);
   }
 
+  private choose(key: string): void {
+    this.wanted = key;
+    const material = this.passes.get(key);
+    this.presence = material ? Math.min(1, this.presence + 0.05) : 0;
+    const next = material ?? this.passes.get(BARE);
+    if (next) this.sheet.material = next;
+  }
+
   label(slot: number): { x: number; y: number } {
     const drop = this.world.drops[slot];
     if (!drop) return { x: 0, y: 0 };
@@ -245,7 +328,7 @@ export class Stage {
 
   render(moment: Moment): void {
     const { camera, renderer, world } = this;
-    const { uniforms } = this.pass;
+    const { uniforms } = this;
     const { pointer, s, time, beat } = moment;
     camera.position.set(pointer.x * 0.28, pointer.y * 0.18, EYE);
     camera.lookAt(0, 0, 0);
@@ -259,7 +342,7 @@ export class Stage {
     uniforms["uTime"]!.value = time;
     uniforms["uBeat"]!.value = beat;
     uniforms["uTrail"]!.value = span(2.7, 2.95, 3.7, 3.95, s);
-    uniforms["uLogos"]!.value = span(4.02, 4.3, 4.6, 4.74, s);
+    uniforms["uLogos"]!.value = span(4.02, 4.3, 4.52, 4.66, s);
     uniforms["uDay"]!.value = span(4.72, 4.98, 5.66, 5.92, s);
     uniforms["uShade"]!.value = 1 - span(4.55, 4.75, 5.8, 6.0, s);
     (uniforms["uPointer"]!.value as THREE.Vector2).copy(pointer);

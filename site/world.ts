@@ -392,9 +392,9 @@ export class World {
     set(metal, "uTravel", s);
     set(metal, "uBeat", beat);
     set(metal, "uFlood", span(4.62, 5.0, 5.64, 5.98, s));
-    const calm = lerp(0.42, 0.24, span(0.55, 0.95, 5.7, 6.0, s));
+    const calm = lerp(0.62, 0.4, span(0.55, 0.95, 5.7, 6.0, s));
     this.tint(s);
-    set(metal, "uGain", calm * moment.intro + 0.1 * span(1.75, 2.0, 4.5, 4.7, s));
+    set(metal, "uGain", calm + 0.12 * span(1.75, 2.0, 4.5, 4.7, s));
     (metal.uniforms["uPointer"]?.value as THREE.Vector2).copy(pointer);
     this.updateHero(moment);
     this.updateScreen(moment);
@@ -545,9 +545,10 @@ export class World {
       const column = index % 2;
       const row = Math.floor(index / 2);
       if (view.narrow) {
+        const short = ramp(0.47, 0.59, view.w / view.h);
         drop.x = (column ? 0.5 : -0.5) * view.w * 0.5;
-        drop.y = 0.83 - row * 1.08;
-        drop.r = 0.27;
+        drop.y = lerp(0.83, 0.79, short) - row * lerp(1.08, 0.83, short);
+        drop.r = lerp(0.27, 0.205, short);
       } else {
         const angle = (index / 6) * Math.PI * 2 + 0.35;
         drop.x = Math.cos(angle) * 2.2;
