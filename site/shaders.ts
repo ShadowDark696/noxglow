@@ -27,23 +27,20 @@ float hash(vec3 p) {
   return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
 }
 
+vec4 corners(vec3 i) {
+  vec4 x = fract((i.x + vec4(0.0, 1.0, 0.0, 1.0)) * 0.3183099 + 0.1) * 17.0;
+  vec4 y = fract((i.y + vec4(0.0, 0.0, 1.0, 1.0)) * 0.3183099 + 0.1) * 17.0;
+  float z = fract(i.z * 0.3183099 + 0.1) * 17.0;
+  return fract(x * y * z * (x + y + z));
+}
+
 float noise(vec3 p) {
   vec3 i = floor(p);
   vec3 f = fract(p);
   f = f * f * (3.0 - 2.0 * f);
-  return mix(
-    mix(
-      mix(hash(i), hash(i + vec3(1.0, 0.0, 0.0)), f.x),
-      mix(hash(i + vec3(0.0, 1.0, 0.0)), hash(i + vec3(1.0, 1.0, 0.0)), f.x),
-      f.y
-    ),
-    mix(
-      mix(hash(i + vec3(0.0, 0.0, 1.0)), hash(i + vec3(1.0, 0.0, 1.0)), f.x),
-      mix(hash(i + vec3(0.0, 1.0, 1.0)), hash(i + vec3(1.0, 1.0, 1.0)), f.x),
-      f.y
-    ),
-    f.z
-  );
+  vec4 four = mix(corners(i), corners(i + vec3(0.0, 0.0, 1.0)), f.z);
+  vec2 two = mix(four.xy, four.zw, f.y);
+  return mix(two.x, two.y, f.x);
 }
 
 float cloud(vec3 p) {
@@ -303,6 +300,7 @@ uniform float uPhase;
 uniform float uHeat;
 uniform float uThrow;
 uniform float uHalo;
+uniform float uGhost;
 uniform float uDay;
 uniform float uShade;
 uniform float uTrail;
@@ -579,6 +577,10 @@ void main() {
   float across = length(cross(rd, uCenter - uEye)) / uScale;
   color += mix(vec3(0.2, 0.2, 0.9), vec3(1.0, 0.24, 0.06), 0.35 + 0.65 * uHeat)
     * exp(-max(across - 0.8, 0.0) * 1.7) * uHalo * (0.2 + 0.32 * uBeat);
+#if FROM == 0 || TO == 0
+  vec3 disc = (uEye + rd * ((uCenter.z - uEye.z) / rd.z) - uCenter) / uScale;
+  color = mix(color, vec3(0.82, 0.68, 0.64), smoothstep(0.02, -0.02, crescent(disc)) * uGhost * 0.9);
+#endif
   float low = smoothstep(0.62, 0.05, uv.y);
   color *= 1.0 - uShade * low * 0.86;
   color *= 1.0 - uShade * smoothstep(0.86, 1.0, uv.y) * 0.72;

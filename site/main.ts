@@ -130,14 +130,16 @@ function start(stage: Stage, video: HTMLVideoElement): void {
     const step = Math.min((now - before) / 1000, 0.1);
     before = now;
     clock += step * (still ? 0.12 : 1);
-    intro = Math.min(1, intro + step / 2.6);
+    intro = Math.min(1, intro + step / 1.5);
     shown += (progress() - shown) * (still ? 1 : 1 - Math.exp(-step * 7));
     pointer.lerp(wanted, 1 - Math.exp(-step * 4));
     const { beat } = player.read(clock, still);
     const watching = shown > 0.4 && shown < 2.05;
     if (watching && video.paused) void video.play().catch(() => undefined);
     if (!watching && !video.paused) video.pause();
-    stage.render({ s: shown, time: clock + 40, beat, intro, pointer, pixel: 1 }, rest);
+    const moment = { s: shown, time: clock + 40, beat, intro, pointer, pixel: 1 };
+    if (stage.unmeasured) stage.settle({ ...moment, intro: 1 });
+    stage.render(moment, rest);
     markChapter(shown);
     if (shown > 2.6 && shown < 4) {
       const [, name] = DESIGNS[stage.world.front] ?? DESIGNS[0];

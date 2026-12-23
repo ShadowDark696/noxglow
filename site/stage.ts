@@ -22,6 +22,7 @@ const SHELF = "shelf";
 const CELL = 8;
 const BUDGET = 2.3e6;
 const ORDER = [
+  HERO,
   passKey(CRESCENT, FRAME),
   passKey(FRAME, FRAME),
   passKey(FRAME, LENS),
@@ -86,6 +87,7 @@ export class Stage {
   private readonly uniforms: Record<string, THREE.IUniform>;
   private wanted = HERO;
   private presence = 1;
+  private measured = false;
   private readonly drops = Array.from({ length: 6 }, () => new THREE.Vector4());
   private view: View = { w: 9.8, h: 5.5, narrow: false };
   private quality = 1;
@@ -145,6 +147,7 @@ export class Stage {
       uHeat: { value: 0 },
       uThrow: { value: 1 },
       uHalo: { value: 0 },
+      uGhost: { value: 0 },
       uDay: { value: 0 },
       uShade: { value: 0 },
       uTrail: { value: 0 },
@@ -186,12 +189,15 @@ export class Stage {
     this.passes.set(key, material);
   }
 
+  get unmeasured(): boolean {
+    return !this.measured && this.scouts.has(this.wanted);
+  }
+
   async open(): Promise<void> {
     await Promise.all([
       this.renderer.compileAsync(this.world.scene, this.camera),
       this.renderer.compileAsync(this.world.backdrop, this.flat),
       this.ready(BARE),
-      this.ready(HERO),
     ]);
   }
 
@@ -216,7 +222,8 @@ export class Stage {
         await this.ready(key);
       }
     };
-    await Promise.all([work(), work()]);
+    const lanes = navigator.hardwareConcurrency >= 8 ? 3 : 2;
+    await Promise.all(Array.from({ length: lanes }, work));
   }
 
   resize(): void {
@@ -331,6 +338,7 @@ export class Stage {
     uniforms["uHeat"]!.value = lerp(from.heat, to.heat, t) * ramp(0.2, 1, intro);
     uniforms["uThrow"]!.value = lerp(from.reach, to.reach, t);
     uniforms["uHalo"]!.value = lerp(from.halo, to.halo, t) * intro;
+    uniforms["uGhost"]!.value = Math.min(1, uniforms["uHalo"]!.value as number) * (1 - this.presence);
     uniforms["uVisible"]!.value = scale > 0.01 ? this.presence * (1 - ramp(0.45, 0.98, grown)) : 0;
 
     const tilt = new THREE.Euler();
@@ -423,6 +431,7 @@ export class Stage {
   }
 
   settle(moment: Moment): void {
+    this.measured = this.unmeasured;
     const gl = this.renderer.getContext();
     const pixel = new Uint8Array(4);
     const sync = (): void => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
