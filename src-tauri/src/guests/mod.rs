@@ -5,7 +5,7 @@ use crate::events::{self, Event};
 use crate::state::AppState;
 use axum::extract::{DefaultBodyLimit, Query, State};
 use axum::http::header::{
-    CACHE_CONTROL, CONTENT_SECURITY_POLICY, REFERRER_POLICY, X_CONTENT_TYPE_OPTIONS,
+    CACHE_CONTROL, CONTENT_SECURITY_POLICY, CONTENT_TYPE, REFERRER_POLICY, X_CONTENT_TYPE_OPTIONS,
     X_FRAME_OPTIONS,
 };
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
@@ -24,10 +24,14 @@ use tauri::{AppHandle, Manager};
 use tokio::task::JoinHandle;
 
 const PAGE: &str = include_str!("page.html");
+const GLOOCK: &[u8] = include_bytes!("fonts/gloock.woff2");
+const FRANKLIN: &[u8] = include_bytes!("fonts/franklin.woff2");
+const FRANKLIN_BOLD: &[u8] = include_bytes!("fonts/franklin-bold.woff2");
+const KEEP: &str = "public, max-age=31536000, immutable";
 const CLOSED: &str = "<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Noxglow</title></head>\
-<body style=\"margin:0;min-height:100vh;display:grid;place-items:center;background:#08060f;color:#f4f1ff;font-family:system-ui;text-align:center\">\
+<body style=\"margin:0;min-height:100vh;display:grid;place-items:center;background:#050407;color:#f6eee8;font:28px Georgia,serif;text-align:center\">\
 <p>Este link ya no está activo.<br>This link is no longer active.</p></body></html>";
-const POLICY: &str = "default-src 'none'; img-src https: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+const POLICY: &str = "default-src 'none'; img-src https: data:; font-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 const BODY_LIMIT: usize = 2048;
 const WINDOW: Duration = Duration::from_secs(120);
 const SEARCHES_PER_GUEST: usize = 30;
@@ -156,6 +160,12 @@ pub async fn resolve(
 fn router(app: AppHandle) -> Router {
     Router::new()
         .route("/party", get(page))
+        .route("/party/gloock.woff2", get(|| async { font(GLOOCK) }))
+        .route("/party/franklin.woff2", get(|| async { font(FRANKLIN) }))
+        .route(
+            "/party/franklin-bold.woff2",
+            get(|| async { font(FRANKLIN_BOLD) }),
+        )
         .route("/party/state", get(snapshot))
         .route("/party/search", get(search))
         .route("/party/request", post(request))
@@ -172,8 +182,14 @@ async fn harden(mut response: Response) -> Response {
     headers.insert(REFERRER_POLICY, HeaderValue::from_static("no-referrer"));
     headers.insert(X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
     headers.insert(X_FRAME_OPTIONS, HeaderValue::from_static("DENY"));
-    headers.insert(CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    headers
+        .entry(CACHE_CONTROL)
+        .or_insert(HeaderValue::from_static("no-store"));
     response
+}
+
+fn font(bytes: &'static [u8]) -> Response {
+    ([(CONTENT_TYPE, "font/woff2"), (CACHE_CONTROL, KEEP)], bytes).into_response()
 }
 
 fn same(expected: &str, given: &str) -> bool {
@@ -635,6 +651,17 @@ mod tests {
             serde_json::from_str(&body_text(response).await).expect("json");
         assert_eq!(body["ok"], false);
         assert_eq!(body["reason"], "limit");
+    }
+
+    #[tokio::test]
+    async fn guests_download_each_font_once() {
+        for bytes in [GLOOCK, FRANKLIN, FRANKLIN_BOLD] {
+            let response = harden(font(bytes)).await;
+            assert!(bytes.starts_with(b"wOF2"));
+            assert_eq!(response.headers()[CONTENT_TYPE], "font/woff2");
+            assert_eq!(response.headers()[CACHE_CONTROL], KEEP);
+        }
+        assert!(POLICY.contains("font-src 'self'"));
     }
 
     #[tokio::test]
