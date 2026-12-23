@@ -475,7 +475,7 @@ async fn vote(
     queue.promote(&order);
     let items = queue.snapshot();
     drop(queue);
-    events::emit(&app, Event::PartyQueue(items));
+    events::emit(&app, Event::UpNext(items));
     Json(json!({ "ok": true, "counted": true })).into_response()
 }
 
