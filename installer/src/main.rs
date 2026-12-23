@@ -6,6 +6,7 @@ use std::borrow::Cow;
 use std::num::NonZeroU32;
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::time::Duration;
 
 use serde_json::json;
 use tao::dpi::{LogicalSize, PhysicalPosition, PhysicalSize};
@@ -31,12 +32,17 @@ pub enum Signal {
     Ready,
 }
 
+const AUTO_CLOSE: Duration = Duration::from_secs(10);
+
 struct Session {
     window: Rc<Window>,
     webview: WebView,
     proxy: EventLoopProxy<Signal>,
     demo: bool,
     busy: bool,
+    auto: bool,
+    page_asked: bool,
+    unseen: Option<serde_json::Value>,
 }
 
 fn asset(request: Request<Vec<u8>>) -> Response<Cow<'static, [u8]>> {
@@ -124,6 +130,31 @@ impl Session {
             .evaluate_script(&format!("window.noxSetup && window.noxSetup({message})"));
     }
 
+    fn request(&mut self, shortcut: bool) {
+        self.page_asked = true;
+        match self.unseen.take() {
+            Some(outcome) => self.notify(outcome),
+            None => self.start(shortcut),
+        }
+    }
+
+    fn finish(&mut self, outcome: serde_json::Value) {
+        self.busy = false;
+        if self.page_asked {
+            self.notify(outcome);
+        } else {
+            self.unseen = Some(outcome);
+        }
+    }
+
+    fn close_later(&self) {
+        let proxy = self.proxy.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(AUTO_CLOSE);
+            let _ = proxy.send_event(Signal::Command("close".into()));
+        });
+    }
+
     fn start(&mut self, shortcut: bool) {
         if self.busy {
             return;
@@ -143,8 +174,8 @@ impl Session {
             }
             "minimize" => self.window.set_minimized(true),
             "close" if !self.busy => *control_flow = ControlFlow::Exit,
-            "install" => self.start(true),
-            "install-no-shortcut" => self.start(false),
+            "install" => self.request(true),
+            "install-no-shortcut" => self.request(false),
             "launch" => {
                 if !self.demo {
                     install::launch();
@@ -164,12 +195,17 @@ impl Session {
                 self.notify(json!({ "kind": "progress", "value": value, "stage": stage }));
             }
             Signal::Done => {
-                self.busy = false;
-                self.notify(json!({ "kind": "done" }));
+                self.finish(json!({ "kind": "done" }));
+                if self.auto {
+                    self.close_later();
+                }
             }
             Signal::Failed(reason) => {
-                self.busy = false;
-                self.notify(json!({ "kind": "failed", "reason": reason }));
+                if self.auto && !self.page_asked {
+                    install::launch();
+                    self.close_later();
+                }
+                self.finish(json!({ "kind": "failed", "reason": reason }));
             }
             Signal::Ready => {
                 self.window.set_visible(true);
@@ -241,7 +277,13 @@ fn main() {
         proxy,
         demo,
         busy: false,
+        auto,
+        page_asked: false,
+        unseen: None,
     };
+    if auto {
+        session.start(true);
+    }
     event_loop.run(move |event, _, control_flow| {
         *control_flow = ControlFlow::Wait;
         match event {
