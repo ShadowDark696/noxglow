@@ -1,14 +1,11 @@
-Noxglow 0.1.14: the glass finally bends.
+Noxglow 0.1.15: one song at a time.
 
 ## Fixed
 
-- Windows: glass panels now bend what is behind them at the edges. Before, they shifted the whole background and could show it twice.
-- Dial, Spotlight and Vision: a big album library no longer pushes the player over the clock. The list scrolls instead.
-- Party link: when you close it, your friends' page says so.
-
-## Changed
-
-- Party link: the page your friends open has a new design.
+- Going from a song on your PC to one on YouTube Music (or back) no longer leaves both playing at once.
+- When a song on your PC ends and the next request is on YouTube Music, the queue keeps going. This needs the browser extension.
+- Party link: the app only says "Live" once the link really opens, and you can cancel while it waits.
+- The welcome tour is readable over busy layouts.
 
 ## Installing on Windows
 
