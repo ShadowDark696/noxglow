@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import {
   CARD_FRAGMENT,
+  COPY_FRAGMENT,
   DUST_FRAGMENT,
   DUST_VERTEX,
   HALO_FRAGMENT,
@@ -33,6 +34,8 @@ const FONT = 256;
 
 const tone = (r: number, g: number, b: number): THREE.Vector3 => new THREE.Vector3(r, g, b);
 const EMBER = [tone(0.95, 0.17, 0.035), tone(0.09, 0.11, 0.62)] as const;
+const STEEL = tone(1, 1, 1);
+const NIGHT = tone(0.1, 0.13, 0.42);
 const PALETTE = [
   EMBER,
   EMBER,
@@ -145,6 +148,7 @@ function vector(material: THREE.ShaderMaterial, name: string): THREE.Vector4 {
 
 export class World {
   readonly scene = new THREE.Scene();
+  readonly backdrop = new THREE.Scene();
   readonly screenBox = new THREE.Vector2(5.9, 3.32);
   readonly screenAt = new THREE.Vector3();
   readonly moon: Spot = { x: 0, y: 0, z: 0, r: 0.6 };
@@ -173,6 +177,7 @@ export class World {
 
   constructor(
     readonly video: HTMLVideoElement,
+    wall: THREE.Texture,
     light: boolean,
   ) {
     const loader = new THREE.TextureLoader();
@@ -197,14 +202,27 @@ export class World {
         uBeat: { value: 0 },
         uWarm: { value: new THREE.Vector3(0.95, 0.17, 0.035) },
         uCool: { value: new THREE.Vector3(0.09, 0.11, 0.62) },
+        uSteel: { value: new THREE.Vector3(1, 1, 1) },
         uFloodTone: { value: new THREE.Vector3(0.93, 0.13, 0.022) },
         uPointer: { value: new THREE.Vector2() },
       },
     });
     const sky = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.metal);
     sky.frustumCulled = false;
-    sky.renderOrder = -10;
-    this.scene.add(sky);
+    this.backdrop.add(sky);
+    const plate = new THREE.Mesh(
+      sky.geometry,
+      new THREE.ShaderMaterial({
+        vertexShader: SCREEN_VERTEX,
+        fragmentShader: COPY_FRAGMENT,
+        depthTest: false,
+        depthWrite: false,
+        uniforms: { uMap: { value: wall } },
+      }),
+    );
+    plate.frustumCulled = false;
+    plate.renderOrder = -10;
+    this.scene.add(plate);
 
     const serif = `${FONT}px Gloock`;
     for (const [order, text] of [..."Nxglow"].entries()) {
@@ -394,6 +412,11 @@ export class World {
     set(metal, "uFlood", span(4.62, 5.0, 5.64, 5.98, s));
     const calm = lerp(0.62, 0.4, span(0.55, 0.95, 5.7, 6.0, s));
     this.tint(s);
+    (metal.uniforms["uSteel"]?.value as THREE.Vector3).lerpVectors(
+      STEEL,
+      NIGHT,
+      span(3.66, 3.96, 4.7, 4.95, s),
+    );
     set(metal, "uGain", calm + 0.12 * span(1.75, 2.0, 4.5, 4.7, s));
     (metal.uniforms["uPointer"]?.value as THREE.Vector2).copy(pointer);
     this.updateHero(moment);
@@ -550,10 +573,10 @@ export class World {
         drop.y = lerp(0.83, 0.79, short) - row * lerp(1.08, 0.83, short);
         drop.r = lerp(0.27, 0.205, short);
       } else {
-        const angle = (index / 6) * Math.PI * 2 + 0.35;
+        const angle = ((index + 0.5) / 6) * Math.PI * 2;
         drop.x = Math.cos(angle) * 2.2;
-        drop.y = Math.sin(angle) * 1.32 + 0.1;
-        drop.r = 0.48;
+        drop.y = Math.sin(angle) * 1.52 + 0.12;
+        drop.r = 0.45;
       }
       drop.x += Math.sin(time * 0.5 + index * 1.7) * 0.06;
       drop.y += Math.cos(time * 0.42 + index * 2.1) * 0.07;

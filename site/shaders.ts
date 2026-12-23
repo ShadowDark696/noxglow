@@ -83,6 +83,7 @@ uniform float uBeat;
 uniform vec3 uWarm;
 uniform vec3 uCool;
 uniform vec3 uFloodTone;
+uniform vec3 uSteel;
 uniform vec2 uPointer;
 ${METAL}
 float field(vec2 p) {
@@ -97,8 +98,8 @@ float box(vec2 p, vec2 c, vec2 s, float b) {
 vec3 room(vec3 d) {
   vec2 q = d.xy / (1.0 + abs(d.z)) - uPointer * 0.09;
   vec3 c = vec3(0.0015, 0.0018, 0.003);
-  c += vec3(1.0, 0.98, 0.95) * box(q, vec2(-0.34, 0.42), vec2(0.05, 0.34), 0.09) * 1.5;
-  c += vec3(1.0, 0.97, 0.93) * box(q, vec2(0.42, 0.5), vec2(0.22, 0.022), 0.05) * 1.1;
+  c += uSteel * vec3(1.0, 0.98, 0.95) * box(q, vec2(-0.34, 0.42), vec2(0.05, 0.34), 0.09) * 1.5;
+  c += uSteel * vec3(1.0, 0.97, 0.93) * box(q, vec2(0.42, 0.5), vec2(0.22, 0.022), 0.05) * 1.1;
   c += uWarm * box(q, vec2(0.46, -0.3), vec2(0.15, 0.2), 0.26) * 1.9;
   c += uCool * box(q, vec2(-0.52, -0.36), vec2(0.2, 0.12), 0.28) * 1.5;
   return c;
@@ -261,12 +262,13 @@ void main() {
   at += burst * vec3(sin(position.y * 3.0 + aSeed.x * 6.0), cos(position.x * 3.0 + aSeed.y * 6.0), aSeed.z * 2.4) * 0.55;
   vec4 view = modelViewMatrix * vec4(at, 1.0);
   gl_Position = projectionMatrix * view;
-  float big = mix(1.0, 0.7 + 2.2 * pow(aSeed.z, 9.0), go);
+  float big = mix(1.0, 0.66 + 1.0 * pow(aSeed.z, 14.0), go);
   gl_PointSize = max(uSize * big * uPixel / -view.z, 1.0);
-  vec3 core = vec3(1.0, 0.62, 0.32) * exp(-r * 1.7) * 1.6;
-  vec3 dye = mix(vec3(1.0, 0.24, 0.05), vec3(0.1, 0.2, 1.0), smoothstep(0.5, 2.2, r + wander * 0.4));
-  dye = mix(dye, vec3(0.75, 0.85, 1.0), step(0.93, aSeed.z));
-  vTone = mix(art, art * 0.7 + dye * (0.35 + 0.65 * exp(-wander * wander * 5.0)) + core, go) * (1.0 + 0.7 * uBeat * go);
+  vec3 core = vec3(1.0, 0.46, 0.13) * exp(-r * 1.35) * 4.6;
+  vec3 dye = mix(vec3(1.0, 0.2, 0.04), vec3(1.0, 0.03, 0.3), smoothstep(0.35, 1.0, r + wander * 0.3));
+  dye = mix(dye, vec3(0.05, 0.16, 1.0), smoothstep(0.9, 1.9, r + wander * 0.5));
+  dye = mix(dye, vec3(0.6, 0.78, 1.0), step(0.965, aSeed.z));
+  vTone = mix(art, art * 0.12 + dye * (0.35 + 3.1 * exp(-wander * wander * 7.0)) + core, go) * (1.0 + 0.7 * uBeat * go);
   vFade = mix(1.0, 0.62, go);
 }
 `;
@@ -304,7 +306,8 @@ uniform float uHalo;
 uniform float uDay;
 uniform float uShade;
 uniform float uTrail;
-uniform sampler2D uMarks;
+uniform sampler2D uHead;
+uniform sampler2D uBadges;
 uniform float uLogos;
 uniform float uVisible;
 uniform vec2 uBox;
@@ -358,69 +361,10 @@ float column(vec3 q) {
   return (length(q.xz) - r) * 0.78;
 }
 
-vec3 pose(vec3 q, int slot) {
-  vec3 p = (q - uDrops[slot].xyz) / (uDrops[slot].w * 1.5);
-  float a = sin(uTime * 0.6 + float(slot) * 1.9) * 0.55 + uPointer.x * 0.5;
-  float b = sin(uTime * 0.47 + float(slot) * 2.7) * 0.2 - uPointer.y * 0.35;
-  float ca = cos(a);
-  float sa = sin(a);
-  float cb = cos(b);
-  float sb = sin(b);
-  p = vec3(ca * p.x - sa * p.z, p.y, sa * p.x + ca * p.z);
-  return vec3(p.x, cb * p.y - sb * p.z, sb * p.y + cb * p.z);
-}
-
-vec2 sheet(int slot, vec2 p) {
-  p = clamp(p, -0.985, 0.985);
-  vec2 cell = vec2(float(slot % 3), float(slot / 3));
-  return textureLod(uMarks, (cell + vec2(0.5 + p.x * 0.5, 0.5 - p.y * 0.5)) / vec2(3.0, 2.0), 0.0).rg;
-}
-
-float sculpt(vec3 p, int slot) {
-  vec2 s = sheet(slot, p.xy);
-  float base = s.x + length(max(abs(p.xy) - 0.985, 0.0));
-  bool thin = slot == 4;
-  float dome = (thin ? 0.09 : slot == 3 ? 0.1 : 0.15) * (1.0 - exp(min(base, 0.0) * (thin ? 16.0 : slot == 3 ? 13.0 : 5.0)));
-  float half_ = 0.085 + dome;
-  float body = smax(base, abs(p.z) - half_, thin ? 0.07 : 0.13);
-  if (slot == 0) return smax(body, 0.012 - s.y, 0.07);
-  if (slot == 1 || slot == 2 || slot == 5) return smin(body, smax(s.y, abs(p.z - half_) - 0.055, 0.06), 0.012);
-  return body;
-}
-
-ivec2 nearest(vec3 q) {
-  int slot = 0;
-  float best = 99.0;
-  for (int i = 0; i < 6; i++) {
-    float d = length(q - uDrops[i].xyz) - uDrops[i].w;
-    if (d < best) {
-      best = d;
-      slot = i;
-    }
-  }
-  return ivec2(slot, 0);
-}
-
 float drops(vec3 q) {
   float d = 9.0;
-  float near = 9.0;
-  int slot = 0;
-  for (int i = ZERO; i < 6; i++) {
-    float each = length(q - uDrops[i].xyz) - uDrops[i].w;
-    d = smin(d, each, 0.3 - 0.29 * uLogos);
-    if (each < near) {
-      near = each;
-      slot = i;
-    }
-  }
-#if LOGOS
-  if (uLogos < 0.001) return d;
-  float room = uDrops[slot].w * 0.75;
-  if (near > room + 0.06) return mix(d, near - room, uLogos);
-  return mix(d, sculpt(pose(q, slot), slot) * uDrops[slot].w * 1.5 * 0.7, uLogos);
-#else
+  for (int i = ZERO; i < 6; i++) d = smin(d, length(q - uDrops[i].xyz) - uDrops[i].w, 0.3 - 0.29 * uLogos);
   return d;
-#endif
 }
 
 float ring(vec3 q) {
@@ -450,11 +394,10 @@ float map(vec3 p) {
 }
 
 vec3 slope(vec3 p) {
-  float reach = 0.003 + 0.008 * uLogos;
   vec3 sum = vec3(0.0);
   for (int i = ZERO; i < 4; i++) {
     vec3 e = 2.0 * vec3(float(((i + 3) >> 1) & 1), float((i >> 1) & 1), float(i & 1)) - 1.0;
-    sum += e * map(p + e * reach);
+    sum += e * map(p + e * 0.003);
   }
   return normalize(sum);
 }
@@ -484,33 +427,30 @@ vec2 fold(vec2 uv) {
 }
 
 vec3 world(vec2 uv, float lod) {
-  return textureLod(uWorld, fold(uv), lod).rgb;
+  vec3 color = textureLod(uWorld, fold(uv), lod).rgb;
+#if BADGES
+  vec4 badge = textureLod(uBadges, fold(uv), lod);
+  color = color * (1.0 - badge.a) + badge.rgb;
+#endif
+  return color;
 }
 
-vec3 dye(int slot, vec3 p) {
-  if (slot == 0) return vec3(0.008, 0.66, 0.1);
-  if (slot == 1) return mix(vec3(0.93, 0.012, 0.045), vec3(0.98, 0.13, 0.2), smoothstep(-0.7, 0.7, p.y));
-  if (slot == 2) return vec3(0.98, 0.004, 0.008);
-  if (slot == 3) return vec3(1.0, 0.1, 0.002);
-  if (slot == 4) return vec3(0.02, 0.62, 0.7);
-  return vec3(0.86, 0.72, 0.62);
-}
-
-vec3 stain(vec3 seen, vec3 at, vec3 n, float facing, float span) {
-  vec3 q = uSpin * (at - uCenter) / uScale;
-  int slot = nearest(q).x;
-  vec3 p = pose(q, slot);
-  vec3 tint = dye(slot, p);
-  float top = 0.0;
-  if (slot == 1 || slot == 2 || slot == 5) top = smoothstep(0.03, 0.0, sheet(slot, p.xy).y) * step(0.0, p.z);
-  float sky = smoothstep(-0.9, 0.9, n.y + n.x * -0.35);
-  float edge = pow(1.0 - facing, 1.4);
-  float core = 1.0 - exp(-span * 4.5);
-  vec3 through = seen * mix(vec3(1.0), tint * 1.7 + 0.04, core);
-  vec3 light = tint * (0.2 + 0.34 * sky + 0.9 * edge + 0.22 * uBeat) + tint * tint * 0.25;
-  vec3 color = through * 1.1 + light * (0.42 + 0.62 * core);
-  vec3 milk = (slot == 5 ? vec3(1.0, 0.2, 0.04) : vec3(0.98, 0.93, 0.92)) * (0.42 + 0.5 * sky) + seen * 0.25;
-  return mix(color, milk, top);
+float scout(vec3 rd) {
+  vec3 oc = uEye - uCenter;
+  float b = dot(oc, rd);
+  float wide = uBound + 0.12;
+  float disc = b * b - dot(oc, oc) + wide * wide;
+  if (disc < 0.0) return -1.0;
+  float end = -b + sqrt(disc);
+  float t = max(-b - sqrt(disc), 0.02);
+  float cone = 8.4 * 0.62 / uSize.y;
+  for (int i = ZERO; i < 72; i++) {
+    float d = map(uEye + rd * t);
+    if (d < cone * t) return t;
+    t += (d - cone * t * 0.5) * 0.94;
+    if (t > end) return -1.0;
+  }
+  return t;
 }
 
 vec4 glass(vec2 uv, vec3 rd) {
@@ -521,6 +461,9 @@ vec4 glass(vec2 uv, vec3 rd) {
   float end = -b + sqrt(disc);
   float t = max(-b - sqrt(disc), 0.02);
   if (end < 0.0) return vec4(0.0);
+  float head = texelFetch(uHead, ivec2(gl_FragCoord.xy) / CELL, 0).r;
+  if (head < 0.0) return vec4(0.0);
+  t = max(t, head - 0.02);
   float z = textureLod(uDepth, uv, 0.0).r;
   if (z < 0.99999) {
     vec4 solidAt = uUnproject * vec4(uv * 2.0 - 1.0, z * 2.0 - 1.0, 1.0);
@@ -530,7 +473,7 @@ vec4 glass(vec2 uv, vec3 rd) {
   float near = 9.0;
   float closest = t;
   float hit = 0.0;
-  for (int i = ZERO; i < 76; i++) {
+  for (int i = ZERO; i < 44; i++) {
     float d = map(uEye + rd * t);
     float cone = d / (t * pixel);
     if (cone < near) {
@@ -597,16 +540,12 @@ vec4 glass(vec2 uv, vec3 rd) {
   color *= 1.0 - clamp(veil, 0.0, 0.92) * smoothstep(0.0, 0.4, uHeat);
   color += fire;
 
-#if LOGOS
-  color = mix(color, stain(seen, at, n, facing, span), uLogos);
-#endif
-
   vec3 bounce = reflect(rd, n);
   float rim = pow(1.0 - facing, 3.0);
   color += world(place(at + bounce * 2.5), 3.5) * (0.06 + 0.7 * rim);
-  color += studio(bounce) * (0.22 + 0.8 * rim) * (1.0 - 0.45 * uLogos);
+  color += studio(bounce) * (0.22 + 0.8 * rim);
   color += studio(outward) * 0.12;
-  color += spectrum(facing * 1.9 + n.x * 0.55 + n.y * 0.3 + uTime * 0.015) * pow(1.0 - facing, 2.3) * mix(0.5, 0.3, uDay) * (1.0 - 0.6 * uLogos);
+  color += spectrum(facing * 1.9 + n.x * 0.55 + n.y * 0.3 + uTime * 0.015) * pow(1.0 - facing, 2.3) * mix(0.5, 0.3, uDay);
   color = mix(color, color * (0.12 + 0.88 * smoothstep(0.0, 0.62, facing)) + studio(bounce) * 0.5, uDay);
   return vec4(color, cover * uVisible);
 }
@@ -623,6 +562,12 @@ vec3 bloom(vec2 uv) {
   return sum * 0.25;
 }
 
+#if COARSE
+void main() {
+  vec4 far = uUnproject * vec4(gl_FragCoord.xy * float(CELL) / uSize * 2.0 - 1.0, 1.0, 1.0);
+  gl_FragColor = vec4(uVisible < 0.01 ? -1.0 : scout(normalize(far.xyz / far.w - uEye)), 0.0, 0.0, 1.0);
+}
+#else
 void main() {
   vec2 uv = vUv;
   vec4 far = uUnproject * vec4(uv * 2.0 - 1.0, 1.0, 1.0);
@@ -642,8 +587,13 @@ void main() {
     color *= 1.0 - 0.5 * uDay * smoothstep(0.3 * uScale, -0.2 * uScale, map(floorAt));
   }
 #endif
+#if BADGES
+  vec4 aura = textureLod(uBadges, uv, uLods + 0.6) * 0.6 + textureLod(uBadges, uv, uLods + 1.8) * 0.4;
+  color = color * (1.0 - 0.72 * aura.a) + aura.rgb * aura.rgb * 0.5;
+#endif
+  vec4 body = vec4(0.0);
 #if GLASS
-  vec4 body = glass(uv, rd);
+  body = glass(uv, rd);
   body.rgb *= 1.0 - uTrail * low * 0.9;
   color = mix(color, body.rgb, body.a);
 #endif
@@ -651,10 +601,135 @@ void main() {
   color *= mix((1.0 - exp(-peak * 1.55)) / peak, min(1.0, 1.0 / peak), uDay);
   float grey = dot(color, vec3(0.2126, 0.7152, 0.0722));
   color = max(mix(vec3(grey), color, 1.3 - 0.3 * uDay), 0.0);
+#if BADGES
+  vec4 badge = texture2D(uBadges, uv) * (1.0 - body.a);
+  color = color * (1.0 - badge.a) + badge.rgb;
+#endif
   vec2 v = uv - 0.5;
   color *= 1.0 - dot(v, v) * mix(0.75, 0.12, uDay);
   color = pow(color, vec3(0.4545));
   color += (hash(vec3(gl_FragCoord.xy, fract(uTime))) - 0.5) / 110.0;
+  gl_FragColor = vec4(color, 1.0);
+}
+#endif
+`;
+
+export const COPY_FRAGMENT = `
+varying vec2 vUv;
+uniform sampler2D uMap;
+void main() {
+  gl_FragColor = vec4(texture2D(uMap, vUv).rgb, 1.0);
+}
+`;
+
+export const BADGE_VERTEX = `
+varying vec3 vAt;
+varying vec3 vSpot;
+varying vec3 vNormal2;
+varying vec3 vLeft;
+varying vec3 vUp;
+varying vec3 vOut;
+void main() {
+  vSpot = position;
+  vec4 at = modelMatrix * vec4(position, 1.0);
+  vAt = at.xyz;
+  vec3 bent = normalize(normal + vec3(position.xy * 0.3 * step(0.98, normal.z), 0.0));
+  mat3 turn = mat3(modelMatrix);
+  vNormal2 = turn * bent;
+  vLeft = normalize(turn[0]);
+  vUp = normalize(turn[1]);
+  vOut = normalize(turn[2]);
+  gl_Position = projectionMatrix * viewMatrix * at;
+}
+`;
+
+export const BADGE_FRAGMENT = `
+varying vec3 vAt;
+varying vec3 vSpot;
+varying vec3 vNormal2;
+varying vec3 vLeft;
+varying vec3 vUp;
+varying vec3 vOut;
+uniform sampler2D uWorld;
+uniform sampler2D uMarks;
+uniform mat4 uProject;
+uniform vec3 uEye;
+uniform vec2 uPointer;
+uniform float uBeat;
+uniform vec3 uGlow;
+uniform vec3 uTint;
+uniform vec3 uDeep;
+uniform vec3 uInk;
+uniform float uClear;
+uniform float uHalf;
+uniform int uSlot;
+
+vec2 sheet(vec2 p) {
+  p = clamp(p * 0.8, -0.985, 0.985);
+  vec2 cell = vec2(float(uSlot % 3), float(uSlot / 3));
+  return textureLod(uMarks, (cell + vec2(0.5 + p.x * 0.5, 0.5 - p.y * 0.5)) / vec2(3.0, 2.0), 0.0).rg * 1.25;
+}
+
+vec2 place(vec3 p) {
+  vec4 q = uProject * vec4(p, 1.0);
+  return clamp(q.xy / max(q.w, 0.2) * 0.5 + 0.5, 0.0, 1.0);
+}
+
+float slab(vec2 q, vec2 middle, vec2 size, float blur) {
+  vec2 d = abs(q - middle) - size;
+  return 1.0 - smoothstep(-blur, blur, max(d.x, d.y));
+}
+
+vec3 studio(vec3 d) {
+  vec2 q = d.xy / (1.0 + max(d.z, -0.6)) - uPointer * 0.12;
+  vec3 light = vec3(0.05, 0.06, 0.1) * smoothstep(-0.6, 0.9, q.y);
+  light += vec3(1.0, 0.98, 0.95) * slab(q, vec2(-0.34, 0.56), vec2(0.3, 0.1), 0.03) * 4.2;
+  light += vec3(0.8, 0.88, 1.0) * slab(q, vec2(0.66, 0.1), vec2(0.045, 0.42), 0.03) * 3.4;
+  light += vec3(1.0, 0.72, 0.5) * slab(q, vec2(-0.1, -0.78), vec2(0.42, 0.05), 0.06) * 1.6;
+  return light;
+}
+
+void main() {
+  vec3 n = normalize(vNormal2);
+  vec3 ray = normalize(vAt - uEye);
+  float facing = clamp(-dot(n, ray), 0.0, 1.0);
+  float gleam = 0.045 + 0.955 * pow(1.0 - facing, 5.0);
+  vec3 bounce = reflect(ray, n);
+  vec3 mirror = studio(bounce) + textureLod(uWorld, place(vAt + bounce * 2.0), 3.0).rgb;
+  vec3 sun = normalize(vec3(-0.42, 0.72, 0.56));
+  float lit = dot(n, sun);
+#if INLAY
+  float wrap = smoothstep(-0.55, 0.95, lit);
+  vec3 color = uInk * mix(0.5, 1.12, wrap);
+  color = mix(color, uTint * (0.35 + 0.5 * wrap), 0.42 * pow(1.0 - facing, 1.5));
+  color += mirror * gleam * 0.8;
+#else
+  mat3 turn = mat3(vLeft, vUp, vOut);
+  vec3 inward = refract(ray, n, 1.0 / 1.46);
+  vec3 way = inward * turn;
+  float run = (vSpot.z + uHalf) / max(-way.z, 0.25);
+  vec2 back = vSpot.xy + way.xy * run;
+  vec2 far = sheet(back);
+  vec2 near = sheet(vSpot.xy);
+  float wall = exp(min(far.x, 0.0) * 13.0);
+  float seam = smoothstep(0.045, 0.0, abs(far.x + 0.1));
+  float sink = smoothstep(-0.75, 0.95, dot(back, vec2(0.45, -0.72)));
+  float front = smoothstep(0.96, 0.999, dot(n, vOut) + 0.02);
+  float shade = smoothstep(-0.02, 0.17, sheet(vSpot.xy - vec2(0.05, -0.075)).y);
+  float ghost = smoothstep(-0.03, 0.12, sheet(back - vec2(0.03, -0.05)).y);
+  vec3 color = mix(uDeep, uTint, 0.1 + 0.9 * sink);
+  color += uTint * wall * 0.5 + uGlow * uTint * seam * 0.55;
+  color += uGlow * uTint * sink * sink * 0.7 * (0.8 + 0.6 * uBeat);
+  color *= mix(1.0, mix(0.42, 1.0, shade), front) * mix(0.72, 1.0, ghost);
+  vec3 seen = textureLod(uWorld, place(vAt + inward * 0.9), 2.4).rgb;
+  color += seen * mix(uTint, vec3(1.0), uClear) * mix(0.45, 0.95, max(wall, uClear));
+  float lip = pow(1.0 - facing, 2.0);
+  color += uGlow * uTint * lip * (0.25 + 0.75 * smoothstep(-0.4, 0.8, lit));
+  color += mirror * gleam;
+#endif
+  float peak = max(color.r, max(color.g, color.b)) + 0.0001;
+  float held = peak < 0.7 ? peak : 0.7 + 0.3 * (1.0 - exp(-(peak - 0.7) / 0.3));
+  color = mix(color * held / peak, vec3(held), smoothstep(1.0, 3.0, peak) * 0.6);
   gl_FragColor = vec4(color, 1.0);
 }
 `;

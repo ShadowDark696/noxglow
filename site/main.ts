@@ -103,8 +103,18 @@ function start(stage: Stage, video: HTMLVideoElement): void {
   let intro = still || shown > 0.3 ? 1 : 0;
   let before = performance.now();
   let request = 0;
+  let skipped = 0;
+  let last = 0;
+  let beatGap = 16.7;
 
   const draw = (now: number): void => {
+    request = requestAnimationFrame(draw);
+    const gap = now - last;
+    last = now;
+    if (gap > 2 && gap < 40) beatGap += (gap - beatGap) * 0.05;
+    skipped += 1;
+    if (skipped < Math.max(1, Math.floor(17.2 / beatGap))) return;
+    skipped = 0;
     const step = Math.min((now - before) / 1000, 0.1);
     before = now;
     clock += step * (still ? 0.12 : 1);
@@ -142,7 +152,6 @@ function start(stage: Stage, video: HTMLVideoElement): void {
         label.style.opacity = String(span(4.0, 4.1, 4.54, 4.62, shown));
       }
     }
-    request = requestAnimationFrame(draw);
   };
 
   addEventListener(
@@ -153,6 +162,7 @@ function start(stage: Stage, video: HTMLVideoElement): void {
     },
     { passive: true },
   );
+  stage.settle({ s: shown, time: 40, beat: 0, intro: 1, pointer, pixel: 1 });
   let width = 0;
   let height = 0;
   new ResizeObserver(([entry]) => {

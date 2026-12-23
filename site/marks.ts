@@ -2,10 +2,9 @@ import marks from "./marks.json";
 
 type Pen = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
-export const SIDE = 320;
+export const SIDE = 128;
 const FILL = 0.8;
 const FAR = 1e20;
-const SOLID = new Set(["soundcloud", "amazonmusic"]);
 
 function sweep(grid: Float64Array, start: number, stride: number, length: number): void {
   const line = new Float64Array(length);
@@ -53,7 +52,7 @@ function distance(cover: Float32Array): Float32Array {
 
 function soften(field: Float32Array): Float32Array {
   let now = field;
-  for (const stride of [1, SIDE, 1, SIDE, 1, SIDE, 1, SIDE]) {
+  for (const stride of [1, SIDE, 1, SIDE]) {
     const before = now;
     now = before.map(
       (value, i) => value * 0.5 + (before[i - stride] ?? value) * 0.25 + (before[i + stride] ?? value) * 0.25,
@@ -62,8 +61,8 @@ function soften(field: Float32Array): Float32Array {
   return now;
 }
 
-function paint(pen: Pen, path: string): Float32Array {
-  const scale = (SIDE * FILL) / 24;
+function paint(pen: Pen, path: string, fit = 1): Float32Array {
+  const scale = (SIDE * FILL * fit) / 24;
   pen.setTransform(1, 0, 0, 1, 0, 0);
   pen.clearRect(0, 0, SIDE, SIDE);
   pen.setTransform(scale, 0, 0, scale, (SIDE - 24 * scale) / 2, (SIDE - 24 * scale) / 2);
@@ -108,10 +107,12 @@ export function measureMarks(): Float32Array<ArrayBuffer> {
   const pen = board();
   const wide = SIDE * 3;
   const data = new Float32Array(wide * SIDE * 2 * 2);
-  for (const [slot, { name, path, cut }] of marks.entries()) {
-    const drawn = paint(pen, path);
-    const base = SOLID.has(name) ? drawn : fillHoles(drawn);
-    const emblem = cut ? paint(pen, cut) : base.map((a, i) => Math.max(0, a - (drawn[i] ?? 0)));
+  const tile = fillHoles(paint(pen, marks[1]?.path ?? ""));
+  for (const [slot, { path, cut, fit }] of marks.entries()) {
+    const drawn = paint(pen, path, fit);
+    const base = fit ? tile : fillHoles(drawn);
+    const carved = base.map((a, i) => Math.max(0, a - (drawn[i] ?? 0)));
+    const emblem = cut ? paint(pen, cut) : fit ? drawn : carved;
     const body = soften(distance(base));
     const detail = soften(distance(emblem));
     const left = (slot % 3) * SIDE;
