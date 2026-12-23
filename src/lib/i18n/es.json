@@ -65,6 +65,8 @@
   "extensionNoBrowser": "Abre Chrome, Edge, Brave, Vivaldi u Opera una vez para que Noxglow lo encuentre.",
   "openExtensionFolder": "Abrir carpeta de la extensión",
   "updates": "Actualizaciones",
+  "autoUpdate": "Actualizarse sola",
+  "autoUpdateHint": "Al abrir Noxglow, instala la versión nueva y se reinicia. Si hay música sonando, espera.",
   "checkUpdates": "Buscar actualizaciones",
   "updateChecking": "Buscando...",
   "working": "Trabajando...",

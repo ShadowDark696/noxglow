@@ -1,5 +1,6 @@
 pub mod art;
 pub mod audio;
+mod auto_update;
 pub mod commands;
 pub mod contract;
 #[cfg(windows)]
@@ -91,6 +92,7 @@ pub fn run() {
             crate::media::browser_bridge::spawn(app.handle().clone());
             crate::hotkeys::install(app.handle())?;
             crate::single::handle_startup(app.handle());
+            crate::auto_update::spawn(app.handle().clone());
             tracing::info!("noxglow backend ready");
             tracing::info!(
                 elapsed_ms = started_at.elapsed().as_millis(),
