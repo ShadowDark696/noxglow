@@ -60,7 +60,7 @@
     z-index: 60;
     display: grid;
     place-items: center;
-    background: rgba(0, 0, 0, 0.35);
+    background: rgba(0, 0, 0, 0.5);
     animation: fade 400ms ease;
   }
 
@@ -70,11 +70,25 @@
   }
 
   .body {
+    position: relative;
     display: grid;
     gap: 14px;
     padding: 30px 30px 22px;
     color: #fff;
     text-align: center;
+  }
+
+  .body::before {
+    content: "";
+    position: absolute;
+    inset: 16px;
+    border-radius: 24px;
+    background: rgba(9, 9, 14, 0.78);
+    filter: blur(12px);
+  }
+
+  .body > :global(*) {
+    position: relative;
   }
 
   h2 {
