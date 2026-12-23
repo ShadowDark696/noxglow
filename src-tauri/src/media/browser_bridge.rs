@@ -27,6 +27,28 @@ static LATEST_SENT: AtomicI64 = AtomicI64::new(0);
 static LAST_TRACK: std::sync::Mutex<Option<(crate::contract::SourceId, String)>> =
     std::sync::Mutex::new(None);
 
+const LOCAL_GRACE_MS: i64 = 3000;
+static LOCAL_SINCE: AtomicI64 = AtomicI64::new(0);
+
+pub fn yield_to_local(state: &AppState) {
+    let current = state.now_playing();
+    let is_browser = current
+        .track
+        .as_ref()
+        .is_some_and(|track| track.source.is_browser());
+    if !is_browser || !current.is_playing || !is_connected() {
+        return;
+    }
+    LOCAL_SINCE.store(now_ms(), Ordering::SeqCst);
+    if let Err(error) = send_command(state, "pause") {
+        tracing::warn!(%error, "browser did not pause for the local song");
+    }
+}
+
+fn local_keeps_the_screen(is_playing_here: bool, plays_there: bool, since_ms: i64) -> bool {
+    is_playing_here && (!plays_there || (0..LOCAL_GRACE_MS).contains(&since_ms))
+}
+
 pub fn is_connected() -> bool {
     CONNECTED.load(Ordering::SeqCst) > 0
 }
@@ -228,6 +250,11 @@ fn publish(app: &AppHandle, state: &AppState, mut track: Track, payload: &Inboun
     let playing = payload.playing.unwrap_or(false);
     let position_ms = payload.position_ms.unwrap_or(0);
     let previous = state.now_playing();
+    let is_playing_here = previous.is_playing && state.local_active.load(Ordering::SeqCst);
+    let since_ms = now_ms() - LOCAL_SINCE.load(Ordering::SeqCst);
+    if local_keeps_the_screen(is_playing_here, playing, since_ms) {
+        return;
+    }
     let differs = previous
         .track
         .as_ref()
@@ -256,9 +283,11 @@ fn publish(app: &AppHandle, state: &AppState, mut track: Track, payload: &Inboun
     {
         track.artwork_url = previous.track.and_then(|active| active.artwork_url);
     }
-    state
-        .local_active
-        .store(false, std::sync::atomic::Ordering::SeqCst);
+    if state.local_active.swap(false, Ordering::SeqCst) {
+        if let Err(error) = state.local_player.pause() {
+            tracing::warn!(%error, "local playback did not pause");
+        }
+    }
     let track_id = track.id.clone();
     let is_ending = playing && track.duration_ms > 0 && position_ms + 3000 >= track.duration_ms;
     let stored = crate::playlists::is_liked(state, &track.id);
@@ -416,5 +445,19 @@ mod tests {
         assert_eq!(config.max_message_size, Some(MAX_MESSAGE_BYTES));
         assert_eq!(config.max_frame_size, Some(MAX_MESSAGE_BYTES));
         const { assert!(MAX_MESSAGE_BYTES > 2 * 1024 * 1024) };
+    }
+
+    #[test]
+    fn a_paused_tab_does_not_cover_a_local_song() {
+        assert!(local_keeps_the_screen(true, false, 60_000));
+        assert!(!local_keeps_the_screen(false, false, 60_000));
+    }
+
+    #[test]
+    fn a_late_browser_report_does_not_cut_the_local_song() {
+        assert!(local_keeps_the_screen(true, true, 0));
+        assert!(local_keeps_the_screen(true, true, LOCAL_GRACE_MS - 1));
+        assert!(!local_keeps_the_screen(true, true, LOCAL_GRACE_MS));
+        assert!(!local_keeps_the_screen(false, true, 0));
     }
 }

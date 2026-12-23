@@ -202,6 +202,12 @@ impl Queue {
         self.items.first().cloned()
     }
 
+    pub fn requested_next(&self) -> Option<&Track> {
+        self.items
+            .first()
+            .filter(|track| self.pinned.iter().any(|item| item.id == track.id))
+    }
+
     pub fn promote(&mut self, order: &[String]) {
         let mut head: Vec<Track> = Vec::new();
         for id in order {
@@ -476,5 +482,18 @@ mod tests {
         left.sort();
         assert_eq!(left.len(), 3);
         assert_eq!(ids(&snapshot)[0], "a");
+    }
+
+    #[test]
+    fn only_songs_added_by_hand_count_as_requests() {
+        let mut queue = Queue::default();
+        assert!(queue.requested_next().is_none());
+        queue.items = vec![track("suggested")];
+        assert!(queue.requested_next().is_none());
+        queue.add(track("asked"), true);
+        assert_eq!(
+            queue.requested_next().map(|item| item.id.as_str()),
+            Some("asked")
+        );
     }
 }

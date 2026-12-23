@@ -35,6 +35,9 @@ pub fn toggle_from(app: &AppHandle) -> Result<()> {
             state.local_player.pause()?;
         } else {
             state.local_player.resume()?;
+            state
+                .local_active
+                .store(true, std::sync::atomic::Ordering::SeqCst);
         }
         let mut updated = current;
         updated.is_playing = !updated.is_playing;
