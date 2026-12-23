@@ -15,7 +15,9 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::json;
+use std::collections::hash_map::DefaultHasher;
 use std::collections::HashMap;
+use std::hash::{Hash, Hasher};
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager};
@@ -272,6 +274,26 @@ fn shown(track: &Track) -> serde_json::Value {
     })
 }
 
+fn ballot_id(key: &str, track_id: &str) -> String {
+    let mut hasher = DefaultHasher::new();
+    key.hash(&mut hasher);
+    track_id.hash(&mut hasher);
+    format!("{:016x}", hasher.finish())
+}
+
+fn waiting(key: &str, track: &Track) -> serde_json::Value {
+    let mut item = shown(track);
+    item["id"] = json!(ballot_id(key, &track.id));
+    item
+}
+
+fn voted_track(key: &str, ballot: &str, items: &[Track]) -> Option<String> {
+    items
+        .iter()
+        .find(|track| ballot_id(key, &track.id) == ballot)
+        .map(|track| track.id.clone())
+}
+
 fn offered(track: &Track) -> serde_json::Value {
     json!({
         "id": track.id,
@@ -303,7 +325,7 @@ async fn snapshot(State(app): State<AppHandle>, Query(key): Query<Key>) -> Respo
         .unwrap_or_default()
         .iter()
         .take(UPCOMING)
-        .map(shown)
+        .map(|track| waiting(key.key.as_deref().unwrap_or_default(), track))
         .collect();
     let guests = state.settings().guests;
     Json(json!({
@@ -428,22 +450,25 @@ async fn vote(
     if !valid(&key.key) {
         return reply(StatusCode::NOT_FOUND, "closed");
     }
-    let track_id = ballot.track_id.trim();
-    if track_id.is_empty() {
+    let state = state_of(&app);
+    let items = crate::commands::queue::lock(&state)
+        .map(|queue| queue.snapshot())
+        .unwrap_or_default();
+    let party_key = key.key.as_deref().unwrap_or_default();
+    let Some(track_id) = voted_track(party_key, ballot.track_id.trim(), &items) else {
         return reply(StatusCode::BAD_REQUEST, "unknown");
-    }
+    };
     let counted = {
         let mut slot = party();
         if slot.votes.len() > MAX_SEEN {
             slot.votes.clear();
         }
-        count_vote(&mut slot.votes, &client(&headers), track_id)
+        count_vote(&mut slot.votes, &client(&headers), &track_id)
     };
     if !counted {
         return Json(json!({ "ok": true, "counted": false })).into_response();
     }
     let order = ranking(&party().votes);
-    let state = state_of(&app);
     let Ok(mut queue) = crate::commands::queue::lock(&state) else {
         return reply(StatusCode::INTERNAL_SERVER_ERROR, "failed");
     };
@@ -795,6 +820,20 @@ mod tests {
         assert!(allow_both(&mut log, "a", 5, 2));
         assert!(allow_both(&mut log, "b", 5, 2));
         assert!(!allow_both(&mut log, "c", 5, 2));
+    }
+
+    #[test]
+    fn a_queued_song_can_be_voted_without_revealing_its_path() {
+        let local = track(SourceId::Local, None);
+        let item = waiting("party", &local);
+        let ballot = item["id"].as_str().expect("ballot");
+        assert!(!item.to_string().contains("Users"));
+        assert_eq!(
+            voted_track("party", ballot, std::slice::from_ref(&local)),
+            Some(local.id.clone())
+        );
+        assert!(voted_track("other", ballot, std::slice::from_ref(&local)).is_none());
+        assert!(voted_track("party", "", &[local]).is_none());
     }
 
     #[test]
