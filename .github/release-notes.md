@@ -1,11 +1,14 @@
-Noxglow 0.1.11: YouTube videos stop zooming in so much.
+Noxglow 0.1.12: connecting your browser now comes with pictures.
+
+## New
+
+- Connecting the browser extension is a step by step guide with real screenshots and arrows, made for Chrome, Edge and Brave. It copies what you need to paste at each step.
+- Noxglow lets Wallpaper Engine go first: while it is open you see its wallpaper, and Noxglow's comes back when it closes. You can turn this off in Settings > Wallpaper.
 
 ## Fixed
 
-- YouTube videos in the background are enlarged by 8% instead of 25%, so you see more of the picture and low-resolution clips look a little better.
-- Old clips that are narrower than your screen fill it, instead of leaving black bars on the sides.
-- The YouTube buttons and logo no longer flash when a video appears. The video takes one more second to show up.
-- The background no longer goes blank between songs when the next cover fails to load.
+- The guide said it had opened your browser's extensions page, but you got a blank tab.
+- The player should no longer hide when you press Win+D, and the edge light should come back with it.
 
 ## Installing on Windows
 
