@@ -26,6 +26,12 @@
     display: grid;
     grid-template-columns: repeat(var(--columns), var(--tile));
     gap: var(--space-3);
+    max-height: calc(62vh - var(--tiles-above, 0px));
+    margin-bottom: -20px;
+    padding-bottom: 20px;
+    overflow-y: auto;
+    scrollbar-width: none;
+    mask-image: linear-gradient(#000 calc(100% - 20px), transparent);
   }
 
   .column {

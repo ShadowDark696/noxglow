@@ -46,6 +46,7 @@
   }
 
   .side {
+    --tiles-above: 130px;
     display: grid;
     gap: var(--space-4);
   }
