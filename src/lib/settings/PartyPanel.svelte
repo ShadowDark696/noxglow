@@ -36,6 +36,13 @@
           ? t("partyFailed")
           : t("partyOff"),
   );
+  const linkHint = $derived(
+    link.state === "starting" && link.message === "waiting"
+      ? t("partyWaiting")
+      : link.state === "online" && link.message === "unverified"
+        ? t("partyUnverified")
+        : "",
+  );
   const isOpen = $derived(link.state === "online" || link.state === "starting");
 
   onMount(() => {
@@ -112,17 +119,14 @@
       </button>
     </div>
   {/if}
-  <button
-    type="button"
-    class="primary"
-    class:stop={isOpen}
-    disabled={link.state === "starting"}
-    onclick={toggle}
-  >
+  {#if linkHint}
+    <p class="hint" role="status">{linkHint}</p>
+  {/if}
+  <button type="button" class="primary" class:stop={isOpen} onclick={toggle}>
     {link.state === "online"
       ? t("partyStop")
       : link.state === "starting"
-        ? t("partyStarting")
+        ? t("partyCancel")
         : t("partyStart")}
   </button>
   {#if link.state === "failed" && link.message}
