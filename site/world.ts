@@ -153,6 +153,7 @@ export class World {
   readonly screenAt = new THREE.Vector3();
   readonly moon: Spot = { x: 0, y: 0, z: 0, r: 0.6 };
   readonly drops: Spot[] = Array.from({ length: 6 }, () => ({ x: 0, y: 0, z: 0, r: 0 }));
+  readonly prints: THREE.Texture[] = [];
   front = 0;
   private view: View = { w: 9.8, h: 5.5, narrow: false };
   private readonly unit = new THREE.PlaneGeometry(1, 1);
@@ -185,6 +186,7 @@ export class World {
       const texture = loader.load(url);
       texture.colorSpace = THREE.SRGBColorSpace;
       texture.anisotropy = 8;
+      this.prints.push(texture);
       return texture;
     };
 
@@ -401,6 +403,13 @@ export class World {
     const across = { tunnel: 0.14, helix: 0.17, galaxy: 0.12, price: 0.02, final: 0.2 }[chapter];
     const height = { tunnel: 0.35, helix: 0.1, galaxy: 0.1, price: 0.45, final: 0.15 }[chapter];
     return new THREE.Vector3(w * across, height, 0);
+  }
+
+  letterAt(ray: THREE.Raycaster): number {
+    const hits = ray.intersectObjects(this.hero.children, false);
+    const away = ({ object, point }: THREE.Intersection): number => Math.abs(object.position.x - point.x);
+    const [hit] = hits.sort((a, b) => away(a) - away(b));
+    return hit ? this.letters.findIndex(({ mesh }) => mesh === hit.object) : -1;
   }
 
   update(moment: Moment): void {

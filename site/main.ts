@@ -1,5 +1,6 @@
 import "./style.css";
 import { Vector2 } from "three";
+import { Listener } from "./listen";
 import { createPlayer } from "./pulse";
 import { Stage } from "./stage";
 import { DESIGNS, span } from "./world";
@@ -15,6 +16,7 @@ const labels = [...document.querySelectorAll<HTMLElement>(".sources span")];
 const design = document.querySelector<HTMLElement>("[data-design]");
 const count = document.querySelector<HTMLElement>("[data-count]");
 const player = createPlayer();
+let here = 0;
 
 function progress(): number {
   const y = scrollY;
@@ -50,7 +52,8 @@ function splitTitles(): void {
 }
 
 function markChapter(s: number): void {
-  const current = Math.min(Math.round(s - 0.32), chapters.length - 1);
+  const current = Math.max(0, Math.min(Math.round(s - 0.32), chapters.length - 1));
+  here = current;
   for (const [index, chapter] of chapters.entries()) {
     const local = s - index;
     chapter.classList.toggle("on", local > -0.12 && local < 0.69);
@@ -71,7 +74,7 @@ function wireSound(): void {
         for (const each of buttons) {
           each.setAttribute("aria-pressed", String(playing));
           const text = each.querySelector("b");
-          if (text) text.textContent = playing ? "Pause the music" : "Play something";
+          if (text) text.textContent = playing ? "Pause" : "Play something";
         }
       });
     });
@@ -95,7 +98,7 @@ async function wireDownloads(): Promise<void> {
   for (const tag of document.querySelectorAll("[data-version]")) tag.textContent = release.tag_name;
 }
 
-function start(stage: Stage, video: HTMLVideoElement): void {
+function start(stage: Stage, video: HTMLVideoElement, listener: Listener, calm: () => void): void {
   const pointer = new Vector2();
   const wanted = new Vector2();
   let shown = progress();
@@ -104,6 +107,8 @@ function start(stage: Stage, video: HTMLVideoElement): void {
   let before = performance.now();
   let request = 0;
   let skipped = 0;
+  let steady = 0;
+  const opened = performance.now();
   let last = 0;
   let beatGap = 16.7;
   let touched = performance.now();
@@ -130,7 +135,9 @@ function start(stage: Stage, video: HTMLVideoElement): void {
     const step = Math.min((now - before) / 1000, 0.1);
     before = now;
     clock += step * (still ? 0.12 : 1);
-    intro = Math.min(1, intro + step / 1.5);
+    steady = gap < 26 ? steady + 1 : 0;
+    if (intro > 0 || steady > 2 || now - opened > 450) intro = Math.min(1, intro + step / 1.5);
+    if (intro === 1 || shown > 0.12) calm();
     shown += (progress() - shown) * (still ? 1 : 1 - Math.exp(-step * 7));
     pointer.lerp(wanted, 1 - Math.exp(-step * 4));
     const { beat } = player.read(clock, still);
@@ -138,9 +145,9 @@ function start(stage: Stage, video: HTMLVideoElement): void {
     if (watching && video.paused) void video.play().catch(() => undefined);
     if (!watching && !video.paused) video.pause();
     const moment = { s: shown, time: clock + 40, beat, intro, pointer, pixel: 1 };
-    if (stage.unmeasured) stage.settle({ ...moment, intro: 1 });
     stage.render(moment, rest);
     markChapter(shown);
+    listener.follow(stage, shown, here, step, pointer);
     if (shown > 2.6 && shown < 4) {
       const [, name] = DESIGNS[stage.world.front] ?? DESIGNS[0];
       if (design && design.textContent !== name) {
@@ -209,6 +216,7 @@ function settled(): Promise<void> {
 async function boot(): Promise<void> {
   splitTitles();
   wireSound();
+  const listener = new Listener(document.querySelector<HTMLButtonElement>("[data-foley]"));
   void wireDownloads().catch(() => undefined);
   const canvas = document.querySelector("canvas");
   const video = document.querySelector<HTMLVideoElement>("#film");
@@ -219,10 +227,15 @@ async function boot(): Promise<void> {
     await settled();
     const stage = new Stage(canvas, video, light);
     await stage.open();
-    start(stage, video);
+    const calm = new Promise<void>((done) => start(stage, video, listener, done));
     root.classList.add("live");
     canvas.addEventListener("webglcontextlost", () => root.classList.remove("live"));
     canvas.addEventListener("webglcontextrestored", () => root.classList.add("live"));
+    await stage.polish();
+    await calm;
+    const quiet =
+      (window as Partial<Window>).requestIdleCallback ?? ((run: () => void) => setTimeout(run, 400));
+    quiet(() => void listener.sounds.prepare().catch(() => undefined));
     video.preload = "auto";
     await stage.furnish();
   } catch {

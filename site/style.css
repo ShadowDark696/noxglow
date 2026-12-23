@@ -110,7 +110,8 @@ header > * {
   pointer-events: auto;
 }
 
-header nav {
+header nav,
+.ears {
   display: flex;
   gap: 26px;
 }
@@ -433,8 +434,23 @@ h2 + ul {
   height: auto;
 }
 
+.flat .unseen {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+  font-family: Gloock, Georgia, serif;
+  font-size: clamp(64px, 19vw, 300px);
+  font-weight: 400;
+  line-height: 0.95;
+}
+
 .flat .pin {
   position: static;
+  height: auto;
+  min-height: 100svh;
+  padding-top: 90px;
   flex-direction: column;
   align-items: flex-start;
   justify-content: flex-end;
@@ -456,6 +472,7 @@ h2 + ul {
 .flat .flat-only {
   display: block;
   max-width: 100%;
+  max-height: 62svh;
   border-radius: 12px;
 }
 
@@ -489,8 +506,17 @@ h2 + ul {
     font-size: clamp(36px, 10.6vw, 64px);
   }
 
-  .phases {
+  .phases,
+  .code {
     display: none;
+  }
+
+  .ears {
+    gap: 18px;
+  }
+
+  .sound {
+    gap: 9px;
   }
 
   .sources span {

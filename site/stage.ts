@@ -59,6 +59,12 @@ function traits(key: string): Record<string, string | number> {
   };
 }
 
+function drawnByProcessor(gl: WebGLRenderingContext | WebGL2RenderingContext): boolean {
+  const info = gl.getExtension("WEBGL_debug_renderer_info");
+  const name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+  return /basic render|swiftshader|llvmpipe|softpipe|software/i.test(name);
+}
+
 interface Pose {
   s: number;
   shape: number;
@@ -87,7 +93,8 @@ export class Stage {
   private readonly uniforms: Record<string, THREE.IUniform>;
   private wanted = HERO;
   private presence = 1;
-  private measured = false;
+  private readonly soft: boolean;
+  private readonly ray = new THREE.Raycaster();
   private readonly drops = Array.from({ length: 6 }, () => new THREE.Vector4());
   private view: View = { w: 9.8, h: 5.5, narrow: false };
   private quality = 1;
@@ -105,6 +112,8 @@ export class Stage {
       antialias: false,
       powerPreference: "high-performance",
     });
+    this.soft = drawnByProcessor(this.renderer.getContext());
+    if (this.soft) this.quality = 0.45;
     this.renderer.toneMapping = THREE.NoToneMapping;
     this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
     const soft = { type: THREE.HalfFloatType, depthBuffer: false } as const;
@@ -119,9 +128,9 @@ export class Stage {
       type: THREE.HalfFloatType,
       generateMipmaps: true,
       minFilter: THREE.LinearMipmapLinearFilter,
-      samples: 4,
+      samples: this.soft ? 0 : 4,
     });
-    this.world = new World(video, this.wall.texture, light);
+    this.world = new World(video, this.wall.texture, light || this.soft);
     this.target = new THREE.WebGLRenderTarget(4, 4, {
       type: THREE.HalfFloatType,
       generateMipmaps: true,
@@ -189,8 +198,9 @@ export class Stage {
     this.passes.set(key, material);
   }
 
-  get unmeasured(): boolean {
-    return !this.measured && this.scouts.has(this.wanted);
+  async polish(): Promise<void> {
+    const heavy = this.wanted === LOGOS || this.wanted === SHELF || this.wanted === BARE;
+    await this.ready(heavy ? HERO : this.wanted);
   }
 
   async open(): Promise<void> {
@@ -212,18 +222,32 @@ export class Stage {
         this.badges = badges;
       },
     );
+    await this.warm();
     const queue = [...ORDER];
     const work = async (): Promise<void> => {
       while (queue.length > 0) {
         const urgent = Math.max(queue.indexOf(this.wanted), 0);
         const [key] = queue.splice(urgent, 1);
         if (!key) return;
+        if (this.passes.has(key)) continue;
         if (key === LOGOS || key === SHELF) await atlas;
         await this.ready(key);
       }
     };
-    const lanes = navigator.hardwareConcurrency >= 8 ? 3 : 2;
+    const lanes = this.soft ? 1 : 2;
     await Promise.all(Array.from({ length: lanes }, work));
+  }
+
+  private async warm(): Promise<void> {
+    for (const print of this.world.prints) {
+      const image = print.image as HTMLImageElement | undefined;
+      if (!image?.complete) continue;
+      await image.decode().catch(() => undefined);
+      this.renderer.initTexture(print);
+      await new Promise((done) => setTimeout(done, 40));
+    }
+    this.shelf.setSize(this.target.width, this.target.height);
+    this.renderer.initRenderTarget(this.shelf);
   }
 
   resize(): void {
@@ -377,6 +401,39 @@ export class Stage {
     return { x: (at.x * 0.5 + 0.5) * 100, y: (0.5 - at.y * 0.5) * 100 };
   }
 
+  touch(pointer: THREE.Vector2, s: number): string {
+    const { ray, world } = this;
+    ray.setFromCamera(pointer, this.camera);
+    if (s < 0.5) {
+      const letter = world.letterAt(ray);
+      if (letter >= 0) return `letter-${letter}`;
+    }
+    const [from, to] = this.wanted === SHELF ? ["4", "4"] : this.wanted.split("-");
+    if (from !== to) return "";
+    const center = this.uniforms["uCenter"]!.value as THREE.Vector3;
+    const scale = this.uniforms["uScale"]!.value as number;
+    const shape = Number(from);
+    if (shape === DROPS) {
+      const at = new THREE.Vector3();
+      const slot = world.drops.findIndex(
+        (drop) => ray.ray.distanceToPoint(at.set(drop.x, drop.y, drop.z).add(center)) < drop.r * 1.15,
+      );
+      return slot < 0 ? "" : `logo-${slot}`;
+    }
+    const { direction, origin } = ray.ray;
+    const near = origin
+      .clone()
+      .addScaledVector(direction, (center.z - origin.z) / direction.z)
+      .sub(center);
+    const inside =
+      shape === FRAME
+        ? Math.abs(near.x) < world.screenBox.x / 2 + 0.2 && Math.abs(near.y) < world.screenBox.y / 2 + 0.2
+        : shape === COLUMN
+          ? Math.abs(near.x) < 0.6 * scale
+          : near.length() < scale;
+    return inside ? "glass" : "";
+  }
+
   render(moment: Moment, resting = false): void {
     const { camera, renderer, world } = this;
     const { uniforms } = this;
@@ -431,7 +488,10 @@ export class Stage {
   }
 
   settle(moment: Moment): void {
-    this.measured = this.unmeasured;
+    if (this.soft) {
+      this.render(moment);
+      return;
+    }
     const gl = this.renderer.getContext();
     const pixel = new Uint8Array(4);
     const sync = (): void => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
@@ -440,7 +500,7 @@ export class Stage {
     const start = performance.now();
     for (let i = 0; i < 3; i += 1) this.render(moment);
     sync();
-    const took = (performance.now() - start) / 3;
+    const took = (performance.now() - start) / 2;
     if (took < 9) return;
     this.quality = Math.max(0.5, Math.sqrt(9 / took));
     this.quick = -600;
@@ -452,10 +512,11 @@ export class Stage {
     const took = now - this.lastFrame;
     this.lastFrame = now;
     if (resting || took > 200) return;
-    this.slow = took > 24 ? this.slow + 1 : Math.max(0, this.slow - 0.5);
+    const floor = this.soft ? 0.36 : 0.5;
+    this.slow = took > (this.soft ? 42 : 24) ? this.slow + 1 : Math.max(0, this.slow - 0.5);
     this.quick = took < 18 ? this.quick + 1 : 0;
-    if (this.slow > 24 && this.quality > 0.5) {
-      this.quality = Math.max(0.5, this.quality * 0.82);
+    if (this.slow > 24 && this.quality > floor) {
+      this.quality = Math.max(floor, this.quality * 0.82);
       this.slow = 0;
       this.quick = -2400;
       this.resize();
