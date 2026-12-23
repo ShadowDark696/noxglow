@@ -55,11 +55,16 @@ pub fn show(app: &AppHandle) {
 
 #[cfg(target_os = "windows")]
 mod z_order {
+    use crate::windows::cover::{self, Area, Gate};
     use crate::windows::pin;
     use std::time::{Duration, Instant};
-    use tauri::WebviewWindow;
+    use tauri::{Manager, WebviewWindow};
     use windows::core::{w, BOOL, GUID};
     use windows::Win32::Foundation::{HWND, LPARAM, RECT};
+    use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_EXTENDED_FRAME_BOUNDS};
+    use windows::Win32::Graphics::Gdi::{
+        GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST,
+    };
     use windows::Win32::System::Com::{
         CoCreateInstance, CoInitializeEx, CLSCTX_ALL, COINIT_APARTMENTTHREADED,
     };
@@ -70,7 +75,8 @@ mod z_order {
         GetWindowLongPtrW, GetWindowRect, GetWindowTextLengthW, GetWindowThreadProcessId, IsIconic,
         IsWindowVisible, SetForegroundWindow, SetWindowPos, GWL_EXSTYLE, GW_HWNDPREV, HWND_BOTTOM,
         HWND_TOPMOST, SET_WINDOW_POS_FLAGS, SM_CXSCREEN, SM_CYSCREEN, SWP_NOACTIVATE, SWP_NOMOVE,
-        SWP_NOSIZE, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
+        SWP_NOSIZE, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW,
+        WS_EX_TOPMOST, WS_EX_TRANSPARENT,
     };
 
     const POLL: Duration = Duration::from_millis(120);
@@ -227,6 +233,75 @@ mod z_order {
         probe.found
     }
 
+    struct Pile<'a> {
+        probe: Probe<'a>,
+        own: HWND,
+        areas: Vec<Area>,
+    }
+
+    unsafe fn solid_area(hwnd: HWND) -> Option<Area> {
+        let see_through = WS_EX_LAYERED.0 | WS_EX_TRANSPARENT.0 | WS_EX_NOREDIRECTIONBITMAP.0;
+        if GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32 & see_through != 0 {
+            return None;
+        }
+        let mut rect = RECT::default();
+        DwmGetWindowAttribute(
+            hwnd,
+            DWMWA_EXTENDED_FRAME_BOUNDS,
+            (&mut rect as *mut RECT).cast(),
+            std::mem::size_of::<RECT>() as u32,
+        )
+        .ok()?;
+        Some(Area::new(rect.left, rect.top, rect.right, rect.bottom))
+    }
+
+    unsafe extern "system" fn pile_up(hwnd: HWND, lparam: LPARAM) -> BOOL {
+        let pile = &mut *(lparam.0 as *mut Pile);
+        if hwnd == pile.own {
+            return BOOL(0);
+        }
+        if is_app_window(hwnd, &pile.probe) {
+            pile.areas.extend(solid_area(hwnd));
+        }
+        BOOL(1)
+    }
+
+    fn work_area(own: HWND) -> Option<Area> {
+        let mut info = MONITORINFO {
+            cbSize: std::mem::size_of::<MONITORINFO>() as u32,
+            ..Default::default()
+        };
+        let found =
+            unsafe { GetMonitorInfoW(MonitorFromWindow(own, MONITOR_DEFAULTTONEAREST), &mut info) };
+        let work = info.rcWork;
+        found
+            .as_bool()
+            .then(|| Area::new(work.left, work.top, work.right, work.bottom))
+    }
+
+    fn is_buried(window: &WebviewWindow, manager: Option<&IVirtualDesktopManager>) -> bool {
+        let Ok(own) = window.hwnd() else {
+            return false;
+        };
+        let Some(target) = work_area(own) else {
+            return false;
+        };
+        let mut pile = Pile {
+            probe: Probe {
+                manager,
+                own_process: std::process::id(),
+                screen_area: screen_area(),
+                found: None,
+            },
+            own,
+            areas: Vec::new(),
+        };
+        unsafe {
+            let _ = EnumWindows(Some(pile_up), LPARAM(&mut pile as *mut Pile as isize));
+        }
+        cover::is_buried(target, &pile.areas)
+    }
+
     fn is_shell_above(window: &WebviewWindow) -> bool {
         let Ok(own) = window.hwnd() else {
             return false;
@@ -330,6 +405,8 @@ mod z_order {
             let mut settling: Option<Instant> = None;
             let mut pinned = false;
             let mut retry = Instant::now();
+            let mut gate = Gate::default();
+            cover::reset();
             loop {
                 std::thread::sleep(POLL);
                 let Ok(visible) = window.is_visible() else {
@@ -339,6 +416,9 @@ mod z_order {
                 if now != desktop {
                     desktop = now;
                     settling = Some(Instant::now() + SETTLE);
+                    if let Some(covered) = gate.step(false, Instant::now()) {
+                        cover::set(window.app_handle(), covered);
+                    }
                     if layer == Layer::OverShell {
                         layer = Layer::Bottom;
                         place(&window, layer);
@@ -378,6 +458,13 @@ mod z_order {
                 if wanted != layer {
                     layer = wanted;
                     place(&window, layer);
+                }
+                let buried = !empty
+                    && layer == Layer::Bottom
+                    && !crate::audio::capture::tap_is_open()
+                    && is_buried(&window, manager.as_ref());
+                if let Some(covered) = gate.step(buried, Instant::now()) {
+                    cover::set(window.app_handle(), covered);
                 }
             }
         });

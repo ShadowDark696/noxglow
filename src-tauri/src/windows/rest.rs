@@ -148,14 +148,15 @@ fn wake(app: &AppHandle) {
 }
 
 #[cfg(target_os = "windows")]
-fn set_low_memory(window: &WebviewWindow, low: bool) {
+pub fn set_low_memory(window: &WebviewWindow, low: bool) {
     use webview2_com::Microsoft::Web::WebView2::Win32::{
         ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
         COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
     };
     use windows::core::Interface;
 
-    let level = if low {
+    let is_hidden = window.label() == desktop::LABEL && crate::windows::cover::is_covered();
+    let level = if low || is_hidden {
         COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW
     } else {
         COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL
@@ -174,7 +175,7 @@ fn set_low_memory(window: &WebviewWindow, low: bool) {
 }
 
 #[cfg(not(target_os = "windows"))]
-fn set_low_memory(_window: &WebviewWindow, _low: bool) {}
+pub fn set_low_memory(_window: &WebviewWindow, _low: bool) {}
 
 #[cfg(test)]
 mod tests {

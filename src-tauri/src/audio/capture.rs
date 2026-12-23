@@ -56,6 +56,11 @@ pub fn tap_stop() {
     }
 }
 
+#[cfg(target_os = "windows")]
+pub fn tap_is_open() -> bool {
+    RECORD_TAP.lock().is_ok_and(|tap| tap.is_some())
+}
+
 pub fn tap_drain() -> Vec<f32> {
     RECORD_TAP
         .lock()

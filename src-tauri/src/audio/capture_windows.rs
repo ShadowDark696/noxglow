@@ -152,7 +152,7 @@ fn run_loopback(
                     to_mono(&buffer[..usable], block_align, &mut mono);
                     for frame in analyzer.push(&mono) {
                         if let Ok(mut slot) = latest.lock() {
-                            *slot = frame;
+                            *slot = crate::audio::keep_onset(*slot, frame);
                         }
                     }
                 }
