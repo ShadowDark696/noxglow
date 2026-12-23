@@ -993,15 +993,25 @@
         paintTitle(words.closed);
       }
 
+      const MISSES_TO_CLOSE = 3;
       let lastQueue = "";
+      let misses = 0;
+
+      function missed(response) {
+        if (!response && !navigator.onLine) return;
+        if (response && response.status !== 404 && response.status < 500) return;
+        misses = response && response.status === 404 ? MISSES_TO_CLOSE : misses + 1;
+        if (misses >= MISSES_TO_CLOSE) closedLink();
+      }
+
       async function refresh() {
         const response = await api("/party/state");
-        if (!response) return;
-        if (!response.ok) {
-          if (response.status === 404) closedLink();
+        const state = response && response.ok ? await response.json().catch(() => null) : null;
+        if (!state) {
+          missed(response);
           return;
         }
-        const state = await response.json();
+        misses = 0;
         root.classList.remove("shut");
         $("partyText").textContent = words.live;
         paintNow(state.playing, state.isPlaying);
