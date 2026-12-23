@@ -56,7 +56,7 @@ Tauri 2 (Rust) + Svelte 5.
 - Solo la interfaz con datos de prueba: `pnpm exec vite`
 - Instaladores: `pnpm exec tauri build` (salen en `src-tauri/target/release/bundle/`)
 
-Para colaborar, lee [CONTRIBUTING.md](CONTRIBUTING.md).
+Para colaborar, lee [CONTRIBUTING.es.md](CONTRIBUTING.es.md).
 
 ## Code signing policy
 
