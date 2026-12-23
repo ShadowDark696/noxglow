@@ -369,7 +369,7 @@ export class Stage {
     return { x: (at.x * 0.5 + 0.5) * 100, y: (0.5 - at.y * 0.5) * 100 };
   }
 
-  render(moment: Moment): void {
+  render(moment: Moment, resting = false): void {
     const { camera, renderer, world } = this;
     const { uniforms } = this;
     const { pointer, s, time, beat } = moment;
@@ -397,7 +397,7 @@ export class Stage {
     this.scout();
     renderer.setRenderTarget(null);
     renderer.render(this.last, this.flat);
-    this.adapt();
+    this.adapt(resting);
   }
 
   private display({ s, time, pointer }: Moment): void {
@@ -438,11 +438,11 @@ export class Stage {
     this.resize();
   }
 
-  private adapt(): void {
+  private adapt(resting: boolean): void {
     const now = performance.now();
     const took = now - this.lastFrame;
     this.lastFrame = now;
-    if (took > 200) return;
+    if (resting || took > 200) return;
     this.slow = took > 24 ? this.slow + 1 : Math.max(0, this.slow - 0.5);
     this.quick = took < 18 ? this.quick + 1 : 0;
     if (this.slow > 24 && this.quality > 0.5) {

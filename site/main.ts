@@ -106,6 +106,17 @@ function start(stage: Stage, video: HTMLVideoElement): void {
   let skipped = 0;
   let last = 0;
   let beatGap = 16.7;
+  let touched = performance.now();
+  const stir = (): void => {
+    touched = performance.now();
+  };
+  const resting = (): boolean =>
+    performance.now() - touched > 2500 &&
+    intro === 1 &&
+    (shown < 1.7 || shown > 3.02) &&
+    Math.abs(progress() - shown) < 0.002 &&
+    pointer.distanceTo(wanted) < 0.004 &&
+    !root.classList.contains("playing");
 
   const draw = (now: number): void => {
     request = requestAnimationFrame(draw);
@@ -113,7 +124,8 @@ function start(stage: Stage, video: HTMLVideoElement): void {
     last = now;
     if (gap > 2 && gap < 40) beatGap += (gap - beatGap) * 0.05;
     skipped += 1;
-    if (skipped < Math.max(1, Math.floor(17.2 / beatGap))) return;
+    const rest = resting();
+    if (skipped < Math.max(1, Math.floor(17.2 / beatGap)) * (rest ? 2 : 1)) return;
     skipped = 0;
     const step = Math.min((now - before) / 1000, 0.1);
     before = now;
@@ -125,7 +137,7 @@ function start(stage: Stage, video: HTMLVideoElement): void {
     const watching = shown > 0.4 && shown < 2.05;
     if (watching && video.paused) void video.play().catch(() => undefined);
     if (!watching && !video.paused) video.pause();
-    stage.render({ s: shown, time: clock + 40, beat, intro, pointer, pixel: 1 });
+    stage.render({ s: shown, time: clock + 40, beat, intro, pointer, pixel: 1 }, rest);
     markChapter(shown);
     if (shown > 2.6 && shown < 4) {
       const [, name] = DESIGNS[stage.world.front] ?? DESIGNS[0];
@@ -154,6 +166,8 @@ function start(stage: Stage, video: HTMLVideoElement): void {
     }
   };
 
+  for (const kind of ["scroll", "wheel", "pointermove", "pointerdown", "touchmove", "keydown"])
+    addEventListener(kind, stir, { passive: true });
   addEventListener(
     "pointermove",
     (event) => {

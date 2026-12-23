@@ -513,14 +513,15 @@ vec4 glass(vec2 uv, vec3 rd) {
 #if HEAT
   if (uHeat > 0.01) {
     float thick = 1.2 * (1.0 - exp(-span * 1.1));
-    for (int i = ZERO; i < 8; i++) {
-      vec3 q = uSpin * (at + inward * depth * (float(i) + 0.5) / 8.0 - uCenter) / uScale;
+    for (int i = ZERO; i < 6; i++) {
+      vec3 q = uSpin * (at + inward * depth * (float(i) + 0.5) / 6.0 - uCenter) / uScale;
       vec3 flow = q * 1.35 + vec3(0.0, -uTime * 0.09, uTime * 0.05);
-      float body = cloud(flow + cloud(flow * 1.2 + 7.0) * 1.7);
+      float drift = noise(flow * 1.2 + 7.0) * 0.55 + noise(flow * 2.52 + 18.7) * 0.29 + 0.08;
+      float body = cloud(flow + drift * 1.7);
       float pool = (dot(q, q) - 0.55) * 0.3 - dot(q.xy, vec2(0.76, 0.65)) * 0.62 * (1.0 - uPhase * 0.8);
       float heat = smoothstep(0.4, 0.94, body + pool * 0.44 + (uHeat - 0.5) * 0.2 + uBeat * 0.05 + uPhase * 0.045);
-      fire += ember(heat) * heat * thick * 0.37;
-      veil += heat * thick * 0.2;
+      fire += ember(heat) * heat * thick * 0.493;
+      veil += heat * thick * 0.267;
     }
     fire *= smoothstep(0.0, 0.5, uHeat) * (0.8 + 0.5 * uHeat + 0.45 * uBeat);
   }
