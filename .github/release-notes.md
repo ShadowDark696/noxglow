@@ -1,8 +1,14 @@
-Noxglow 0.1.13: your friends' votes count now.
+Noxglow 0.1.14: the glass finally bends.
 
 ## Fixed
 
-- Party link: voting for a song did nothing. Votes now move it up the queue, for your friends and on your screen.
+- Windows: glass panels now bend what is behind them at the edges. Before, they shifted the whole background and could show it twice.
+- Dial, Spotlight and Vision: a big album library no longer pushes the player over the clock. The list scrolls instead.
+- Party link: when you close it, your friends' page says so.
+
+## Changed
+
+- Party link: the page your friends open has a new design.
 
 ## Installing on Windows
 
