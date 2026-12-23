@@ -1,0 +1,58 @@
+name: Update rehearsal
+
+on:
+  workflow_dispatch:
+    inputs:
+      old_run:
+        description: Release build run with the older version
+        required: true
+      new_run:
+        description: Release build run with the newer version, empty to use the published release
+        required: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v8
+        with:
+          name: noxglow-windows-latest
+          path: old
+          run-id: ${{ inputs.old_run }}
+          github-token: ${{ github.token }}
+      - if: inputs.new_run != ''
+        uses: actions/download-artifact@v8
+        with:
+          name: noxglow-windows-latest
+          path: new
+          run-id: ${{ inputs.new_run }}
+          github-token: ${{ github.token }}
+      - name: Install the old one and wait for it to update itself
+        shell: pwsh
+        run: |
+          if (Test-Path new) { node scripts/update-rehearsal.mjs old new } else { node scripts/update-rehearsal.mjs old }
+      - name: Screenshot
+        if: always()
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $area = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $image = New-Object System.Drawing.Bitmap $area.Width, $area.Height
+          [System.Drawing.Graphics]::FromImage($image).CopyFromScreen($area.Location, [System.Drawing.Point]::Empty, $area.Size)
+          $image.Save("$pwd/screen.png")
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: rehearsal
+          path: |
+            app.log
+            screen.png
