@@ -1,178 +1,16 @@
-const RATE = 44100;
-const MODES = [
-  [1, 1, 1],
-  [2.32, 0.34, 0.55],
-  [4.25, 0.15, 0.32],
-  [6.63, 0.06, 0.18],
-  [9.38, 0.025, 0.1],
-] as const;
-const SCALE = [0, 2, 4, 7, 9];
-const ARRIVALS = [
-  [60, 67, 72, 79],
-  [57, 64, 72, 76],
-  [53, 60, 69, 76],
-  [55, 62, 71, 74],
-  [60, 64, 71, 79],
-  [60, 79, 84, 91],
-  [48, 55, 60, 64, 67, 72, 79],
-];
-const LETTERS = [67, 72, 74, 76, 79, 84];
+import { HOVERS, LAUNCHES, LETTERS, LETTER_TONES, LOGOS, PRESENCE, PRESSES, SCENES, step } from "./score";
+import type { Kind, Note, Scene } from "./score";
+import { buildKit, hall } from "./timbres";
+import type { Kit, Name } from "./timbres";
+
+export { buildKit };
+
 const MEMORY = "noxglow-sound";
+const LOUD = matchMedia("(pointer: coarse)").matches ? 2 : 1;
+const DRIFT = [0, 0, -3, -5, 0, 4, -7];
 
-interface Tone {
-  buffer: AudioBuffer;
-  note: number;
-}
-
-export interface Kit {
-  bell: Tone;
-  tick: Tone;
-  drop: Tone;
-  thump: Tone;
-  rub: AudioBuffer;
-  flow: AudioBuffer;
-}
-
-interface Hit {
-  note: number;
-  loud: number;
-  pan?: number;
-  wet?: number;
-  late?: number;
-}
-
-function pitch(note: number): number {
-  return 440 * 2 ** ((note - 69) / 12);
-}
-
-export function step(index: number, root = 72): number {
-  const octave = Math.floor(index / SCALE.length);
-  return root + octave * 12 + (SCALE[index - octave * SCALE.length] ?? 0);
-}
-
-function bake(seconds: number, paint: (context: OfflineAudioContext) => void): Promise<AudioBuffer> {
-  const context = new OfflineAudioContext(1, Math.ceil(seconds * RATE), RATE);
-  paint(context);
-  return context.startRendering();
-}
-
-function fade(gain: AudioParam, peak: number, attack: number, tail: number): void {
-  gain.setValueAtTime(0, 0);
-  gain.linearRampToValueAtTime(peak, attack);
-  gain.exponentialRampToValueAtTime(0.0001, attack + tail);
-  gain.linearRampToValueAtTime(0, attack + tail + 0.01);
-}
-
-function glass(note: number, ring: number, bright: number): Promise<AudioBuffer> {
-  return bake(ring + 0.05, (context) => {
-    for (const [ratio, loud, hold] of MODES) {
-      if (pitch(note) * ratio > 15000) continue;
-      for (const drift of [-1.6, 1.9]) {
-        const voice = context.createOscillator();
-        const gain = context.createGain();
-        voice.frequency.value = pitch(note) * ratio;
-        voice.detune.value = drift;
-        fade(gain.gain, 0.32 * loud * (ratio > 1 ? bright : 1), 0.0015, ring * hold);
-        voice.connect(gain).connect(context.destination);
-        voice.start();
-      }
-    }
-  });
-}
-
-function sweep(from: number, to: number, glide: number, tail: number): Promise<AudioBuffer> {
-  return bake(tail + 0.05, (context) => {
-    const voice = context.createOscillator();
-    const gain = context.createGain();
-    voice.frequency.setValueAtTime(from, 0);
-    voice.frequency.exponentialRampToValueAtTime(to, glide);
-    fade(gain.gain, 0.8, 0.004, tail);
-    voice.connect(gain).connect(context.destination);
-    voice.start();
-  });
-}
-
-function rim(): Promise<AudioBuffer> {
-  return bake(4, (context) => {
-    const swell = context.createGain();
-    swell.gain.value = 0.6;
-    swell.connect(context.destination);
-    for (const [speed, depth] of [
-      [5.25, 0.14],
-      [0.5, 0.18],
-    ] as const) {
-      const wave = context.createOscillator();
-      const amount = context.createGain();
-      wave.frequency.value = speed;
-      amount.gain.value = depth;
-      wave.connect(amount).connect(swell.gain);
-      wave.start();
-    }
-    for (const [tone, loud] of [
-      [392, 0.6],
-      [392.5, 0.5],
-      [784, 0.16],
-      [1176, 0.05],
-    ] as const) {
-      const voice = context.createOscillator();
-      const gain = context.createGain();
-      voice.frequency.value = tone;
-      gain.gain.value = loud;
-      voice.connect(gain).connect(swell);
-      voice.start();
-    }
-  });
-}
-
-function current(): AudioBuffer {
-  const length = RATE * 4;
-  const seam = RATE / 2;
-  const raw = new Float32Array(length + seam);
-  let low = 0;
-  for (let i = 0; i < raw.length; i++) {
-    low = low * 0.985 + (Math.random() * 2 - 1) * 0.06;
-    raw[i] = low;
-  }
-  const buffer = new AudioBuffer({ length, sampleRate: RATE });
-  const data = buffer.getChannelData(0);
-  for (let i = 0; i < length; i++) {
-    const mix = Math.min(i / seam, 1);
-    data[i] = (raw[i] ?? 0) * Math.sqrt(mix) + (i < seam ? (raw[length + i] ?? 0) * Math.sqrt(1 - mix) : 0);
-  }
-  return buffer;
-}
-
-function hall(sampleRate: number): AudioBuffer {
-  const length = Math.floor(sampleRate * 1.9);
-  const buffer = new AudioBuffer({ length, numberOfChannels: 2, sampleRate });
-  for (let channel = 0; channel < 2; channel++) {
-    const data = buffer.getChannelData(channel);
-    let soft = 0;
-    for (let i = 0; i < length; i++) {
-      const left = 1 - i / length;
-      soft += ((Math.random() * 2 - 1) * left ** 3 - soft) * (0.12 + 0.45 * left ** 2);
-      data[i] = soft;
-    }
-  }
-  return buffer;
-}
-
-export async function buildKit(): Promise<Kit> {
-  const [bell, tick, drop, thump, rub] = await Promise.all([
-    glass(84, 1.9, 1),
-    glass(91, 0.2, 0.8),
-    sweep(430, 900, 0.06, 0.1),
-    sweep(118, 52, 0.12, 0.5),
-    rim(),
-  ]);
-  return {
-    bell: { buffer: bell, note: 84 },
-    tick: { buffer: tick, note: 91 },
-    drop: { buffer: drop, note: 76 },
-    thump: { buffer: thump, note: 36 },
-    rub,
-    flow: current(),
-  };
+function take<T>(list: readonly T[], index: number): T {
+  return list[((index % list.length) + list.length) % list.length]!;
 }
 
 export class Voices {
@@ -182,6 +20,8 @@ export class Voices {
   private readonly rubbing: AudioBufferSourceNode;
   private readonly stream: GainNode;
   private readonly bend: BiquadFilterNode;
+  private readonly visits = new Map<string, number>();
+  private scene: Scene = SCENES[0]!;
   private alive = 0;
   private lastStep = 0;
 
@@ -219,78 +59,125 @@ export class Voices {
     this.bus.gain.setTargetAtTime(level, this.context.currentTime, glide);
   }
 
-  hover(index: number, pan: number): void {
-    this.strike(this.kit.tick, { note: step(index % 7, 84), loud: 0.3, pan, wet: 0.35 });
+  move(chapter: number): void {
+    this.scene = SCENES[chapter] ?? this.scene;
+  }
+
+  hover(kind: Kind, index: number, pan: number): void {
+    const shift = kind === "dot" ? step(index, 0) : 0;
+    this.phrase(take(HOVERS[kind], kind === "file" ? index : this.visit(kind)), pan, 0.35, shift);
   }
 
   word(index: number, pan: number): void {
-    this.strike(this.kit.drop, { note: step(index % 9), loud: 0.34, pan, wet: 0.5 });
+    const { word, tune, mix } = this.scene;
+    this.strike(word, step(take(tune, index), this.root(word)), 0.1 * mix.word, pan, 0.5);
   }
 
-  press(pan: number): void {
-    this.strike(this.kit.thump, { note: 43, loud: 0.4, pan });
-    this.strike(this.kit.tick, { note: 79, loud: 0.36, pan, wet: 0.4 });
-    this.strike(this.kit.bell, { note: 84, loud: 0.1, pan, wet: 0.6, late: 0.03 });
+  press(kind: Kind, pan: number): void {
+    this.phrase(PRESSES[kind], pan, 0.45);
   }
 
   launch(pan: number): void {
-    for (const [order, note] of [72, 76, 79, 84, 91].entries())
-      this.strike(this.kit.bell, { note, loud: 0.125, pan: pan * 0.6, wet: 0.7, late: 0.05 + order * 0.065 });
+    this.phrase(take(LAUNCHES, this.visit("launch")), pan * 0.6, 0.7);
   }
 
   turn(on: boolean): void {
-    for (const [order, note] of (on ? [76, 84] : [84, 76]).entries())
-      this.strike(this.kit.bell, { note, loud: 0.13, wet: 0.4, late: order * 0.09 });
+    const [first, second] = on ? [76, 84] : [84, 76];
+    this.strike("bell", first, 0.14, 0, 0.4);
+    this.strike("bell", second, 0.14, 0, 0.4, 0.09);
   }
 
   detent(index: number, speed: number): void {
     const now = this.context.currentTime;
     if (now - this.lastStep < 0.05) return;
     this.lastStep = now;
-    const loud = 0.24 / (1 + speed * 0.7);
-    this.strike(this.kit.drop, { note: step(index % 10, 67), loud, pan: Math.sin(index) * 0.35, wet: 0.45 });
+    const [tone, loud] = take(this.scene.beat, index);
+    const note = step(take(this.scene.tune, index), this.root(tone));
+    const pan = Math.sin(index) * 0.4;
+    this.strike(tone, note, (loud * this.scene.mix.beat) / (1 + speed * 0.5), pan, 0.45);
+    if (Math.random() < 0.12)
+      this.strike("star", step(take(this.scene.tune, index + 2), 84), 0.035, -pan, 0.8, 0.06);
   }
 
   card(index: number): void {
-    this.strike(this.kit.tick, { note: step(index % 12, 79), loud: 0.42, pan: 0.25, wet: 0.4 });
-    this.strike(this.kit.thump, { note: 48, loud: 0.3, pan: 0.25 });
+    const note = step(take(this.scene.tune, index), this.scene.root);
+    this.strike("flick", 70 + (index % 3) * 3, 0.09, 0.35, 0.2);
+    this.strike("tine", note, 0.16, 0.2, 0.45, 0.02);
+    if (index % 3 === 2) this.strike("tine", note + 7, 0.09, 0.3, 0.6, 0.09);
+    else if (index % 2 === 0) this.strike("wood", 55 + (index % 4) * 2, 0.13, 0.1, 0.2);
   }
 
   chapter(index: number): void {
-    const chord = ARRIVALS[index] ?? [];
-    const last = index === ARRIVALS.length - 1;
-    this.strike(this.kit.thump, { note: last ? 31 : 36, loud: last ? 0.42 : 0.38, wet: 0.25 });
-    for (const [order, note] of chord.entries())
-      this.strike(this.kit.bell, {
-        note,
-        loud: last ? 0.11 : 0.14,
-        pan: (order / (chord.length - 1) - 0.5) * 1.1,
-        wet: 0.9,
-        late: 0.03 + order * (last ? 0.085 : 0.05),
-      });
+    this.move(index);
+    this.phrase(
+      take(this.scene.arrivals, this.visit(`chapter-${index}`)),
+      0,
+      0.8,
+      0,
+      0.6,
+      this.scene.mix.arrival,
+    );
   }
 
   letter(index: number, pan: number): void {
-    this.strike(this.kit.bell, { note: LETTERS[index] ?? 72, loud: 0.2, pan, wet: 0.8 });
+    const [tone, loud] = take(LETTER_TONES, Math.floor(this.visit("letter") / LETTERS.length));
+    this.strike(tone, (LETTERS[index] ?? 72) + (tone === "star" ? 12 : 0), loud, pan, 0.8);
+  }
+
+  moon(): void {
+    const { touch, tune } = this.scene;
+    const note = step(take(tune, this.visit("moon")), this.root(touch));
+    this.strike(touch, note, 0.17, 0, 0.9);
+    this.strike("bell", note + 12, 0.07, 0, 0.9, 0.07);
+  }
+
+  enter(pan: number): void {
+    const { touch, tune } = this.scene;
+    this.strike(touch, step(take(tune, this.visit("enter")), this.root(touch)), 0.08, pan, 0.9);
   }
 
   logo(index: number, pan: number): void {
-    this.strike(this.kit.drop, { note: step(index, 72), loud: 0.3, pan, wet: 0.6 });
-    this.strike(this.kit.bell, { note: step(index, 72), loud: 0.15, pan, wet: 0.8, late: 0.04 });
+    this.phrase(take(LOGOS, index), pan, 0.7);
   }
 
   rub(speed: number, chapter: number): void {
     const now = this.context.currentTime;
-    const note = [0, 0, -3, -5, 0, 4, -7][chapter] ?? 0;
-    this.rubbed.gain.setTargetAtTime(Math.min(speed, 1) * 0.05, now, speed > 0 ? 0.12 : 0.45);
-    this.rubbing.playbackRate.setTargetAtTime(2 ** (note / 12) * (1 + speed * 0.006), now, 0.2);
+    this.rubbed.gain.setTargetAtTime(Math.min(speed, 1) * 0.2, now, speed > 0 ? 0.12 : 0.45);
+    this.rubbing.playbackRate.setTargetAtTime(
+      2 ** ((DRIFT[chapter] ?? 0) / 12) * (1 + speed * 0.006),
+      now,
+      0.2,
+    );
   }
 
   flow(speed: number): void {
     const now = this.context.currentTime;
     const force = Math.min(speed, 1);
-    this.stream.gain.setTargetAtTime(force * 0.2, now, force > 0.02 ? 0.07 : 0.2);
-    this.bend.frequency.setTargetAtTime(190 + force * 620, now, 0.1);
+    const [low, reach, loud] = this.scene.flow;
+    this.stream.gain.setTargetAtTime(force * 0.27 * loud, now, force > 0.02 ? 0.07 : 0.2);
+    this.bend.frequency.setTargetAtTime(low + force * reach, now, 0.1);
+  }
+
+  private visit(place: string): number {
+    const count = this.visits.get(place) ?? 0;
+    this.visits.set(place, count + 1);
+    return count;
+  }
+
+  private root(tone: Name): number {
+    const { root } = this.scene;
+    return tone === "star" && root < 72
+      ? root + 12
+      : tone === "voice" || tone === "neon"
+        ? Math.min(root, 60)
+        : root;
+  }
+
+  private phrase(notes: readonly Note[], pan: number, wet: number, shift = 0, spread = 0, lift = 1): void {
+    for (const [order, [tone, note, loud, late]] of notes.entries()) {
+      const side = notes.length > 1 ? (order / (notes.length - 1) - 0.5) * 2 * spread : 0;
+      this.strike(tone, note + shift, loud * lift, pan + side, wet, late);
+    }
   }
 
   private loop(buffer: AudioBuffer): AudioBufferSourceNode {
@@ -301,15 +188,16 @@ export class Voices {
     return source;
   }
 
-  private strike(tone: Tone, { note, loud, pan = 0, wet = 0, late = 0 }: Hit): void {
-    if (this.alive > 26) return;
+  private strike(name: Name, note: number, loud: number, pan = 0, wet = 0, late = 0): void {
+    if (this.alive > 30) return;
     const { context } = this;
+    const tone = this.kit.tones[name];
     const source = context.createBufferSource();
     const gain = context.createGain();
     const side = context.createStereoPanner();
     source.buffer = tone.buffer;
     source.playbackRate.value = 2 ** ((note - tone.note + (Math.random() - 0.5) * 0.12) / 12);
-    gain.gain.value = loud * (0.9 + Math.random() * 0.2);
+    gain.gain.value = loud * PRESENCE[name] * (0.86 + Math.random() * 0.28);
     side.pan.value = Math.min(Math.max(pan, -0.8), 0.8);
     source.connect(gain).connect(side).connect(this.bus);
     if (wet > 0) {
@@ -342,7 +230,7 @@ export class Sounds {
     } catch {
       this.wanted = true;
     }
-    for (const kind of ["pointerdown", "pointerup", "keydown"])
+    for (const kind of ["pointerdown", "pointerup", "touchend", "click", "keydown"])
       addEventListener(kind, () => void this.wake(), { passive: true, capture: true });
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) void this.context?.suspend();
@@ -358,7 +246,10 @@ export class Sounds {
   async prepare(): Promise<void> {
     await navigator.mediaDevices?.enumerateDevices().catch(() => []);
     await this.assemble();
-    if (this.context?.state === "running") this.greeted = true;
+    if (this.context?.state === "running") {
+      this.ready?.volume(LOUD);
+      this.greeted = true;
+    }
     this.tell();
   }
 
@@ -371,7 +262,7 @@ export class Sounds {
       this.woke = -9999;
     }
     if (this.wanted) {
-      this.ready?.volume(1);
+      this.ready?.volume(LOUD);
       if (this.greeted) this.voices?.turn(true);
       else void this.wake();
     } else {
@@ -382,7 +273,10 @@ export class Sounds {
   }
 
   private open(): AudioContext {
-    this.context ??= new AudioContext({ latencyHint: "interactive" });
+    if (!this.context) {
+      this.context = new AudioContext({ latencyHint: "interactive" });
+      this.context.onstatechange = () => this.tell();
+    }
     return this.context;
   }
 
@@ -395,7 +289,7 @@ export class Sounds {
   }
 
   private async wake(): Promise<void> {
-    if (!this.wanted || this.greeted) return;
+    if (!this.wanted || (this.greeted && this.context?.state === "running")) return;
     this.woke = performance.now();
     const context = this.open();
     const running = context.resume();
@@ -403,6 +297,7 @@ export class Sounds {
     await running;
     if (this.greeted) return;
     this.greeted = true;
+    voices.volume(LOUD);
     voices.turn(true);
     this.tell();
   }

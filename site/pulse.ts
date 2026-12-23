@@ -203,6 +203,11 @@ class Band {
   }
 }
 
+function claim(type: string): void {
+  const { audioSession } = navigator as Navigator & { audioSession?: { type: string } };
+  if (audioSession) audioSession.type = type;
+}
+
 function idle(time: number): number {
   const phase = (time * BPM) / 120;
   return Math.exp(-(phase - Math.floor(phase)) * 3.4) * 0.42;
@@ -219,6 +224,7 @@ export function createPlayer(): Player {
     async toggle() {
       band ??= new Band();
       playing = !playing;
+      claim(playing ? "playback" : "auto");
       if (playing) await band.start();
       else band.stop();
       return playing;
