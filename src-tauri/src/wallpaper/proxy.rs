@@ -1,3 +1,4 @@
+use super::resolver::{MAX_ZOOM, MIN_ZOOM};
 use crate::state::AppState;
 use axum::extract::{Query, State};
 use axum::http::{header, HeaderMap, StatusCode};
@@ -95,7 +96,7 @@ const EMBED_PAGE: &str = r#"<!doctype html><html><head><meta charset="utf-8"><st
 var want={pos:0,playing:true},player=null,ready=false,quiet=0,last=-1;
 function hush(){quiet=Date.now()+5000;parent.postMessage({t:"visible",v:false},"*")}
 function hideCaptions(){try{var c=player.getOption("captions","track");if(c&&c.languageCode){player.setOption("captions","track",{});player.unloadModule("captions");player.unloadModule("cc")}}catch(x){}}
-function apply(){if(!ready)return;hideCaptions();var t=player.getCurrentTime(),d=player.getDuration()||0,end=d>0?d-2:Infinity;if(t>=end){player.seekTo(0,true);hush();t=0}if(want.pos>0&&want.pos<end&&Math.abs(t-want.pos)>2.5){player.seekTo(want.pos,true);hush()}var s=player.getPlayerState();if(want.playing&&s!==1&&s!==3){player.playVideo();hush()}if(!want.playing&&s===1)player.pauseVideo();if(s===1||s===2)parent.postMessage({t:"playing"},"*");if(s!==last){if(s===1&&last!==-1)quiet=Math.max(quiet,Date.now()+3000);last=s}parent.postMessage({t:"visible",v:s===1&&Date.now()>quiet&&t<(d>12?d-12:end-0.5)},"*")}
+function apply(){if(!ready)return;hideCaptions();var t=player.getCurrentTime(),d=player.getDuration()||0,end=d>0?d-2:Infinity;if(t>=end){player.seekTo(0,true);hush();t=0}if(want.pos>0&&want.pos<end&&Math.abs(t-want.pos)>2.5){player.seekTo(want.pos,true);hush()}var s=player.getPlayerState();if(want.playing&&s!==1&&s!==3){player.playVideo();hush()}if(!want.playing&&s===1)player.pauseVideo();if(s===1||s===2)parent.postMessage({t:"playing"},"*");if(s!==last){if(s===1&&last!==-1)quiet=Math.max(quiet,Date.now()+4000);last=s}parent.postMessage({t:"visible",v:s===1&&Date.now()>quiet&&t<(d>12?d-12:end-0.5)},"*")}
 window.addEventListener("message",function(e){if(e.data&&e.data.t==="sync"){want=e.data;apply()}});
 setInterval(apply,250);setTimeout(function(){if(!ready)location.reload()},10000);
 function onYouTubeIframeAPIReady(){player=new YT.Player("p",{videoId:"__ID__",playerVars:{autoplay:1,mute:1,controls:0,disablekb:1,fs:0,modestbranding:1,rel:0,playsinline:1,iv_load_policy:3,cc_load_policy:0,loop:1,playlist:"__ID__",enablejsapi:1,origin:"__ORIGIN__"},events:{onReady:function(){ready=true;player.mute();hideCaptions();player.setPlaybackQuality("hd1080");player.playVideo()},onStateChange:function(e){if(e.data===1||e.data===2)parent.postMessage({t:"playing"},"*");if(e.data===0){player.seekTo(0,true);player.playVideo()}if(e.data!==1)hush()},onApiChange:hideCaptions,onError:function(e){parent.postMessage({t:"error",code:e.data},"*")}}})}
@@ -115,7 +116,7 @@ async fn embed_page(Query(query): Query<HashMap<String, String>>) -> Response {
     let zoom = query
         .get("z")
         .and_then(|value| value.parse::<f64>().ok())
-        .filter(|value| (1.0..=1.6).contains(value))
+        .filter(|value| (MIN_ZOOM..=MAX_ZOOM).contains(value))
         .unwrap_or(1.0);
     let valid = id.len() == 11
         && id

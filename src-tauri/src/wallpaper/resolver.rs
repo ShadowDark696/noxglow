@@ -6,6 +6,8 @@ use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex};
 
 const EMBED_OVERSCAN: f64 = 1.25;
+pub const MIN_ZOOM: f64 = 0.864;
+pub const MAX_ZOOM: f64 = 1.6;
 const STILL_DIFFERENCE: f64 = 3.0;
 
 static CHOSEN: LazyLock<Mutex<HashMap<String, String>>> = LazyLock::new(Mutex::default);
@@ -211,15 +213,12 @@ fn frame_difference(first: &image::GrayImage, second: &image::GrayImage) -> f64 
 }
 
 fn embed_zoom(found: &[image::GrayImage]) -> f64 {
-    found
-        .iter()
-        .map(|frame| {
-            let (width, height) = frame.dimensions();
-            zoom_for_rows(dark_rows(frame), width, height)
-                .max(zoom_for_columns(dark_columns(frame), width))
-        })
-        .reduce(f64::min)
-        .unwrap_or(1.0)
+    let Some((width, height)) = found.first().map(image::GrayImage::dimensions) else {
+        return 1.0;
+    };
+    let rows = found.iter().map(dark_rows).min().unwrap_or(0);
+    let columns = found.iter().map(dark_columns).min().unwrap_or(0);
+    zoom_for_rows(rows, width, height).max(zoom_for_columns(columns, width))
 }
 
 fn dark_columns(gray: &image::GrayImage) -> u32 {
@@ -237,7 +236,7 @@ fn dark_columns(gray: &image::GrayImage) -> u32 {
 
 fn zoom_for_columns(bar: u32, width: u32) -> f64 {
     let content = ((width as f64 - 2.0 * bar as f64) / width as f64).clamp(0.1, 1.0);
-    (1.03 / (EMBED_OVERSCAN * content)).clamp(1.0, 1.6)
+    (1.03 / (EMBED_OVERSCAN * content)).clamp(MIN_ZOOM, MAX_ZOOM)
 }
 
 fn dark_rows(gray: &image::GrayImage) -> u32 {
@@ -255,8 +254,9 @@ fn dark_rows(gray: &image::GrayImage) -> u32 {
 
 fn zoom_for_rows(bar: u32, width: u32, height: u32) -> f64 {
     let video = width as f64 * 9.0 / 16.0;
-    let content = ((height as f64 - 2.0 * bar as f64) / video).clamp(0.1, 1.0);
-    (1.03 / (EMBED_OVERSCAN * content)).clamp(1.0, 1.6)
+    let shape = ((height as f64 - 2.0 * bar as f64) / video).max(0.1);
+    let content = shape.min(1.0 / shape);
+    (1.03 / (EMBED_OVERSCAN * content)).clamp(MIN_ZOOM, MAX_ZOOM)
 }
 
 fn has_side_bars(gray: &image::GrayImage) -> bool {
@@ -286,7 +286,7 @@ fn has_side_bars(gray: &image::GrayImage) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{embed_zoom, has_side_bars, is_still_cover, zoom_for_rows};
+    use super::{embed_zoom, has_side_bars, is_still_cover, zoom_for_rows, MIN_ZOOM};
 
     fn pillarboxed(shade: u8) -> image::GrayImage {
         let mut picture = image::GrayImage::new(480, 360);
@@ -320,7 +320,23 @@ mod tests {
     fn zooms_past_cinema_bars() {
         let zoom = zoom_for_rows(79, 480, 360);
         assert!(zoom > 1.05 && zoom < 1.15, "{zoom}");
-        assert_eq!(zoom_for_rows(45, 480, 360), 1.0);
+        assert_eq!(zoom_for_rows(45, 480, 360), MIN_ZOOM);
+    }
+
+    #[test]
+    fn zooms_past_the_sides_of_an_old_clip() {
+        let square = zoom_for_rows(0, 480, 360);
+        assert!(square > 1.05 && square < 1.15, "{square}");
+        let wider = zoom_for_rows(20, 480, 360);
+        assert!(wider > MIN_ZOOM && wider < square, "{wider}");
+    }
+
+    #[test]
+    fn one_dark_frame_does_not_hide_the_shape() {
+        let bright = image::GrayImage::from_pixel(480, 360, image::Luma([120]));
+        let dark = image::GrayImage::from_pixel(480, 360, image::Luma([0]));
+        let alone = embed_zoom(std::slice::from_ref(&bright));
+        assert_eq!(embed_zoom(&[dark, bright]), alone);
     }
 
     #[test]
