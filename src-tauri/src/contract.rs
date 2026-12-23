@@ -892,6 +892,8 @@ pub struct Settings {
     #[serde(default)]
     pub guests: GuestSettings,
     #[serde(default)]
+    pub updates: UpdateSettings,
+    #[serde(default)]
     pub tv_host: Option<String>,
 }
 
@@ -988,6 +990,7 @@ impl Default for Settings {
             display: DisplaySettings::default(),
             playback: PlaybackSettings::default(),
             guests: GuestSettings::default(),
+            updates: UpdateSettings::default(),
             tv_host: None,
         }
     }
@@ -1150,6 +1153,18 @@ impl Default for GuestSettings {
             mode: GuestMode::Queue,
             per_guest_limit: 5,
         }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct UpdateSettings {
+    pub automatic: bool,
+}
+
+impl Default for UpdateSettings {
+    fn default() -> Self {
+        Self { automatic: true }
     }
 }
 

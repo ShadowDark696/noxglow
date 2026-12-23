@@ -366,6 +366,7 @@ export interface Settings {
   display: DisplaySettings;
   playback?: PlaybackSettings;
   guests?: GuestSettings;
+  updates?: UpdateSettings;
   tvHost?: string | null;
 }
 
@@ -493,6 +494,10 @@ export interface TvDevice {
 export type TvCastStatus = "playing" | "needs-approval" | "no-adb" | "unreachable" | "failed";
 
 export type GuestMode = "queue" | "approve" | "control";
+
+export interface UpdateSettings {
+  automatic: boolean;
+}
 
 export interface GuestSettings {
   mode: GuestMode;

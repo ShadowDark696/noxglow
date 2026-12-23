@@ -166,6 +166,7 @@ export const mockSettings: Settings = {
   playlist: { enabled: true, side: "left", tilt: 1, size: 0.4, rows: 8 },
   display: { main: null },
   playback: { crossfadeMs: 3000 },
+  updates: { automatic: true },
   tray: {
     artworkIcon: true,
     shape: "rounded",

@@ -2,6 +2,10 @@
   import type { UpdateInfo } from "@shared/contract";
   import { t } from "@/lib/i18n/index.svelte";
   import { checkUpdates, installUpdate } from "@/lib/ipc/client";
+  import { patchSettings, settingsState } from "@/lib/stores/settings.svelte";
+  import SwitchBlock from "./SwitchBlock.svelte";
+
+  const updatesItself = !navigator.userAgent.includes("Mac");
 
   let info = $state<UpdateInfo | null>(null);
   let isBusy = $state(false);
@@ -28,6 +32,14 @@
   }
 </script>
 
+{#if updatesItself}
+  <SwitchBlock
+    title={t("autoUpdate")}
+    hint={t("autoUpdateHint")}
+    checked={settingsState.current?.updates?.automatic ?? true}
+    onchange={(automatic) => patchSettings("updates", { automatic })}
+  />
+{/if}
 <div class="block">
   <span class="caption">{t("updates")}</span>
   <div class="line">

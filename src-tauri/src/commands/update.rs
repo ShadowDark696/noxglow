@@ -262,7 +262,7 @@ async fn github_update(
         .map_err(|error| AppError::Message(format!("update check failed: {error}")))
 }
 
-async fn find_update(app: &AppHandle) -> Result<Option<Update>> {
+pub(crate) async fn find_update(app: &AppHandle) -> Result<Option<Update>> {
     let config = read_config(app);
     if let Some(endpoint) = configured_endpoint(&config) {
         let updater = build_updater(app, Some(&endpoint), None)?;
@@ -272,7 +272,10 @@ async fn find_update(app: &AppHandle) -> Result<Option<Update>> {
             .map_err(|error| AppError::Message(format!("update check failed: {error}")));
     }
     if let Some(token) = configured_token(&config) {
-        return github_update(app, &config, &token).await;
+        match github_update(app, &config, &token).await {
+            Ok(update) => return Ok(update),
+            Err(error) => tracing::info!(%error, "falling back to the public update list"),
+        }
     }
     let updater = build_updater(app, None, None)?;
     updater
@@ -286,7 +289,7 @@ fn is_store_path(path: &Path) -> bool {
         .any(|part| part.as_os_str().eq_ignore_ascii_case("WindowsApps"))
 }
 
-fn store_managed() -> bool {
+pub(crate) fn store_managed() -> bool {
     cfg!(windows)
         && std::env::current_exe()
             .map(|path| is_store_path(&path))
@@ -335,6 +338,7 @@ pub async fn install_update(app: AppHandle) -> Result<bool> {
         return Ok(false);
     };
     tracing::info!(version = %update.version, "installing signed update");
+    crate::queue_store::flush(&app);
     update
         .download_and_install(|_, _| {}, || {})
         .await
