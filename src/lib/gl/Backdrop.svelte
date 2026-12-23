@@ -3,7 +3,7 @@
   import { fade } from "svelte/transition";
   import { glassContext } from "@/lib/glass/glassContext";
   import { WebglGlassBackdrop } from "@/lib/glass/webglGlass";
-  import { beat } from "@/lib/stores/beat";
+  import { beat, followBeat } from "@/lib/stores/beat";
   import { heldArtwork } from "@/lib/stores/heldArtwork.svelte";
   import { nowPlaying } from "@/lib/stores/nowPlaying.svelte";
   import { palette } from "@/lib/stores/palette.svelte";
@@ -85,6 +85,16 @@
     if (mediaElement instanceof HTMLVideoElement) return syncVideo(mediaElement);
   });
 
+  $effect(() => {
+    if (isDirect) return;
+    const stopBeat = followBeat();
+    const timer = setInterval(() => aurora.setBeat(beat.bass), 33);
+    return () => {
+      clearInterval(timer);
+      stopBeat();
+    };
+  });
+
   onMount(() => {
     const resize = () => {
       aurora.resize(innerWidth, innerHeight);
@@ -95,11 +105,7 @@
     aurora.start();
     glassBackdrop?.setFrameHook(drawFrame);
     glassBackdrop?.start();
-    const beatTimer = setInterval(() => {
-      if (!isDirect) aurora.setBeat(beat.bass);
-    }, 33);
     return () => {
-      clearInterval(beatTimer);
       removeEventListener("resize", resize);
       glassBackdrop?.stop();
       glassContext.backdrop = null;

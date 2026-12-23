@@ -565,6 +565,7 @@ export interface EventMap {
   "play-failed": PlayFailure;
   palette: Palette;
   beat: BeatFrame;
+  kick: BeatFrame;
   lyrics: Lyrics | null;
   "artist-albums": Album[];
   "up-next": Track[];

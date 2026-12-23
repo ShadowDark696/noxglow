@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { beat } from "@/lib/stores/beat";
+  import { beat, followBeat } from "@/lib/stores/beat";
   import { nowPlaying } from "@/lib/stores/nowPlaying.svelte";
   import { palette } from "@/lib/stores/palette.svelte";
   import { powerState } from "@/lib/stores/power.svelte";
@@ -27,10 +27,12 @@
   });
 
   onMount(() => {
+    const stopBeat = followBeat();
     const resize = () => light.resize(innerWidth, innerHeight);
     resize();
     addEventListener("resize", resize);
     return () => {
+      stopBeat();
       removeEventListener("resize", resize);
       light.destroy();
     };

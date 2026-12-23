@@ -11,6 +11,7 @@ pub enum Event {
     NowPlaying(NowPlaying),
     Palette(Palette),
     Beat(BeatFrame),
+    Kick(BeatFrame),
     Lyrics(Option<Lyrics>),
     ArtistAlbums(Vec<Album>),
     UpNext(Vec<Track>),
@@ -53,6 +54,7 @@ fn deliver(app: &AppHandle, event: Event) {
             crate::playlists::plays::observe_now_playing(state.inner(), playing.clone());
         }
     }
+    crate::windows::edge::hear(app, &event);
     let (name, payload) = event.into_parts();
     crate::tv::publish(name, &payload);
     if let Err(error) = app.emit(name, payload) {
@@ -66,6 +68,7 @@ impl Event {
             Event::NowPlaying(payload) => ("now-playing", serde_json::to_value(payload)),
             Event::Palette(payload) => ("palette", serde_json::to_value(payload)),
             Event::Beat(payload) => ("beat", serde_json::to_value(payload)),
+            Event::Kick(payload) => ("kick", serde_json::to_value(payload)),
             Event::Lyrics(payload) => ("lyrics", serde_json::to_value(payload)),
             Event::ArtistAlbums(payload) => ("artist-albums", serde_json::to_value(payload)),
             Event::UpNext(payload) => ("up-next", serde_json::to_value(payload)),
@@ -183,6 +186,7 @@ mod tests {
         let names = [
             parts(Event::NowPlaying(NowPlaying::default())).0,
             parts(Event::Beat(BeatFrame::default())).0,
+            parts(Event::Kick(BeatFrame::default())).0,
             parts(Event::Lyrics(None)).0,
             parts(Event::UpNext(Vec::new())).0,
             parts(Event::ArtistAlbums(Vec::new())).0,

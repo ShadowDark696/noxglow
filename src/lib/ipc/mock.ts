@@ -107,6 +107,8 @@ function publishNowPlaying(patch: Partial<NowPlaying>): void {
   emit("now-playing", nowPlaying);
 }
 
+let wasKicking = false;
+
 function emitBeat(): void {
   if (!nowPlaying.isPlaying) {
     emit("beat", { energy: 0, bass: 0, mid: 0, high: 0, onset: false, bpm: null });
@@ -123,6 +125,8 @@ function emitBeat(): void {
     bpm: 120,
   };
   emit("beat", frame);
+  if (frame.onset && !wasKicking) emit("kick", frame);
+  wasKicking = frame.onset;
 }
 
 function publishSnapshot(): void {

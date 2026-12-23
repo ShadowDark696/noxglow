@@ -5,7 +5,7 @@
   import { t, type Key } from "@/lib/i18n/index.svelte";
   import { setSettings } from "@/lib/ipc/client";
   import { frameIntervalMs, takeFrame } from "@/lib/perf/frameCap";
-  import { beat } from "@/lib/stores/beat";
+  import { beat, followBeat } from "@/lib/stores/beat";
   import { settingsState } from "@/lib/stores/settings.svelte";
   import {
     bandFrequencies,
@@ -97,6 +97,7 @@
   let peaks = $state<number[]>(Array.from({ length: BAR_COUNT }, () => 0));
 
   onMount(() => {
+    const stopBeat = followBeat();
     let due = 0;
     let frame = requestAnimationFrame(function tick(time) {
       const capped = takeFrame(due, time, frameIntervalMs(settingsState.current?.performance.fpsCap));
@@ -113,7 +114,10 @@
       }
       frame = requestAnimationFrame(tick);
     });
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      stopBeat();
+      cancelAnimationFrame(frame);
+    };
   });
 </script>
 
