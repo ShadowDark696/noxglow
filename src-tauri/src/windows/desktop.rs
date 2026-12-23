@@ -22,6 +22,7 @@ pub fn create(app: &AppHandle) -> Result<()> {
     .transparent(true)
     .decorations(false)
     .resizable(false)
+    .minimizable(false)
     .shadow(false)
     .skip_taskbar(true)
     .always_on_top(false)
@@ -426,6 +427,11 @@ mod z_order {
                 }
                 if !visible {
                     continue;
+                }
+                if window.is_minimized().unwrap_or(false) {
+                    crate::windows::show_passive(&window);
+                    layer = Layer::Bottom;
+                    place(&window, layer);
                 }
                 if let (Some(manager), Ok(own)) = (manager.as_ref(), window.hwnd()) {
                     let here = is_here(manager, own);
