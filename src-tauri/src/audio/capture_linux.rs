@@ -241,7 +241,7 @@ fn run_capture(
                 to_mono(&buffer[..usable], BLOCK_ALIGN, &mut mono);
                 for frame in analyzer.push(&mono) {
                     if let Ok(mut slot) = latest.lock() {
-                        *slot = frame;
+                        *slot = crate::audio::keep_onset(*slot, frame);
                     }
                 }
             }

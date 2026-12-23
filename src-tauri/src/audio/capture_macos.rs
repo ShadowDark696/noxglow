@@ -80,7 +80,7 @@ impl AudioSink {
         };
         for frame in analyzer.push(&mono) {
             if let Ok(mut slot) = self.latest.lock() {
-                *slot = frame;
+                *slot = crate::audio::keep_onset(*slot, frame);
             }
         }
     }

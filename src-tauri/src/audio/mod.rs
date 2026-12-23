@@ -18,6 +18,24 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tauri::{AppHandle, Manager};
 
+const BEAT_EVERY: Duration = Duration::from_millis(33);
+
+pub(crate) fn keep_onset(waiting: BeatFrame, next: BeatFrame) -> BeatFrame {
+    BeatFrame {
+        onset: waiting.onset || next.onset,
+        ..next
+    }
+}
+
+fn take_beat(latest: &Mutex<BeatFrame>) -> BeatFrame {
+    let Ok(mut slot) = latest.lock() else {
+        return BeatFrame::default();
+    };
+    let frame = *slot;
+    slot.onset = false;
+    frame
+}
+
 pub fn spawn(app: AppHandle) {
     let latest = Arc::new(Mutex::new(BeatFrame::default()));
     let paused = Arc::new(AtomicBool::new(true));
@@ -30,7 +48,7 @@ pub fn spawn(app: AppHandle) {
             let playing = state.is_playing();
             paused.store(!playing, Ordering::Relaxed);
             tokio::time::sleep(if playing {
-                Duration::from_millis(16)
+                BEAT_EVERY
             } else {
                 Duration::from_millis(500)
             })
@@ -38,11 +56,33 @@ pub fn spawn(app: AppHandle) {
             if !playing {
                 continue;
             }
-            let frame = latest.lock().map(|value| *value).unwrap_or_default();
+            let frame = take_beat(&latest);
             if let Ok(mut slot) = state.last_beat.lock() {
                 *slot = frame;
             }
             events::emit(&app, Event::Beat(frame));
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_hit_between_two_sends_is_not_lost() {
+        let hit = BeatFrame {
+            onset: true,
+            ..BeatFrame::default()
+        };
+        let calm = BeatFrame {
+            bass: 0.4,
+            ..BeatFrame::default()
+        };
+        let latest = Mutex::new(keep_onset(hit, calm));
+        let sent = take_beat(&latest);
+        assert!(sent.onset);
+        assert_eq!(sent.bass, 0.4);
+        assert!(!take_beat(&latest).onset);
+    }
 }

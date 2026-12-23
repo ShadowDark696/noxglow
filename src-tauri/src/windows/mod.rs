@@ -1,3 +1,5 @@
+#[cfg_attr(not(windows), allow(dead_code))]
+pub mod cover;
 pub mod curtain;
 pub mod desktop;
 pub mod edge;
@@ -127,7 +129,7 @@ fn spawn_topology_watch(app: AppHandle) {
 }
 
 #[cfg(target_os = "windows")]
-const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows --disable-direct-composition-video-overlays";
+const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows --disable-direct-composition-video-overlays --process-per-site";
 
 pub fn awake<'a, R: tauri::Runtime, M: tauri::Manager<R>>(
     builder: tauri::WebviewWindowBuilder<'a, R, M>,
