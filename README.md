@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="../../releases/latest"><b>Download</b></a> · <a href="README.es.md">Español</a>
+  <a href="https://shadowdark696.github.io/noxglow/"><b>Website</b></a> · <a href="../../releases/latest"><b>Download</b></a> · <a href="README.es.md">Español</a>
 </p>
 
 ## What it is
@@ -43,7 +43,7 @@ On Windows, `Noxglow_x.y.z_x64-installer.exe` and `Noxglow_x.y.z_x64-setup.exe` 
 
 No Windows installer has an Authenticode signature, so SmartScreen may say "Windows protected your PC". Click "More info", then "Run anyway". The updater checks downloads with its own signature (minisign), which is not Authenticode.
 
-For web players, unzip `noxglow-bridge-*.zip` and load it in `chrome://extensions` with developer mode on. Recording the lyrics video needs [ffmpeg](https://ffmpeg.org) (`winget install ffmpeg`).
+Desktop apps such as Spotify work without setup. For music in the browser, open Settings > Extras > Browser extension: the extension comes with the app and Noxglow walks you through loading it in Chrome, Edge or Brave. `noxglow-bridge-*.zip` in the release is the same extension on its own. Recording the lyrics video needs [ffmpeg](https://ffmpeg.org) (`winget install ffmpeg`).
 
 On macOS, sync by voice uses whisper.cpp from Homebrew: `brew install whisper-cpp`.
 
