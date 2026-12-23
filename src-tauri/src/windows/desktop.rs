@@ -182,6 +182,13 @@ mod z_order {
         }
     }
 
+    unsafe fn is_shell_backdrop(hwnd: HWND, screen_area: i64) -> bool {
+        IsWindowVisible(hwnd).as_bool()
+            && matches!(class_of(hwnd).as_str(), "Progman" | "WorkerW")
+            && covers_enough(hwnd, screen_area)
+            && !is_cloaked(hwnd)
+    }
+
     unsafe fn is_app_window(hwnd: HWND, probe: &Probe) -> bool {
         if !IsWindowVisible(hwnd).as_bool() || IsIconic(hwnd).as_bool() || is_cloaked(hwnd) {
             return false;
@@ -214,6 +221,9 @@ mod z_order {
 
     unsafe extern "system" fn visit(hwnd: HWND, lparam: LPARAM) -> BOOL {
         let probe = &mut *(lparam.0 as *mut Probe);
+        if is_shell_backdrop(hwnd, probe.screen_area) {
+            return BOOL(0);
+        }
         if is_app_window(hwnd, probe) {
             probe.found = Some(hwnd);
             return BOOL(0);
@@ -313,13 +323,7 @@ mod z_order {
             let Ok(above) = (unsafe { GetWindow(current, GW_HWNDPREV) }) else {
                 return false;
             };
-            let covers = unsafe {
-                IsWindowVisible(above).as_bool()
-                    && matches!(class_of(above).as_str(), "Progman" | "WorkerW")
-                    && covers_enough(above, area)
-                    && !is_cloaked(above)
-            };
-            if covers {
+            if unsafe { is_shell_backdrop(above, area) } {
                 return true;
             }
             current = above;
