@@ -9,7 +9,9 @@
   Windows, macOS y Linux. Gratis y de código abierto.
 </p>
 
-<p align="center"><a href="README.md">English</a></p>
+<p align="center">
+  <a href="https://shadowdark696.github.io/noxglow/"><b>Página</b></a> · <a href="../../releases/latest"><b>Descargar</b></a> · <a href="README.md">English</a>
+</p>
 
 ## Qué es
 
@@ -41,7 +43,7 @@ En Windows, `Noxglow_x.y.z_x64-installer.exe` y `Noxglow_x.y.z_x64-setup.exe` so
 
 Ningún instalador de Windows tiene firma de Authenticode: SmartScreen puede avisar "Windows protegió tu PC"; entra en "Más información" y elige "Ejecutar de todas formas". El actualizador valida las descargas con una firma propia (minisign), que no es firma de Authenticode.
 
-Para reproductores web, descomprime `noxglow-bridge-*.zip` y cárgalo en `chrome://extensions` con el modo desarrollador. Grabar video de la letra necesita [ffmpeg](https://ffmpeg.org) (`winget install ffmpeg`).
+Las apps de escritorio, como Spotify, funcionan sin configurar nada. Para música en el navegador, abre Ajustes > Extras > Extensión del navegador: la extensión viene con la app y Noxglow te guía para cargarla en Chrome, Edge o Brave. El `noxglow-bridge-*.zip` de la release es la misma extensión suelta. Grabar video de la letra necesita [ffmpeg](https://ffmpeg.org) (`winget install ffmpeg`).
 
 En macOS la sincronización por voz usa whisper.cpp de Homebrew: `brew install whisper-cpp`.
 
