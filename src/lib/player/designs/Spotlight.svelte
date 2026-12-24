@@ -36,16 +36,27 @@
     display: grid;
     flex: 1;
     gap: var(--space-3);
+    min-width: 0;
   }
 
   h1 {
     margin: 0;
+    display: -webkit-box;
+    overflow: hidden;
+    padding-bottom: 0.12em;
     font-size: clamp(36px, 5vw, 76px);
     line-height: 1;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
   }
 
   p {
+    overflow: hidden;
     margin: 0;
     opacity: 0.7;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 </style>
