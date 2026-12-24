@@ -1,12 +1,15 @@
-Noxglow 0.1.16: the player designs, tried with real songs this time.
+Noxglow 0.2.0: tested the way people actually use it.
 
 ## Fixed
 
-- The Showcase design was empty with most real songs. It is back, and it stays below the clock.
-- Studio, Dial, Spotlight and Vision show covers from your queue when there are no albums to show.
-- Long song titles and artist names no longer push the covers around.
-- With the player at its largest size, the clock shrinks to fit instead of being cut off at the top.
-- The "Lyrics only" button was half off the screen in seven designs.
+- YouTube ads no longer show up as the song that is playing.
+- Changing your mind quickly between a song on your PC and one in the browser no longer leaves both playing.
+- Guests at a party can find songs while a song from your PC is playing.
+- The Tile and Pocket designs were cut off in the corner of the screen.
+- Long titles in the Spotlight design no longer run into the clock on small screens.
+- Settings no longer stack some texts one word per line.
+
+If you use the browser extension, restart your browser after updating, or press the reload arrow on the extension. Two of these fixes live there.
 
 ## Installing on Windows
 
