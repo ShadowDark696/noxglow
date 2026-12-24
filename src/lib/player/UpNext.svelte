@@ -202,6 +202,7 @@
     font-size: calc(17 * var(--u, 1px));
     font-weight: 700;
     letter-spacing: -0.02em;
+    white-space: nowrap;
   }
 
   .chevron {

@@ -6,12 +6,22 @@
   import { viewport } from "@/lib/stores/viewport.svelte";
   import ClockDigits from "./ClockDigits.svelte";
 
+  const DIGITS_TALL = 229;
+  const DATE_TALL = 21;
+
+  interface Props {
+    room?: number;
+  }
+
+  let { room = Infinity }: Props = $props();
   let now = $state(new Date());
 
   const clock = $derived(settingsState.current?.clock);
   const is24h = $derived(clock?.format24h ?? true);
-  const scale = $derived((60 + 150 * (clock?.size ?? 0.5)) / 135);
+  const wanted = $derived((60 + 150 * (clock?.size ?? 0.5)) / 135);
   const stretch = $derived((100 + 400 * (clock?.stretch ?? 0.55)) / 320);
+  const tall = $derived(DIGITS_TALL * stretch + ((clock?.showDate ?? true) ? DATE_TALL : 0));
+  const scale = $derived(Math.max(0.3, Math.min(wanted, room / tall)));
   const weight = $derived((250 + 600 * (clock?.weight ?? 0.3)) / 430);
   const tint = $derived(Math.min(40 + 100 * (clock?.tint ?? 0.45), 100));
   const isTinted = $derived((clock?.useArtworkColor ?? true) && nowPlaying.isPlaying);
