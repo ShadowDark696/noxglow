@@ -3,43 +3,31 @@ const LEVEL = 0.2;
 
 type Mode = readonly [ratio: number, loud: number, hold: number];
 
+const KALIMBA: Mode[] = [
+  [1, 1, 1],
+  [2, 0.1, 0.5],
+  [3, 0.05, 0.3],
+  [5.9, 0.07, 0.07],
+];
 const GLASS: Mode[] = [
   [1, 1, 1],
-  [2.32, 0.34, 0.55],
-  [4.25, 0.15, 0.32],
-  [6.63, 0.06, 0.18],
-  [9.38, 0.025, 0.1],
+  [2, 0.28, 0.7],
+  [3, 0.06, 0.4],
+  [4, 0.09, 0.3],
 ];
-const TINES: Mode[] = [
+const MARIMBA: Mode[] = [
   [1, 1, 1],
-  [2, 0.12, 0.4],
-  [5.4, 0.2, 0.1],
-  [8.9, 0.07, 0.05],
+  [3.93, 0.16, 0.22],
+  [9.2, 0.04, 0.07],
 ];
-const WOOD: Mode[] = [
+const BOX: Mode[] = [
   [1, 1, 1],
-  [2.6, 0.42, 0.5],
-  [4.1, 0.16, 0.3],
-];
-const METAL: Mode[] = [
-  [1, 0.8, 1],
-  [1.48, 0.5, 0.75],
-  [2.11, 0.3, 0.5],
-  [2.9, 0.14, 0.3],
-];
-const BRONZE: Mode[] = [
-  [1, 1, 1],
-  [1.52, 0.55, 0.8],
-  [2, 0.45, 0.7],
-  [2.74, 0.28, 0.45],
-  [3.6, 0.15, 0.3],
-];
-const STAR: Mode[] = [
-  [1, 1, 1],
-  [2.76, 0.22, 0.4],
+  [2, 0.3, 0.6],
+  [3, 0.12, 0.35],
+  [6.27, 0.08, 0.1],
 ];
 
-export interface Tone {
+export interface Sample {
   buffer: AudioBuffer;
   note: number;
 }
@@ -49,21 +37,23 @@ export function pitch(note: number): number {
 }
 
 function level(buffer: AudioBuffer): AudioBuffer {
-  const data = buffer.getChannelData(0);
+  const sides = Array.from({ length: buffer.numberOfChannels }, (_, index) => buffer.getChannelData(index));
   const window = Math.floor(RATE * 0.05);
+  const power = (at: number): number =>
+    sides.reduce((sum, side) => sum + (side[at] ?? 0) ** 2, 0) / sides.length;
   let sum = 0;
   let most = 1e-9;
-  for (let i = 0; i < data.length; i++) {
-    sum += (data[i] ?? 0) ** 2 - (i >= window ? (data[i - window] ?? 0) ** 2 : 0);
+  for (let i = 0; i < buffer.length; i++) {
+    sum += power(i) - (i >= window ? power(i - window) : 0);
     most = Math.max(most, sum / window);
   }
   const gain = LEVEL / Math.sqrt(most);
-  for (let i = 0; i < data.length; i++) data[i] = (data[i] ?? 0) * gain;
+  for (const side of sides) for (let i = 0; i < side.length; i++) side[i] = (side[i] ?? 0) * gain;
   return buffer;
 }
 
 async function bake(seconds: number, paint: (context: OfflineAudioContext) => void): Promise<AudioBuffer> {
-  const context = new OfflineAudioContext(1, Math.ceil(seconds * RATE), RATE);
+  const context = new OfflineAudioContext(2, Math.ceil(seconds * RATE), RATE);
   paint(context);
   return level(await context.startRendering());
 }
@@ -72,162 +62,240 @@ function shape(context: OfflineAudioContext, peak: number, attack: number, tail:
   const node = context.createGain();
   node.gain.setValueAtTime(0, 0);
   node.gain.linearRampToValueAtTime(peak, attack);
-  node.gain.exponentialRampToValueAtTime(0.0001, attack + tail);
-  node.gain.linearRampToValueAtTime(0, attack + tail + 0.01);
+  node.gain.exponentialRampToValueAtTime(peak * 0.0005, attack + tail);
+  node.gain.linearRampToValueAtTime(0, attack + tail + 0.02);
   return node;
 }
 
 function noise(context: OfflineAudioContext): AudioBufferSourceNode {
   const source = context.createBufferSource();
-  const buffer = context.createBuffer(1, context.length, RATE);
-  const data = buffer.getChannelData(0);
-  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  const buffer = context.createBuffer(2, context.length, RATE);
+  for (let channel = 0; channel < 2; channel++) {
+    const data = buffer.getChannelData(channel);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  }
   source.buffer = buffer;
   source.start();
   return source;
 }
 
-function band(context: OfflineAudioContext, frequency: number, sharp: number): BiquadFilterNode {
-  const filter = context.createBiquadFilter();
-  filter.type = "bandpass";
-  filter.frequency.value = frequency;
-  filter.Q.value = sharp;
-  return filter;
+function filter(
+  context: OfflineAudioContext,
+  type: BiquadFilterType,
+  frequency: number,
+  sharp = 0.5,
+): BiquadFilterNode {
+  const node = context.createBiquadFilter();
+  node.type = type;
+  node.frequency.value = frequency;
+  node.Q.value = sharp;
+  return node;
 }
 
-function struck(
-  modes: Mode[],
-  note: number,
-  ring: number,
-  contact = 0,
-  attack = 0.0015,
-): Promise<AudioBuffer> {
-  return bake(ring + 0.05, (context) => {
-    for (const [ratio, loud, hold] of modes) {
-      if (pitch(note) * ratio > 15000) continue;
-      for (const drift of [-1.6, 1.9]) {
+function aside(context: OfflineAudioContext, pan: number): StereoPannerNode {
+  const node = context.createStereoPanner();
+  node.pan.value = pan;
+  node.connect(context.destination);
+  return node;
+}
+
+function knock(context: OfflineAudioContext, loud: number, tone: number, tail: number): void {
+  noise(context)
+    .connect(filter(context, "lowpass", tone))
+    .connect(shape(context, loud, 0.002, tail))
+    .connect(context.destination);
+}
+
+function struck(modes: Mode[], ring: number, attack: number, body = 0) {
+  return (note: number): Promise<AudioBuffer> => {
+    const length = ring * 2 ** ((72 - note) / 30);
+    return bake(length + attack + 0.05, (context) => {
+      for (const side of [-1, 1]) {
+        const out = aside(context, side * 0.45);
+        for (const [ratio, loud, hold] of modes) {
+          if (pitch(note) * ratio > 12000) continue;
+          const voice = context.createOscillator();
+          voice.frequency.value = pitch(note) * ratio;
+          voice.detune.value = side * 1.4;
+          voice.connect(shape(context, 0.3 * loud, attack, length * hold)).connect(out);
+          voice.start();
+        }
+      }
+      if (body > 0) knock(context, body, 700, 0.05);
+    });
+  };
+}
+
+function felt(note: number): Promise<AudioBuffer> {
+  const ring = 2.4 * 2 ** ((60 - note) / 26);
+  return bake(ring + 0.06, (context) => {
+    for (const side of [-1, 1]) {
+      const out = aside(context, side * 0.4);
+      for (let n = 1; n <= 9; n++) {
+        const tone = pitch(note) * n * Math.sqrt(1 + 0.0004 * n * n);
+        if (tone > 9000) break;
         const voice = context.createOscillator();
-        voice.frequency.value = pitch(note) * ratio;
-        voice.detune.value = drift;
-        voice.connect(shape(context, 0.3 * loud, attack, ring * hold)).connect(context.destination);
+        voice.frequency.value = tone;
+        voice.detune.value = side * 1.1;
+        voice.connect(shape(context, 0.32 / n ** 1.9, 0.006, ring / (1 + 0.42 * (n - 1)))).connect(out);
         voice.start();
       }
     }
-    if (contact > 0)
-      noise(context)
-        .connect(band(context, 1700, 0.9))
-        .connect(shape(context, contact, 0.001, 0.014))
-        .connect(context.destination);
+    knock(context, 0.16, 420, 0.07);
   });
 }
 
-function sweep(from: number, to: number, glide: number, tail: number): Promise<AudioBuffer> {
-  return bake(tail + 0.05, (context) => {
+function harp(note: number): AudioBuffer {
+  const ring = 1.9 * 2 ** ((64 - note) / 24);
+  const length = Math.ceil((ring * 0.8 + 0.05) * RATE);
+  const buffer = new AudioBuffer({ length, numberOfChannels: 2, sampleRate: RATE });
+  const burst = Float32Array.from({ length: Math.ceil(RATE / pitch(note)) }, () => Math.random() * 2 - 1);
+  for (let pass = 0; pass < 3; pass++) {
+    let soft = burst.at(-1) ?? 0;
+    for (let i = 0; i < burst.length; i++) {
+      soft += ((burst[i] ?? 0) - soft) * 0.34;
+      burst[i] = soft;
+    }
+  }
+  const middle = burst.reduce((sum, value) => sum + value, 0) / burst.length;
+  for (let channel = 0; channel < 2; channel++) {
+    const data = buffer.getChannelData(channel);
+    const tone = pitch(note) * (channel ? 1.0006 : 0.9994);
+    const period = RATE / tone;
+    const whole = Math.floor(period - 0.7);
+    const part = period - whole - 0.5;
+    const bend = (1 - part) / (1 + part);
+    const keep = 10 ** (-3 / (ring * tone));
+    let low = 0;
+    let bent = 0;
+    for (let i = 0; i < length; i++) {
+      const next = 0.5 * ((data[i - whole] ?? 0) + (data[i - whole - 1] ?? 0));
+      bent = bend * next + low - bend * bent;
+      low = next;
+      data[i] = (i < burst.length ? (burst[i] ?? 0) - middle : 0) + keep * bent;
+    }
+    const fade = Math.floor(RATE * 0.2);
+    for (let i = 0; i < fade; i++) data[length - 1 - i] = ((data[length - 1 - i] ?? 0) * i) / fade;
+    for (let i = 0; i < 90; i++) data[i] = ((data[i] ?? 0) * i) / 90;
+  }
+  return level(buffer);
+}
+
+function warm(note: number): Promise<AudioBuffer> {
+  return bake(2.1, (context) => {
+    const swell = shape(context, 0.4, 0.09, 1.9);
+    const soft = filter(context, "lowpass", 500, 0.4);
+    soft.frequency.setValueAtTime(420, 0);
+    soft.frequency.linearRampToValueAtTime(1500, 0.16);
+    soft.frequency.exponentialRampToValueAtTime(320, 1.6);
+    soft.connect(swell).connect(context.destination);
+    for (const [ratio, drift, pan, loud] of [
+      [1, -7, -0.7, 0.5],
+      [1, 6, 0.7, 0.5],
+      [1, 0, 0, 0.35],
+      [0.5, 2, 0, 0.3],
+    ] as const) {
+      const voice = context.createOscillator();
+      const gain = context.createGain();
+      const side = context.createStereoPanner();
+      voice.type = ratio === 1 ? "sawtooth" : "triangle";
+      voice.frequency.value = pitch(note) * ratio;
+      voice.detune.value = drift;
+      gain.gain.value = loud;
+      side.pan.value = pan;
+      voice.connect(gain).connect(side).connect(soft);
+      voice.start();
+    }
+  });
+}
+
+function flute(note: number): Promise<AudioBuffer> {
+  return bake(1.35, (context) => {
+    const breath = shape(context, 0.5, 0.07, 1.2);
+    const wave = context.createOscillator();
+    const depth = context.createGain();
+    wave.frequency.value = 4.8;
+    depth.gain.setValueAtTime(0, 0.2);
+    depth.gain.linearRampToValueAtTime(7, 0.6);
+    wave.connect(depth);
+    wave.start();
+    breath.connect(context.destination);
+    for (const [ratio, loud, drift] of [
+      [1, 0.6, -2],
+      [1, 0.4, 3],
+      [2, 0.14, 0],
+      [3, 0.05, 0],
+    ] as const) {
+      const voice = context.createOscillator();
+      const gain = context.createGain();
+      voice.frequency.value = pitch(note) * ratio;
+      voice.detune.value = drift;
+      gain.gain.value = loud;
+      depth.connect(voice.detune);
+      voice.connect(gain).connect(breath);
+      voice.start();
+    }
+    noise(context)
+      .connect(filter(context, "bandpass", pitch(note) * 2, 1.5))
+      .connect(shape(context, 0.09, 0.03, 0.3))
+      .connect(context.destination);
+  });
+}
+
+function sub(): Promise<AudioBuffer> {
+  return bake(0.6, (context) => {
     const voice = context.createOscillator();
-    voice.frequency.setValueAtTime(from, 0);
-    voice.frequency.exponentialRampToValueAtTime(to, glide);
-    voice.connect(shape(context, 0.8, 0.004, tail)).connect(context.destination);
+    voice.frequency.setValueAtTime(92, 0);
+    voice.frequency.exponentialRampToValueAtTime(pitch(36), 0.09);
+    voice.connect(shape(context, 0.8, 0.008, 0.52)).connect(context.destination);
     voice.start();
   });
 }
 
-function neon(note: number): Promise<AudioBuffer> {
+function tap(note: number): Promise<AudioBuffer> {
+  return bake(0.12, (context) => {
+    const voice = context.createOscillator();
+    voice.frequency.setValueAtTime(pitch(note) * 1.25, 0);
+    voice.frequency.exponentialRampToValueAtTime(pitch(note), 0.02);
+    voice.connect(shape(context, 0.4, 0.002, 0.07)).connect(context.destination);
+    voice.start();
+    knock(context, 0.35, 1900, 0.022);
+  });
+}
+
+function air(): Promise<AudioBuffer> {
   return bake(0.75, (context) => {
-    const filter = context.createBiquadFilter();
-    filter.type = "lowpass";
-    filter.Q.value = 5;
-    filter.frequency.setValueAtTime(1900, 0);
-    filter.frequency.exponentialRampToValueAtTime(260, 0.38);
-    filter.connect(shape(context, 0.4, 0.004, 0.68)).connect(context.destination);
-    for (const [ratio, drift] of [
-      [1, -6],
-      [1, 7],
-      [0.5, 0],
-    ] as const) {
-      const voice = context.createOscillator();
-      voice.type = ratio === 1 ? "sawtooth" : "square";
-      voice.frequency.value = pitch(note) * ratio;
-      voice.detune.value = drift;
-      voice.connect(filter);
-      voice.start();
-    }
-  });
-}
-
-function sung(note: number): Promise<AudioBuffer> {
-  return bake(1.05, (context) => {
-    const throat = context.createGain();
-    const wave = context.createOscillator();
-    const depth = context.createGain();
-    wave.frequency.value = 5.4;
-    depth.gain.value = 9;
-    wave.connect(depth);
-    wave.start();
-    for (const drift of [-8, 0, 9]) {
-      const voice = context.createOscillator();
-      voice.type = "sawtooth";
-      voice.frequency.value = pitch(note);
-      voice.detune.value = drift;
-      depth.connect(voice.detune);
-      voice.connect(throat);
-      voice.start();
-    }
-    const mouth = shape(context, 0.7, 0.05, 0.94);
-    for (const [frequency, loud] of [
-      [620, 1],
-      [1080, 0.5],
-      [2600, 0.07],
-    ] as const) {
-      const gain = context.createGain();
-      gain.gain.value = loud;
-      throat
-        .connect(band(context, frequency, 7))
-        .connect(gain)
-        .connect(mouth);
-    }
-    mouth.connect(context.destination);
-  });
-}
-
-function air(from: number, to: number, attack: number, tail: number, sharp: number): Promise<AudioBuffer> {
-  return bake(attack + tail + 0.05, (context) => {
-    const filter = band(context, from, sharp);
-    filter.frequency.setValueAtTime(from, 0);
-    filter.frequency.exponentialRampToValueAtTime(to, attack + tail);
+    const mouth = filter(context, "bandpass", 420, 0.6);
+    mouth.frequency.setValueAtTime(420, 0);
+    mouth.frequency.exponentialRampToValueAtTime(1300, 0.3);
+    mouth.frequency.exponentialRampToValueAtTime(500, 0.7);
     noise(context)
-      .connect(filter)
-      .connect(shape(context, 0.7, attack, tail))
+      .connect(mouth)
+      .connect(filter(context, "lowpass", 2600))
+      .connect(shape(context, 0.6, 0.2, 0.48))
       .connect(context.destination);
   });
 }
 
 function rim(): Promise<AudioBuffer> {
   return bake(4, (context) => {
-    const swell = context.createGain();
-    swell.gain.value = 0.6;
-    swell.connect(context.destination);
-    for (const [speed, depth] of [
-      [5.25, 0.14],
-      [0.5, 0.18],
-    ] as const) {
-      const wave = context.createOscillator();
-      const amount = context.createGain();
-      wave.frequency.value = speed;
-      amount.gain.value = depth;
-      wave.connect(amount).connect(swell.gain);
-      wave.start();
-    }
-    for (const [tone, loud] of [
-      [392, 0.6],
-      [392.5, 0.5],
-      [784, 0.16],
-      [1176, 0.05],
+    for (const [note, loud, pan, speed] of [
+      [60, 0.5, -0.5, 0.25],
+      [67, 0.4, 0.5, 0.5],
+      [72, 0.16, -0.2, 0.75],
+      [79, 0.05, 0.3, 0.5],
     ] as const) {
       const voice = context.createOscillator();
       const gain = context.createGain();
-      voice.frequency.value = tone;
+      const wave = context.createOscillator();
+      const depth = context.createGain();
+      voice.frequency.value = Math.round(pitch(note) * 4) / 4;
       gain.gain.value = loud;
-      voice.connect(gain).connect(swell);
+      wave.frequency.value = speed;
+      depth.gain.value = loud * 0.4;
+      wave.connect(depth).connect(gain.gain);
+      wave.start();
+      voice.connect(gain).connect(aside(context, pan));
       voice.start();
     }
   });
@@ -252,14 +320,16 @@ function current(): AudioBuffer {
 }
 
 export function hall(sampleRate: number): AudioBuffer {
-  const length = Math.floor(sampleRate * 1.9);
+  const length = Math.floor(sampleRate * 2.6);
+  const wait = Math.floor(sampleRate * 0.018);
   const buffer = new AudioBuffer({ length, numberOfChannels: 2, sampleRate });
   for (let channel = 0; channel < 2; channel++) {
     const data = buffer.getChannelData(channel);
     let soft = 0;
-    for (let i = 0; i < length; i++) {
+    for (let i = wait; i < length; i++) {
       const left = 1 - i / length;
-      soft += ((Math.random() * 2 - 1) * left ** 3 - soft) * (0.12 + 0.45 * left ** 2);
+      const fade = Math.exp((-5.2 * i) / length) * left;
+      soft += ((Math.random() * 2 - 1) * fade - soft) * (0.08 + 0.34 * left ** 2);
       data[i] = soft;
     }
   }
@@ -267,26 +337,26 @@ export function hall(sampleRate: number): AudioBuffer {
 }
 
 const RECIPES = {
-  bell: [84, () => struck(GLASS, 84, 1.9)],
-  tick: [91, () => struck(GLASS, 91, 0.2)],
-  star: [93, () => struck(STAR, 93, 0.45)],
-  tine: [72, () => struck(TINES, 72, 0.95, 0.12)],
-  wood: [67, () => struck(WOOD, 67, 0.17, 0.25)],
-  coin: [86, () => struck(METAL, 86, 1.1, 0.05)],
-  gong: [43, () => struck(BRONZE, 43, 3.4, 0, 0.012)],
-  drop: [76, () => sweep(430, 900, 0.06, 0.1)],
-  bubble: [72, () => sweep(300, 1250, 0.1, 0.14)],
-  thump: [36, () => sweep(118, 52, 0.12, 0.5)],
-  neon: [60, () => neon(60)],
-  voice: [64, () => sung(64)],
-  breath: [72, () => air(700, 1500, 0.07, 0.2, 1.2)],
-  flick: [72, () => air(2300, 800, 0.003, 0.07, 1.4)],
-} as const satisfies Record<string, readonly [number, () => Promise<AudioBuffer>]>;
+  felt: [[48, 60, 72, 84], felt],
+  kalimba: [[60, 72, 84], struck(KALIMBA, 1.1, 0.003, 0.1)],
+  glass: [[72, 84, 93], struck(GLASS, 1.7, 0.006)],
+  marimba: [[48, 60, 72], struck(MARIMBA, 0.55, 0.003, 0.14)],
+  box: [[72, 84], struck(BOX, 1.2, 0.002)],
+  harp: [[52, 64, 76], harp],
+  warm: [[48, 60, 72], warm],
+  flute: [[60, 69, 79], flute],
+  sub: [[36], sub],
+  tap: [[67], tap],
+  air: [[72], air],
+} as const satisfies Record<
+  string,
+  readonly [readonly number[], (note: number) => AudioBuffer | Promise<AudioBuffer>]
+>;
 
 export type Name = keyof typeof RECIPES;
 
 export interface Kit {
-  tones: Record<Name, Tone>;
+  tones: Record<Name, Sample[]>;
   rub: AudioBuffer;
   flow: AudioBuffer;
 }
@@ -294,9 +364,10 @@ export interface Kit {
 export async function buildKit(): Promise<Kit> {
   const [rub, ...made] = await Promise.all([
     rim(),
-    ...Object.entries(RECIPES).map(
-      async ([name, [note, make]]) => [name, { buffer: await make(), note }] as const,
-    ),
+    ...Object.entries(RECIPES).map(async ([name, [notes, make]]) => {
+      const samples = await Promise.all(notes.map(async (note) => ({ buffer: await make(note), note })));
+      return [name, samples] as const;
+    }),
   ]);
-  return { tones: Object.fromEntries(made) as Record<Name, Tone>, rub, flow: current() };
+  return { tones: Object.fromEntries(made) as Record<Name, Sample[]>, rub, flow: current() };
 }

@@ -1,14 +1,14 @@
-import { HOVERS, LAUNCHES, LETTERS, LETTER_TONES, LOGOS, PRESENCE, PRESSES, SCENES, step } from "./score";
+import { HOVERS, LAUNCHES, LETTERS, LETTER_TONES, LOGOS, PRESSES, SCENES, step } from "./score";
 import type { Kind, Note, Scene } from "./score";
 import { buildKit, hall } from "./timbres";
 import type { Kit, Name } from "./timbres";
 
 export { buildKit };
 
+const BOOST = 1.5;
 const MEMORY = "noxglow-sound";
 const CONTROLS = "[data-sound], [data-foley]";
 const LOUD = matchMedia("(pointer: coarse)").matches ? 2 : 1;
-const DRIFT = [0, 0, -3, -5, 0, 4, -7];
 
 function take<T>(list: readonly T[], index: number): T {
   return list[((index % list.length) + list.length) % list.length]!;
@@ -42,7 +42,10 @@ export class Voices {
     guard.ratio.value = 12;
     guard.attack.value = 0.002;
     guard.release.value = 0.12;
-    this.send.connect(space).connect(this.bus);
+    const clear = context.createBiquadFilter();
+    clear.type = "highpass";
+    clear.frequency.value = 220;
+    this.send.connect(clear).connect(space).connect(this.bus);
     this.bus.connect(guard).connect(context.destination);
     this.rubbed.gain.value = 0;
     this.stream.gain.value = 0;
@@ -70,8 +73,8 @@ export class Voices {
   }
 
   word(index: number, pan: number): void {
-    const { word, tune, mix } = this.scene;
-    this.strike(word, step(take(tune, index), this.root(word)), 0.1 * mix.word, pan, 0.5);
+    const { word, tune, root } = this.scene;
+    this.strike(word, step(take(tune, index), root), 0.06, pan, 0.4);
   }
 
   press(kind: Kind, pan: number): void {
@@ -83,71 +86,65 @@ export class Voices {
   }
 
   turn(on: boolean): void {
-    const [first, second] = on ? [76, 84] : [84, 76];
-    this.strike("bell", first, 0.14, 0, 0.4);
-    this.strike("bell", second, 0.14, 0, 0.4, 0.09);
+    const [first, second] = on ? [67, 72] : [72, 67];
+    this.strike("felt", first, 0.12, -0.1, 0.4);
+    this.strike("felt", second, 0.12, 0.1, 0.4, 0.1);
   }
 
   detent(index: number, speed: number): void {
     const now = this.context.currentTime;
-    if (now - this.lastStep < 0.05) return;
+    if (now - this.lastStep < 0.085) return;
     this.lastStep = now;
     const [tone, loud] = take(this.scene.beat, index);
-    const note = step(take(this.scene.tune, index), this.root(tone));
-    const pan = Math.sin(index) * 0.4;
-    this.strike(tone, note, (loud * this.scene.mix.beat) / (1 + speed * 0.5), pan, 0.45);
-    if (Math.random() < 0.12)
-      this.strike("star", step(take(this.scene.tune, index + 2), 84), 0.035, -pan, 0.8, 0.06);
+    const note = step(take(this.scene.tune, index), this.scene.root);
+    this.strike(
+      tone,
+      tone === "tap" ? 67 : note,
+      (loud * 0.65) / (1 + speed * 0.7),
+      Math.sin(index) * 0.35,
+      0.35,
+    );
   }
 
   card(index: number): void {
     const note = step(take(this.scene.tune, index), this.scene.root);
-    this.strike("flick", 70 + (index % 3) * 3, 0.09, 0.35, 0.2);
-    this.strike("tine", note, 0.16, 0.2, 0.45, 0.02);
-    if (index % 3 === 2) this.strike("tine", note + 7, 0.09, 0.3, 0.6, 0.09);
-    else if (index % 2 === 0) this.strike("wood", 55 + (index % 4) * 2, 0.13, 0.1, 0.2);
+    this.strike("tap", 64 + (index % 3) * 2, 0.08, 0.3, 0.15);
+    this.strike("marimba", note, 0.14, 0.15, 0.35, 0.015);
+    if (index % 3 === 2)
+      this.strike("kalimba", step(take(this.scene.tune, index) + 2, 60), 0.07, 0.3, 0.5, 0.1);
   }
 
   chapter(index: number): void {
     this.move(index);
-    this.phrase(
-      take(this.scene.arrivals, this.visit(`chapter-${index}`)),
-      0,
-      0.8,
-      0,
-      0.6,
-      this.scene.mix.arrival,
-    );
+    this.phrase(take(this.scene.arrivals, this.visit(`chapter-${index}`)), 0, 0.6, 0, 0.5);
   }
 
   letter(index: number, pan: number): void {
     const [tone, loud] = take(LETTER_TONES, Math.floor(this.visit("letter") / LETTERS.length));
-    this.strike(tone, (LETTERS[index] ?? 72) + (tone === "star" ? 12 : 0), loud, pan, 0.8);
+    this.strike(tone, (LETTERS[index] ?? 67) + (tone === "glass" ? 12 : 0), loud, pan, 0.8);
   }
 
   moon(): void {
-    const { touch, tune } = this.scene;
-    const note = step(take(tune, this.visit("moon")), this.root(touch));
-    this.strike(touch, note, 0.17, 0, 0.9);
-    this.strike("bell", note + 12, 0.07, 0, 0.9, 0.07);
+    const { touch, tune, root } = this.scene;
+    const note = step(take(tune, this.visit("moon")), root);
+    this.strike(touch, note, 0.12, 0, 0.7);
+    this.strike("glass", Math.max(note, 72) + 12, 0.04, 0, 0.8, 0.09);
   }
 
   enter(pan: number): void {
-    const { touch, tune } = this.scene;
-    this.strike(touch, step(take(tune, this.visit("enter")), this.root(touch)), 0.08, pan, 0.9);
+    const { touch, tune, root } = this.scene;
+    this.strike(touch, step(take(tune, this.visit("enter")), root), 0.06, pan, 0.7);
   }
 
   logo(index: number, pan: number): void {
     this.phrase(take(LOGOS, index), pan, 0.7);
   }
 
-  rub(speed: number, chapter: number): void {
-    const now = this.context.currentTime;
-    this.rubbed.gain.setTargetAtTime(Math.min(speed, 1) * 0.2, now, speed > 0 ? 0.12 : 0.45);
-    this.rubbing.playbackRate.setTargetAtTime(
-      2 ** ((DRIFT[chapter] ?? 0) / 12) * (1 + speed * 0.006),
-      now,
-      0.2,
+  rub(speed: number): void {
+    this.rubbed.gain.setTargetAtTime(
+      Math.min(speed, 1) * 0.07,
+      this.context.currentTime,
+      speed > 0 ? 0.2 : 0.5,
     );
   }
 
@@ -155,8 +152,8 @@ export class Voices {
     const now = this.context.currentTime;
     const force = Math.min(speed, 1);
     const [low, reach, loud] = this.scene.flow;
-    this.stream.gain.setTargetAtTime(force * 0.27 * loud, now, force > 0.02 ? 0.07 : 0.2);
-    this.bend.frequency.setTargetAtTime(low + force * reach, now, 0.1);
+    this.stream.gain.setTargetAtTime(force * 0.08 * loud, now, force > 0.02 ? 0.12 : 0.3);
+    this.bend.frequency.setTargetAtTime(low + force * reach, now, 0.15);
   }
 
   private visit(place: string): number {
@@ -165,19 +162,10 @@ export class Voices {
     return count;
   }
 
-  private root(tone: Name): number {
-    const { root } = this.scene;
-    return tone === "star" && root < 72
-      ? root + 12
-      : tone === "voice" || tone === "neon"
-        ? Math.min(root, 60)
-        : root;
-  }
-
-  private phrase(notes: readonly Note[], pan: number, wet: number, shift = 0, spread = 0, lift = 1): void {
+  private phrase(notes: readonly Note[], pan: number, wet: number, shift = 0, spread = 0): void {
     for (const [order, [tone, note, loud, late]] of notes.entries()) {
       const side = notes.length > 1 ? (order / (notes.length - 1) - 0.5) * 2 * spread : 0;
-      this.strike(tone, note + shift, loud * lift, pan + side, wet, late);
+      this.strike(tone, note + (tone === "tap" || tone === "sub" ? 0 : shift), loud, pan + side, wet, late);
     }
   }
 
@@ -192,15 +180,22 @@ export class Voices {
   private strike(name: Name, note: number, loud: number, pan = 0, wet = 0, late = 0): void {
     if (this.alive > 30) return;
     const { context } = this;
-    const tone = this.kit.tones[name];
+    const sample = this.kit.tones[name].reduce((best, each) =>
+      Math.abs(each.note - note) < Math.abs(best.note - note) ? each : best,
+    );
+    const force = loud * (0.88 + Math.random() * 0.24);
     const source = context.createBufferSource();
     const gain = context.createGain();
     const side = context.createStereoPanner();
-    source.buffer = tone.buffer;
-    source.playbackRate.value = 2 ** ((note - tone.note + (Math.random() - 0.5) * 0.12) / 12);
-    gain.gain.value = loud * PRESENCE[name] * (0.86 + Math.random() * 0.28);
+    const soften = context.createBiquadFilter();
+    soften.type = "lowpass";
+    soften.frequency.value = Math.min(1600 + force * 34000, 14000);
+    soften.Q.value = 0.3;
+    source.buffer = sample.buffer;
+    source.playbackRate.value = 2 ** ((note - sample.note + (Math.random() - 0.5) * 0.04) / 12);
+    gain.gain.value = force * BOOST;
     side.pan.value = Math.min(Math.max(pan, -0.8), 0.8);
-    source.connect(gain).connect(side).connect(this.bus);
+    source.connect(soften).connect(gain).connect(side).connect(this.bus);
     if (wet > 0) {
       const spill = context.createGain();
       spill.gain.value = wet;

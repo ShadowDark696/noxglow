@@ -119,7 +119,7 @@ export class Listener {
         if (kind === "logo") voices.logo(Number(index), pointer.x * 0.7);
       }
       const rubbing = held === "glass" ? Math.min(moved / 1.4, 1) : 0;
-      if (rubbing > 0.02 || this.rubbing > 0) voices.rub(rubbing > 0.02 ? rubbing : 0, chapter);
+      if (rubbing > 0.02 || this.rubbing > 0) voices.rub(rubbing > 0.02 ? rubbing : 0);
       this.rubbing = rubbing > 0.02 ? rubbing : 0;
     } else this.place = chapter;
     this.card = stage.world.front;
