@@ -29,6 +29,8 @@ static LAST_TRACK: std::sync::Mutex<Option<(crate::contract::SourceId, String)>>
 
 const LOCAL_GRACE_MS: i64 = 3000;
 static LOCAL_SINCE: AtomicI64 = AtomicI64::new(0);
+const OPENING_MS: i64 = 20_000;
+static OPENED_AT: AtomicI64 = AtomicI64::new(0);
 
 pub fn yield_to_local(state: &AppState) {
     let current = state.now_playing();
@@ -36,13 +38,18 @@ pub fn yield_to_local(state: &AppState) {
         .track
         .as_ref()
         .is_some_and(|track| track.source.is_browser());
-    if !is_browser || !current.is_playing || !is_connected() {
+    let since_open_ms = now_ms() - OPENED_AT.swap(0, Ordering::SeqCst);
+    if !must_quiet(is_browser && current.is_playing, since_open_ms) || !is_connected() {
         return;
     }
     LOCAL_SINCE.store(now_ms(), Ordering::SeqCst);
     if let Err(error) = send_command(state, "pause") {
         tracing::warn!(%error, "browser did not pause for the local song");
     }
+}
+
+fn must_quiet(plays_there: bool, since_open_ms: i64) -> bool {
+    plays_there || (0..OPENING_MS).contains(&since_open_ms)
 }
 
 fn local_keeps_the_screen(is_playing_here: bool, plays_there: bool, since_ms: i64) -> bool {
@@ -374,6 +381,7 @@ pub fn send_command(state: &AppState, action: &str) -> Result<()> {
 }
 
 pub fn send_open(state: &AppState, url: &str) -> Result<()> {
+    OPENED_AT.store(now_ms(), Ordering::SeqCst);
     broadcast(
         state,
         serde_json::json!({
@@ -459,5 +467,13 @@ mod tests {
         assert!(local_keeps_the_screen(true, true, LOCAL_GRACE_MS - 1));
         assert!(!local_keeps_the_screen(true, true, LOCAL_GRACE_MS));
         assert!(!local_keeps_the_screen(false, true, 0));
+    }
+
+    #[test]
+    fn a_song_still_opening_in_the_browser_is_quieted() {
+        assert!(must_quiet(false, 3000));
+        assert!(must_quiet(true, OPENING_MS));
+        assert!(!must_quiet(false, OPENING_MS));
+        assert!(!must_quiet(false, now_ms()));
     }
 }
