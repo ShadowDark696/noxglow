@@ -1,11 +1,12 @@
-Noxglow 0.1.15: one song at a time.
+Noxglow 0.1.16: the player designs, tried with real songs this time.
 
 ## Fixed
 
-- Going from a song on your PC to one on YouTube Music (or back) no longer leaves both playing at once.
-- When a song on your PC ends and the next request is on YouTube Music, the queue keeps going. This needs the browser extension.
-- Party link: the app only says "Live" once the link really opens, and you can cancel while it waits.
-- The welcome tour is readable over busy layouts.
+- The Showcase design was empty with most real songs. It is back, and it stays below the clock.
+- Studio, Dial, Spotlight and Vision show covers from your queue when there are no albums to show.
+- Long song titles and artist names no longer push the covers around.
+- With the player at its largest size, the clock shrinks to fit instead of being cut off at the top.
+- The "Lyrics only" button was half off the screen in seven designs.
 
 ## Installing on Windows
 
