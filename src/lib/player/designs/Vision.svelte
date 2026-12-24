@@ -52,6 +52,13 @@
     padding: var(--space-5);
   }
 
+  strong {
+    max-width: 180px;
+    text-align: center;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+
   .song {
     width: 260px;
   }
