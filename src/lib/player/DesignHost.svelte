@@ -11,7 +11,8 @@
   import { designLoaders, floatingDesigns } from "./designs/registry";
 
   const design = $derived(settingsState.current?.player.design ?? "albums");
-  const position = $derived(settingsState.current?.player.position ?? { x: 0.5, y: 0.5 });
+  const saved = $derived(settingsState.current?.player.position);
+  const position = $derived(saved && (saved.x || saved.y) ? saved : { x: 0.5, y: 0.65 });
   const isFloating = $derived(floatingDesigns.includes(design));
   const isFullBleed = $derived(design === "albums" || design === "albums-dark" || design === "stage");
   const hasOwnEye = $derived(design === "albums" || design === "albums-dark");
