@@ -257,6 +257,14 @@ fn clean_name(name: Option<String>) -> String {
     }
 }
 
+fn searchable(source: SourceId) -> SourceId {
+    if allowed_source(source) {
+        source
+    } else {
+        SourceId::Ytmusic
+    }
+}
+
 fn allowed_source(source: SourceId) -> bool {
     !matches!(
         source,
@@ -379,10 +387,13 @@ async fn search(
         .take(QUERY_LIMIT)
         .collect();
     let state = state_of(&app);
-    let source = state.settings().source;
+    let source = searchable(crate::sources::effective_source(
+        &state,
+        state.settings().source,
+    ));
     let found = match crate::sources::search(&state, &query, source).await {
         Ok(found) => found,
-        Err(_) => crate::sources::search(&state, &query, SourceId::Auto)
+        Err(_) => crate::sources::search(&state, &query, SourceId::Apple)
             .await
             .unwrap_or_default(),
     };
@@ -718,6 +729,14 @@ mod tests {
         let named: Ask = serde_json::from_str(r#"{"id":"abc","name":"Ana"}"#).expect("ask");
         assert_eq!(named.name.as_deref(), Some("Ana"));
         assert!(serde_json::from_str::<Ask>(r#"{"name":"Ana"}"#).is_err());
+    }
+
+    #[test]
+    fn guests_can_search_while_a_local_song_plays() {
+        assert_eq!(searchable(SourceId::Local), SourceId::Ytmusic);
+        assert_eq!(searchable(SourceId::SpotifyWeb), SourceId::Ytmusic);
+        assert_eq!(searchable(SourceId::Spotify), SourceId::Spotify);
+        assert_eq!(searchable(SourceId::Auto), SourceId::Auto);
     }
 
     #[test]

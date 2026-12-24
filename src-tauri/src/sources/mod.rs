@@ -16,7 +16,7 @@ use crate::contract::{Album, SearchResult, SourceId, Track};
 use crate::error::Result;
 use crate::state::AppState;
 
-fn effective_source(state: &AppState, source: SourceId) -> SourceId {
+pub(crate) fn effective_source(state: &AppState, source: SourceId) -> SourceId {
     if source != SourceId::Auto {
         return source;
     }
