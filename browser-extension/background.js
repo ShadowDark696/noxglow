@@ -32,6 +32,9 @@ async function findPlayerTab(matches) {
   return NoxglowCore.pickBestTab(tabs, (tab) => matches(hostOf(tab.url || "")));
 }
 
+let playRun = 0;
+let startingTab = null;
+
 function drivePlayer(action, value) {
   const player = document.querySelector("#movie_player");
   if (!player || typeof player.getPlayerState !== "function") return false;
@@ -42,12 +45,14 @@ function drivePlayer(action, value) {
       return true;
     case "play-pause":
       if (player.getPlayerState() === 1) {
+        window.noxglowRun = 0;
         player.pauseVideo();
         return true;
       }
       player.playVideo();
       return "playing";
     case "pause":
+      window.noxglowRun = 0;
       player.pauseVideo();
       return true;
     case "seek":
@@ -110,7 +115,18 @@ async function reloadDiscarded(tab) {
   return false;
 }
 
+function pauseTab(tabId) {
+  chrome.scripting
+    .executeScript({ target: { tabId }, world: "MAIN", func: drivePlayer, args: ["pause", 0] })
+    .catch(() => {});
+  chrome.tabs.sendMessage(tabId, { type: "command", action: "pause" }).catch(() => {});
+}
+
 async function sendToPlayerTab(payload) {
+  if (payload.action === "pause") {
+    playRun += 1;
+    if (startingTab) pauseTab(startingTab);
+  }
   const target = await findPlayerTab((tabHost) => PLAYER_HOSTS.includes(tabHost));
   if (!target || !target.id) return;
   await reloadDiscarded(target);
@@ -128,17 +144,20 @@ async function sendToPlayerTab(payload) {
         func: drivePlayer,
         args: [payload.action, field ? Number(payload[field]) : 0],
       });
-      if (injection && injection.result === "playing") wakeIfStuck(target.id);
+      if (payload.action === "play-pause" && injection && injection.result) playRun += 1;
+      if (injection && injection.result === "playing") wakeIfStuck(target.id, playRun);
       if (injection && injection.result) return;
     } catch {}
   }
   chrome.tabs.sendMessage(target.id, payload).catch(() => {});
 }
 
-function keepPlaying() {
+function keepPlaying(run) {
+  window.noxglowRun = run;
   let tries = 0;
   let stalled = 0;
   const tick = () => {
+    if (window.noxglowRun !== run) return;
     const player = document.querySelector("#movie_player");
     const state = player && typeof player.getPlayerState === "function" ? player.getPlayerState() : -2;
     if (state === 1) return;
@@ -155,18 +174,24 @@ function keepPlaying() {
   return true;
 }
 
-async function startPlayback(tabId) {
+async function startPlayback(tabId, run) {
+  if (run !== playRun) {
+    pauseTab(tabId);
+    return;
+  }
+  startingTab = tabId;
   const tab = await chrome.tabs.get(tabId).catch(() => null);
   if (tab && hostOf(tab.url || "") === "open.spotify.com") {
     chrome.tabs.sendMessage(tabId, { type: "command", action: "play-first-result" }).catch(() => {});
     return;
   }
-  wakeIfStuck(tabId);
+  wakeIfStuck(tabId, run);
   try {
     const [injection] = await chrome.scripting.executeScript({
       target: { tabId },
       world: "MAIN",
       func: keepPlaying,
+      args: [run],
     });
     if (injection && injection.result) return;
   } catch {}
@@ -197,20 +222,24 @@ async function probe(tabId) {
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const woken = new Set();
 
-async function wakeIfStuck(tabId) {
+async function wakeIfStuck(tabId, run) {
   if (woken.has(tabId)) return;
   for (let check = 0; check < 3; check += 1) {
     await sleep(2000);
+    if (run !== playRun) return;
     const result = await probe(tabId);
+    if (run !== playRun) return;
     ack("wake", `check ${check} ${JSON.stringify(result)}`);
     if (!result || result.playing) return;
     if (!result.hidden) {
-      chrome.scripting.executeScript({ target: { tabId }, world: "MAIN", func: keepPlaying }).catch(() => {});
+      chrome.scripting
+        .executeScript({ target: { tabId }, world: "MAIN", func: keepPlaying, args: [run] })
+        .catch(() => {});
     }
   }
   if (woken.has(tabId)) return;
   woken.add(tabId);
-  await flashTab(tabId);
+  await flashTab(tabId, run);
   ack("wake", `done ${JSON.stringify(await probe(tabId))}`);
 }
 
@@ -222,7 +251,7 @@ async function waitPlaying(tabId, limitMs) {
   }
 }
 
-async function flashTab(tabId) {
+async function flashTab(tabId, run) {
   const tab = await chrome.tabs.get(tabId).catch(() => null);
   if (!tab) return;
   const home = await chrome.windows.get(tab.windowId, { populate: true }).catch(() => null);
@@ -230,7 +259,10 @@ async function flashTab(tabId) {
   if (home.tabs.length < 2) {
     await chrome.windows.update(home.id, { state: "normal", focused: true }).catch(() => {});
     await chrome.tabs.update(tabId, { active: true }).catch(() => {});
-    chrome.scripting.executeScript({ target: { tabId }, world: "MAIN", func: keepPlaying }).catch(() => {});
+    if (run === playRun)
+      chrome.scripting
+        .executeScript({ target: { tabId }, world: "MAIN", func: keepPlaying, args: [run] })
+        .catch(() => {});
     await waitPlaying(tabId, 3000);
     if (home.state === "minimized")
       await chrome.windows.update(home.id, { state: "minimized" }).catch(() => {});
@@ -249,7 +281,10 @@ async function flashTab(tabId) {
     .catch(() => null);
   ack("wake", popup ? `popup ${popup.id}` : "popup failed");
   if (!popup) return;
-  chrome.scripting.executeScript({ target: { tabId }, world: "MAIN", func: keepPlaying }).catch(() => {});
+  if (run === playRun)
+    chrome.scripting
+      .executeScript({ target: { tabId }, world: "MAIN", func: keepPlaying, args: [run] })
+      .catch(() => {});
   await waitPlaying(tabId, 3000);
   await chrome.tabs.move(tabId, { windowId: home.id, index: tab.index }).catch(() => {});
   if (tab.active) await chrome.tabs.update(tabId, { active: true }).catch(() => {});
@@ -303,20 +338,21 @@ async function searchTab() {
 
 async function openInNewTab(url) {
   await sendToPlayerTab({ type: "command", action: "pause" });
+  const run = playRun;
   const reused = await searchTab();
   if (reused && reused.id) {
     if (hostOf(reused.url || "") === hostOf(url) && (await softNavigate(reused.id, url))) {
-      setTimeout(() => startPlayback(reused.id), 800);
+      setTimeout(() => startPlayback(reused.id, run), 800);
       return "search-tab-soft";
     }
     await chrome.tabs.update(reused.id, { url, active: false });
-    startWhenLoaded(reused.id);
+    startWhenLoaded(reused.id, run);
     return "search-tab";
   }
   const tab = await chrome.tabs.create({ url, active: false });
   if (tab && tab.id) {
     await chrome.storage.session.set({ noxglowSearchTab: tab.id });
-    startWhenLoaded(tab.id);
+    startWhenLoaded(tab.id, run);
   }
   return "new-tab";
 }
@@ -335,32 +371,34 @@ async function openInPlayerTab(url, newTab) {
       existing && existing.id
         ? await chrome.tabs.update(existing.id, { url, active: false }).catch(() => null)
         : await chrome.tabs.create({ url, active: false }).catch(() => null);
-    if (fallback && fallback.id) startWhenLoaded(fallback.id);
+    if (fallback && fallback.id) startWhenLoaded(fallback.id, playRun);
   }
 }
 
 async function openUrl(url) {
+  playRun += 1;
+  const run = playRun;
   const host = hostOf(url);
   const target = await findPlayerTab(
     (tabHost) => tabHost === host || (isYouTube(host) && isYouTube(tabHost)),
   );
   if (target && target.id && hostOf(target.url || "") === host && (await softNavigate(target.id, url))) {
-    setTimeout(() => startPlayback(target.id), 800);
+    setTimeout(() => startPlayback(target.id, run), 800);
     return "soft";
   }
   const tab =
     target && target.id
       ? await chrome.tabs.update(target.id, { url, active: false })
       : await chrome.tabs.create({ url, active: false });
-  if (tab && tab.id) startWhenLoaded(tab.id);
+  if (tab && tab.id) startWhenLoaded(tab.id, run);
   return target && target.id ? "updated" : "created";
 }
 
-function startWhenLoaded(tabId) {
+function startWhenLoaded(tabId, run) {
   const onUpdated = (updatedId, info) => {
     if (updatedId !== tabId || info.status !== "complete") return;
     chrome.tabs.onUpdated.removeListener(onUpdated);
-    setTimeout(() => startPlayback(tabId), 800);
+    setTimeout(() => startPlayback(tabId, run), 800);
   };
   chrome.tabs.onUpdated.addListener(onUpdated);
   setTimeout(() => chrome.tabs.onUpdated.removeListener(onUpdated), 30000);
