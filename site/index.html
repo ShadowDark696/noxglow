@@ -44,7 +44,13 @@
           <span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
           <b>Play something</b>
         </button>
-        <button type="button" class="sound" data-foley aria-pressed="false"><b>Click for sound</b></button>
+        <button type="button" class="sound mute" data-foley aria-label="Mute" title="Mute">
+          <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+            <path d="M3.5 9.5v5H7l5 4v-13l-5 4z" />
+            <path class="waves" d="M15.5 9a4.3 4.3 0 0 1 0 6M18.2 6.4a8 8 0 0 1 0 11.2" />
+            <path class="cross" d="m16 9.5 5 5m0-5-5 5" />
+          </svg>
+        </button>
       </div>
       <nav aria-label="Main">
         <a class="code" href="https://github.com/ShadowDark696/noxglow">GitHub</a>

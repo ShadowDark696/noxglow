@@ -1,12 +1,22 @@
 const BPM = 84;
 const STEP = 60 / BPM / 4;
+const VOLUME = matchMedia("(pointer: coarse)").matches ? 0.6 : 0.36;
 const CHORDS = [
   [57, 64, 67, 71, 72],
   [53, 60, 64, 67, 72],
   [48, 55, 64, 67, 74],
   [55, 62, 66, 69, 74],
+  [50, 57, 65, 69, 72],
+  [52, 59, 62, 67, 71],
+  [53, 60, 64, 69, 72],
+  [55, 62, 64, 69, 72],
 ];
-const MELODY = [4, -1, 2, -1, 3, -1, -1, 1, 4, -1, 3, 2, -1, 1, -1, 2];
+const MELODIES = [
+  [4, -1, 2, -1, 3, -1, -1, 1, 4, -1, 3, 2, -1, 1, -1, 2],
+  [-1, -1, 3, -1, -1, 4, -1, -1, 2, -1, -1, 1, -1, -1, 3, -1],
+  [2, -1, -1, 3, -1, -1, 4, -1, -1, -1, 3, -1, 1, -1, -1, -1],
+  [-1, 1, 2, -1, 4, -1, -1, 3, -1, 2, -1, -1, 4, -1, 1, -1],
+];
 
 export interface Pulse {
   beat: number;
@@ -14,8 +24,9 @@ export interface Pulse {
 }
 
 export interface Player {
-  toggle: () => Promise<boolean>;
-  read: (time: number, still: boolean) => Pulse;
+  play(context: AudioContext): void;
+  pause(): void;
+  read(time: number, still: boolean): Pulse;
 }
 
 function pitch(note: number): number {
@@ -40,18 +51,23 @@ function crackle(context: AudioContext): AudioBuffer {
 }
 
 class Band {
-  readonly context = new AudioContext();
-  readonly analyser = this.context.createAnalyser();
-  private readonly master = this.context.createGain();
-  private readonly pads = this.context.createGain();
-  private readonly echo = this.context.createDelay(1.5);
-  private readonly hiss = crackle(this.context);
+  readonly analyser: AnalyserNode;
+  private readonly master: GainNode;
+  private readonly pads: GainNode;
+  private readonly output: GainNode;
+  private readonly echo: DelayNode;
+  private readonly hiss: AudioBuffer;
   private step = 0;
   private next = 0;
   private timer = 0;
 
-  constructor() {
-    const { context } = this;
+  constructor(private readonly context: AudioContext) {
+    this.analyser = context.createAnalyser();
+    this.master = context.createGain();
+    this.pads = context.createGain();
+    this.output = context.createGain();
+    this.echo = context.createDelay(1.5);
+    this.hiss = crackle(context);
     const squeeze = context.createDynamicsCompressor();
     const space = context.createConvolver();
     const wet = context.createGain();
@@ -61,7 +77,8 @@ class Band {
     wet.gain.value = 0.42;
     back.gain.value = 0.42;
     spill.gain.value = 0.4;
-    this.master.gain.value = 0;
+    this.master.gain.value = 0.62;
+    this.output.gain.value = 0;
     this.analyser.fftSize = 512;
     this.analyser.smoothingTimeConstant = 0.55;
     this.echo.delayTime.value = STEP * 3;
@@ -71,21 +88,23 @@ class Band {
     this.pads.connect(space);
     this.echo.connect(space);
     space.connect(wet).connect(this.master);
-    this.master.connect(squeeze).connect(this.analyser).connect(context.destination);
+    this.master.connect(squeeze).connect(this.analyser).connect(this.output).connect(context.destination);
   }
 
-  async start(): Promise<void> {
-    await this.context.resume();
-    this.next = this.context.currentTime + 0.06;
-    this.master.gain.setTargetAtTime(0.62, this.context.currentTime, 0.5);
+  start(): void {
+    const now = this.context.currentTime;
+    this.next = now + 0.06;
+    this.output.gain.cancelScheduledValues(now);
+    this.output.gain.setTargetAtTime(VOLUME, now, 0.8);
     this.timer = window.setInterval(() => this.fill(), 60);
     this.fill();
   }
 
   stop(): void {
+    const now = this.context.currentTime;
     window.clearInterval(this.timer);
-    this.master.gain.setTargetAtTime(0, this.context.currentTime, 0.18);
-    window.setTimeout(() => void this.context.suspend(), 900);
+    this.output.gain.cancelScheduledValues(now);
+    this.output.gain.setTargetAtTime(0, now, 0.18);
   }
 
   private fill(): void {
@@ -100,14 +119,23 @@ class Band {
   private play(step: number, at: number): void {
     const bar = Math.floor(step / 16);
     const place = step % 16;
+    const verse = bar % 24;
+    const resting = verse === 18 || verse === 19;
+    const drums = bar > 1 && !resting;
     const chord = CHORDS[bar % CHORDS.length] ?? [];
+    const melody = MELODIES[Math.floor(bar / 2) % MELODIES.length] ?? [];
     if (place === 0) this.pad(chord, at);
-    if (place === 0 || place === 8 || (place === 11 && bar % 2 === 1)) this.kick(at);
-    if (place === 4 || place === 12) this.brush(at, 0.16, 1900, 0.17);
-    if (place % 2 === 0) this.brush(at, place % 4 === 2 ? 0.05 : 0.025, 8200, 0.045);
-    if (place === 0 || place === 6 || place === 10) this.bass((chord[0] ?? 48) - 12, at);
-    const pick = MELODY[(place + bar * 3) % MELODY.length] ?? -1;
-    if (pick >= 0) this.pluck((chord[pick] ?? 64) + 12, at, 0.05 + 0.04 * (place % 3));
+    if (drums) {
+      if (place === 0 || place === 8 || (place === 11 && bar % 2 === 1)) this.kick(at);
+      if (place === 4 || place === 12) this.brush(at, 0.16, 1900, 0.17);
+      if (place % 2 === 0) this.brush(at, place % 4 === 2 ? 0.05 : 0.025, 8200, 0.045);
+    }
+    if (bar > 0 && !resting && (place === 0 || place === 6 || place === 10))
+      this.bass((chord[0] ?? 48) - 12, at);
+    const pick = melody[place] ?? -1;
+    if (pick < 0 || Math.random() < 0.15) return;
+    const late = Math.random() * 0.012;
+    this.pluck((chord[pick] ?? 64) + 12, at + late, 0.045 + 0.03 * (place % 3) + Math.random() * 0.015);
   }
 
   private pad(chord: number[], at: number): void {
@@ -203,7 +231,7 @@ class Band {
   }
 }
 
-function claim(type: string): void {
+export function claim(type: string): void {
   const { audioSession } = navigator as Navigator & { audioSession?: { type: string } };
   if (audioSession) audioSession.type = type;
 }
@@ -221,13 +249,16 @@ export function createPlayer(): Player {
   let bins = new Uint8Array(0);
 
   return {
-    async toggle() {
-      band ??= new Band();
-      playing = !playing;
-      claim(playing ? "playback" : "auto");
-      if (playing) await band.start();
-      else band.stop();
-      return playing;
+    play(context) {
+      if (playing) return;
+      band ??= new Band(context);
+      playing = true;
+      band.start();
+    },
+    pause() {
+      if (!playing) return;
+      playing = false;
+      band?.stop();
     },
     read(time, still) {
       if (band && playing) {

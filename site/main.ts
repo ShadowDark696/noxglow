@@ -1,10 +1,13 @@
 import "./style.css";
 import { Vector2 } from "three";
 import { Listener } from "./listen";
-import { createPlayer } from "./pulse";
+import { claim, createPlayer } from "./pulse";
+import { recall, remember } from "./sounds";
+import type { SoundState } from "./sounds";
 import { Stage } from "./stage";
 import { DESIGNS, span } from "./world";
 
+const MUSIC = "noxglow-music";
 const PINNED = 0.65;
 const RELEASES = "https://api.github.com/repos/ShadowDark696/noxglow/releases/latest";
 
@@ -65,20 +68,34 @@ function markChapter(s: number): void {
   root.classList.toggle("day", s > 4.84 && s < 5.75);
 }
 
-function wireSound(): void {
-  const buttons = [...document.querySelectorAll<HTMLButtonElement>("[data-sound]")];
-  for (const button of buttons) {
-    button.addEventListener("click", () => {
-      void player.toggle().then((playing) => {
-        root.classList.toggle("playing", playing);
-        for (const each of buttons) {
-          each.setAttribute("aria-pressed", String(playing));
-          const text = each.querySelector("b");
-          if (text) text.textContent = playing ? "Pause" : "Play something";
-        }
-      });
-    });
-  }
+function wireSound(): Listener {
+  const button = document.querySelector<HTMLButtonElement>("[data-sound]");
+  const text = button?.querySelector("b");
+  let wanted = recall(MUSIC);
+  let playing = false;
+  let state: SoundState = "waiting";
+  let context: AudioContext | undefined;
+  const settle = (): void => {
+    playing = wanted && state === "on" && context !== undefined;
+    if (playing && context) player.play(context);
+    else player.pause();
+    root.classList.toggle("playing", playing);
+    button?.setAttribute("aria-pressed", String(playing));
+    if (text) text.textContent = playing ? "Pause" : "Play something";
+  };
+  const listener = new Listener(document.querySelector<HTMLButtonElement>("[data-foley]"), (now, source) => {
+    state = now;
+    context = source;
+    settle();
+  });
+  button?.addEventListener("click", () => {
+    wanted = !playing;
+    remember(MUSIC, wanted);
+    claim(wanted ? "playback" : "auto");
+    if (wanted) listener.sounds.enable();
+    settle();
+  });
+  return listener;
 }
 
 interface Release {
@@ -215,8 +232,7 @@ function settled(): Promise<void> {
 
 async function boot(): Promise<void> {
   splitTitles();
-  wireSound();
-  const listener = new Listener(document.querySelector<HTMLButtonElement>("[data-foley]"));
+  const listener = wireSound();
   void wireDownloads().catch(() => undefined);
   const canvas = document.querySelector("canvas");
   const video = document.querySelector<HTMLVideoElement>("#film");

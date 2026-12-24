@@ -6,6 +6,7 @@ import type { Kit, Name } from "./timbres";
 export { buildKit };
 
 const MEMORY = "noxglow-sound";
+const CONTROLS = "[data-sound], [data-foley]";
 const LOUD = matchMedia("(pointer: coarse)").matches ? 2 : 1;
 const DRIFT = [0, 0, -3, -5, 0, 4, -7];
 
@@ -216,22 +217,38 @@ export class Voices {
 
 export type SoundState = "waiting" | "on" | "off";
 
+export function recall(key: string): boolean {
+  try {
+    return localStorage.getItem(key) !== "off";
+  } catch {
+    return true;
+  }
+}
+
+export function remember(key: string, on: boolean): void {
+  try {
+    localStorage.setItem(key, on ? "on" : "off");
+  } catch {
+    return;
+  }
+}
+
 export class Sounds {
   private context: AudioContext | undefined;
   private made: Promise<Voices> | undefined;
   private ready: Voices | undefined;
   private greeted = false;
-  private wanted = true;
-  private woke = -9999;
+  private wanted = recall(MEMORY);
 
-  constructor(private readonly changed: (state: SoundState) => void) {
-    try {
-      this.wanted = localStorage.getItem(MEMORY) !== "off";
-    } catch {
-      this.wanted = true;
-    }
+  constructor(private readonly changed: (state: SoundState, context?: AudioContext) => void) {
     for (const kind of ["pointerdown", "pointerup", "touchend", "click", "keydown"])
-      addEventListener(kind, () => void this.wake(), { passive: true, capture: true });
+      addEventListener(
+        kind,
+        ({ target }) => {
+          if (!(target instanceof Element && target.closest(CONTROLS))) void this.wake();
+        },
+        { passive: true, capture: true },
+      );
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) void this.context?.suspend();
       else if (this.wanted) void this.context?.resume();
@@ -254,21 +271,22 @@ export class Sounds {
   }
 
   toggle(): void {
-    if (performance.now() - this.woke < 700) return;
-    this.wanted = !this.wanted;
-    try {
-      localStorage.setItem(MEMORY, this.wanted ? "on" : "off");
-    } catch {
-      this.woke = -9999;
-    }
-    if (this.wanted) {
-      this.ready?.volume(LOUD);
-      if (this.greeted) this.voices?.turn(true);
-      else void this.wake();
-    } else {
-      this.ready?.turn(false);
-      this.ready?.volume(0, 0.12);
-    }
+    this.set(!this.wanted);
+  }
+
+  enable(): void {
+    if (this.wanted) void this.wake();
+    else this.set(true);
+  }
+
+  private set(on: boolean): void {
+    if (!on) this.voices?.turn(false);
+    this.wanted = on;
+    remember(MEMORY, on);
+    if (on) this.ready?.volume(LOUD);
+    else this.ready?.volume(0, 0.12);
+    if (on && this.greeted && this.context?.state === "running") this.voices?.turn(true);
+    else if (on) void this.wake();
     this.tell();
   }
 
@@ -290,12 +308,11 @@ export class Sounds {
 
   private async wake(): Promise<void> {
     if (!this.wanted || (this.greeted && this.context?.state === "running")) return;
-    this.woke = performance.now();
     const context = this.open();
     const running = context.resume();
     const voices = await this.assemble();
     await running;
-    if (this.greeted) return;
+    if (this.greeted || !this.wanted) return;
     this.greeted = true;
     voices.volume(LOUD);
     voices.turn(true);
@@ -303,6 +320,7 @@ export class Sounds {
   }
 
   private tell(): void {
-    this.changed(!this.wanted ? "off" : this.context?.state === "running" ? "on" : "waiting");
+    const running = this.context?.state === "running";
+    this.changed(!this.wanted ? "off" : running ? "on" : "waiting", this.context);
   }
 }

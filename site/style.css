@@ -148,6 +148,36 @@ header a:hover {
   text-decoration-thickness: 1px;
 }
 
+.mute {
+  margin: 0 -10px;
+  padding: 10px;
+}
+
+.mute svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.mute path:first-child {
+  fill: currentColor;
+}
+
+.mute path:not(:first-child) {
+  transition: opacity 0.2s;
+}
+
+.mute .cross,
+.muted .waves {
+  opacity: 0;
+}
+
+.muted .cross {
+  opacity: 1;
+}
+
 .bars {
   display: flex;
   align-items: center;
@@ -507,8 +537,7 @@ h2 + ul {
   }
 
   .phases,
-  .code,
-  .hushed header nav {
+  .code {
     display: none;
   }
 

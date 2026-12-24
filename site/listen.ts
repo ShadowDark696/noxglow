@@ -5,11 +5,6 @@ import type { SoundState } from "./sounds";
 import type { Stage } from "./stage";
 
 const FINGER = matchMedia("(pointer: coarse)").matches;
-const NAMES: Record<SoundState, string> = {
-  waiting: FINGER ? "Tap for sound" : "Click for sound",
-  on: "Sound on",
-  off: "Sound off",
-};
 const THINGS = "a, button";
 const WORDS = "[data-split] span, .sources span, .count, [data-design]";
 const NOTCHES = 16;
@@ -44,12 +39,16 @@ export class Listener {
   private rubbing = 0;
   private tapped: Vector2 | undefined;
 
-  constructor(button: HTMLButtonElement | null) {
-    const label = button?.querySelector("b");
-    this.sounds = new Sounds((state) => {
-      if (label) label.textContent = NAMES[state];
-      document.documentElement.classList.toggle("hushed", state === "waiting");
-      button?.setAttribute("aria-pressed", String(state === "on"));
+  constructor(
+    button: HTMLButtonElement | null,
+    changed: (state: SoundState, context?: AudioContext) => void,
+  ) {
+    this.sounds = new Sounds((state, context) => {
+      const label = state === "off" ? "Unmute" : "Mute";
+      button?.classList.toggle("muted", state === "off");
+      button?.setAttribute("aria-label", label);
+      button?.setAttribute("title", label);
+      changed(state, context);
     });
     button?.addEventListener("click", () => this.sounds.toggle());
     const words = [...document.querySelectorAll(WORDS)];
