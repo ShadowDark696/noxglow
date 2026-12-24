@@ -47,6 +47,7 @@ pub fn open_settings(app: &AppHandle) {
         ))
         .title("Noxglow settings")
         .inner_size(920.0, 640.0)
+        .min_inner_size(800.0, 480.0)
         .resizable(true)
         .center()
         .focused(true)
