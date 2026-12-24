@@ -90,9 +90,23 @@
       : navigator.mediaSession.playbackState === "playing",
   });
 
+  const AD_TITLE_MS = 3000;
+  let adTitle = null;
+  let adSeenAt = 0;
+
+  const isAd = (title) => {
+    if (source !== "ytmusic") return false;
+    if (document.querySelector("#movie_player.ad-showing")) {
+      adTitle = title;
+      adSeenAt = Date.now();
+      return true;
+    }
+    return title === adTitle && Date.now() - adSeenAt < AD_TITLE_MS;
+  };
+
   const readState = () => {
     const metadata = navigator.mediaSession && navigator.mediaSession.metadata;
-    if (!metadata || !metadata.title) return null;
+    if (!metadata || !metadata.title || isAd(metadata.title)) return null;
     const artwork =
       metadata.artwork && metadata.artwork.length ? metadata.artwork[metadata.artwork.length - 1].src : null;
     const timing = (source === "spotify-web" && spotifyTiming()) || elementTiming(mediaElement());
@@ -138,9 +152,19 @@
     return (duration > 0 && duration !== sentDurationMs) || Date.now() - heldSince >= HOLD_MS;
   };
 
+  let lastState = null;
+
+  const holdForAd = () => {
+    if (!lastState || !lastState.playing || !document.querySelector("#movie_player.ad-showing")) return;
+    lastState = { ...lastState, playing: false, sentAt: Date.now() };
+    sendState(lastState);
+  };
+
   const pushState = () => {
     const state = readState();
+    if (!state) holdForAd();
     if (!state || !isReady(state)) return;
+    lastState = state;
     sentKey = songKey(state);
     sentDurationMs = state.track.durationMs;
     sendState(state);
@@ -233,13 +257,16 @@
     if (button) button.click();
   };
 
-  const ensurePlay = (tries) => {
+  let playRun = 0;
+
+  const ensurePlay = (tries, run) => {
+    if (run !== playRun) return;
     const element = mediaElement();
     if (element && !element.paused) return;
     if (element && element.readyState >= 2) {
       element.play().catch(() => {});
     }
-    if (tries > 0) setTimeout(() => ensurePlay(tries - 1), 700);
+    if (tries > 0) setTimeout(() => ensurePlay(tries - 1, run), 700);
   };
 
   const isPlayingNow = () => {
@@ -475,7 +502,8 @@
         }
         break;
       case "ensure-play":
-        ensurePlay(15);
+        playRun += 1;
+        ensurePlay(15, playRun);
         break;
       case "play":
         if (source === "spotify-web") {
@@ -483,6 +511,7 @@
         } else if (element && element.paused) element.play().catch(() => {});
         break;
       case "pause":
+        playRun += 1;
         if (source === "spotify-web") {
           if (isPlayingNow()) clickButton("play-pause");
         } else if (element) element.pause();
