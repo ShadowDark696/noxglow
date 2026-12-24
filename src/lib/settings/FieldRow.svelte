@@ -180,8 +180,9 @@
 
   .row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-4);
+    gap: 10px var(--space-4);
     min-height: 56px;
     padding: 10px 14px 10px 18px;
     border-radius: 18px;
@@ -196,7 +197,7 @@
   .title {
     display: grid;
     gap: 2px;
-    flex: 1;
+    flex: 1 1 220px;
     font-size: 14px;
     font-weight: 600;
     letter-spacing: -0.01em;
