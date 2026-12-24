@@ -65,6 +65,7 @@
   }
 
   .side {
+    --list-height: calc(var(--below-clock) - 110px - 62 * var(--u, 1px));
     display: grid;
     gap: var(--space-3);
   }
