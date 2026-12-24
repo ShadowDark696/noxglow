@@ -15,6 +15,7 @@
   const isFloating = $derived(floatingDesigns.includes(design));
   const isFullBleed = $derived(design === "albums" || design === "albums-dark" || design === "stage");
   const hasOwnEye = $derived(design === "albums" || design === "albums-dark");
+  const belowClock = $derived((176 * viewport.player + 10) * viewport.unit);
   let Current = $state<Component | null>(null);
 
   $effect(() => {
@@ -38,6 +39,7 @@
   class:fill={isFullBleed}
   class:hidden={ui.isLyricsOnly}
   style:--u={`${viewport.unit * viewport.player}px`}
+  style:--below-clock={`calc(45vh + ${belowClock}px)`}
   style:left={isFloating ? `${position.x * 100}%` : undefined}
   style:top={isFloating ? `${position.y * 100}%` : undefined}
 >
@@ -112,6 +114,10 @@
     right: -12px;
     bottom: auto;
     opacity: 0;
+  }
+
+  .host:not(.floating) .eye.corner {
+    right: 18px;
   }
 
   .host:hover .eye,

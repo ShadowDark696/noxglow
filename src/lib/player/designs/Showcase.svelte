@@ -10,7 +10,7 @@
 <div class="design">
   <div class="panel" use:glass={{ radius: 32, variant: "panel" }}>
     <CoverFlow cardSize={170} />
-    <LyricsStage />
+    <div class="lyrics"><LyricsStage /></div>
     <div class="song">
       <SongTitle align="left" scale={1.2} />
       <TransportControls />
@@ -30,10 +30,18 @@
   .panel {
     display: grid;
     grid-template-columns: 1.2fr 1fr 0.8fr;
+    grid-template-rows: minmax(0, 1fr);
     align-items: center;
     gap: var(--space-5);
-    width: min(1280px, 96%);
+    width: min(calc(1500 * var(--u, 1px)), 96%);
+    height: min(calc(500 * var(--u, 1px)), var(--below-clock));
     padding: var(--space-5);
+  }
+
+  .lyrics {
+    align-self: stretch;
+    min-width: 0;
+    min-height: 0;
   }
 
   .song {
