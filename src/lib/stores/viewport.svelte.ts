@@ -1,7 +1,7 @@
 export const REFERENCE_WIDTH = 1600;
 export const REFERENCE_HEIGHT = 900;
 
-export const viewport = $state({ unit: 1, player: 1 });
+export const viewport = $state({ unit: 1, player: 1, height: REFERENCE_HEIGHT });
 
 function measure(): number {
   return Math.min(innerWidth / REFERENCE_WIDTH, innerHeight / REFERENCE_HEIGHT);
@@ -10,6 +10,7 @@ function measure(): number {
 export function startViewport(): () => void {
   const apply = () => {
     viewport.unit = measure();
+    viewport.height = innerHeight / viewport.unit;
     document.documentElement.style.setProperty("--u", `${viewport.unit}px`);
   };
   apply();

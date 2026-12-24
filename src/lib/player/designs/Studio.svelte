@@ -1,25 +1,23 @@
 <script lang="ts">
   import { library } from "@/lib/stores/library.svelte";
+  import { nowPlaying } from "@/lib/stores/nowPlaying.svelte";
   import Cover from "@/lib/ui/Cover.svelte";
   import PanelHost from "../PanelHost.svelte";
   import SongTitle from "../SongTitle.svelte";
   import TransportControls from "../TransportControls.svelte";
   import UpNext from "../UpNext.svelte";
+  import { trioOf } from "../shelf";
 
-  const trio = $derived(library.albums.slice(0, 3));
+  const trio = $derived(trioOf(library.albums, library.upNext, nowPlaying.track));
+  const middle = $derived(trio.length === 1 ? 0 : 1);
 </script>
 
 <div class="design">
   <div class="stage">
     <div class="light"></div>
-    {#each trio as album, index (album.id)}
-      <div class="slot" style:--tilt="{(index - 1) * 6}deg">
-        <Cover
-          url={album.artworkUrl || null}
-          title={album.title}
-          size={index === 1 ? 210 : 170}
-          radius={16}
-        />
+    {#each trio as item, index (item.id)}
+      <div class="slot" style:--tilt="{(index - middle) * 6}deg">
+        <Cover url={item.artworkUrl} title={item.title} size={index === middle ? 210 : 170} radius={16} />
       </div>
     {/each}
   </div>

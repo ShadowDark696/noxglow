@@ -29,6 +29,7 @@
 
   const showClock = $derived(settingsState.current?.clock.enabled ?? true);
   const showPlayer = $derived(settingsState.current?.player.enabled ?? true);
+  const clockRoom = $derived(viewport.height / 2 - (176 * viewport.player + 22));
   const wallpaper = $derived(settingsState.current?.wallpaper);
   const isCovered = $derived((settingsState.current?.performance.singleVideo ?? true) && showPlayer);
   const quality = $derived.by(() => {
@@ -87,7 +88,7 @@
   {/if}
   <main class="desktop" style:--player={viewport.player}>
     {#if showClock}
-      <div class="clock"><Clock /></div>
+      <div class="clock"><Clock room={clockRoom} /></div>
     {/if}
     {#if showPlayer}
       <DesignHost />

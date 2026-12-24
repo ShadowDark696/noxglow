@@ -1,5 +1,6 @@
 <script lang="ts">
   import { glass } from "@/lib/glass/glassAction";
+  import { library } from "@/lib/stores/library.svelte";
   import { nowPlaying } from "@/lib/stores/nowPlaying.svelte";
   import Cover from "@/lib/ui/Cover.svelte";
   import AlbumTiles from "../AlbumTiles.svelte";
@@ -7,12 +8,17 @@
   import ProgressBar from "../ProgressBar.svelte";
   import SongTitle from "../SongTitle.svelte";
   import TransportControls from "../TransportControls.svelte";
+  import { shelfOf } from "../shelf";
+
+  const hasShelf = $derived(shelfOf(library.albums, library.upNext, nowPlaying.track).length > 0);
 </script>
 
 <div class="design">
-  <section use:glass={{ radius: 28, variant: "panel" }}>
-    <AlbumTiles columns={2} tileSize={88} />
-  </section>
+  {#if hasShelf}
+    <section use:glass={{ radius: 28, variant: "panel" }}>
+      <AlbumTiles columns={2} tileSize={88} />
+    </section>
+  {/if}
   <section use:glass={{ radius: 28, variant: "panel" }}>
     <Cover
       url={nowPlaying.track?.artworkUrl ?? null}
@@ -38,6 +44,7 @@
 
 <style>
   .design {
+    --tiles-room: calc(var(--below-clock) - 2 * var(--space-5));
     display: flex;
     align-items: flex-start;
     gap: var(--space-5);
